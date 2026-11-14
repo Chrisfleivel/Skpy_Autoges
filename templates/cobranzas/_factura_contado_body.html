@@ -19,8 +19,14 @@
 
     <div class="invoice-box">
       <div class="invoice-title">FACTURA - CONTADO</div>
-      <div class="meta-line"><strong>Timbrado:</strong> {{ empresa.timbrado|default:'-' }}</div>
-      <div class="meta-line"><strong>Nº Factura / Pedido:</strong> {{ pedido.id }}</div>
+      {% if factura %}
+        <div class="meta-line"><strong>Nº Factura:</strong> {{ factura.numero_factura }}</div>
+        <div class="meta-line"><strong>Timbrado:</strong> {{ factura.timbrado }}</div>
+        <div class="meta-line"><strong>Establecimiento:</strong> {{ factura.establecimiento }}</div>
+        <div class="meta-line"><strong>Punto de Expedición:</strong> {{ factura.punto }}</div>
+      {% else %}
+        <div class="meta-line"><strong>Nº Factura / Pedido:</strong> {{ pedido.id }}</div>
+      {% endif %}
       <div class="meta-line"><strong>Fecha:</strong> {{ fecha_emision|date:'d/m/Y H:i' }}</div>
       <div class="meta-line"><strong>Estado:</strong> {{ pedido.get_estado_display }}</div>
     </div>
@@ -70,20 +76,20 @@
   <table class="totals">
     <tr>
       <td class="label">Subtotal Neto</td>
-      <td>Gs. {{ subtotal_neto|floatformat:2 }}</td>
+      <td>{{ simbolo_moneda|default:'Gs.' }} {{ subtotal_neto|floatformat:2 }}</td>
     </tr>
     <tr>
-      <td class="label">IVA</td>
-      <td>Gs. {{ pedido.iva|default:0.00|floatformat:2 }}</td>
+      <td class="label">IVA 10%</td>
+      <td>{{ simbolo_moneda|default:'Gs.' }} {% if factura %}{{ factura.iva|floatformat:2 }}{% else %}{{ pedido.iva|default:0.00|floatformat:2 }}{% endif %}</td>
     </tr>
     <tr>
       <td class="label"><strong>Total</strong></td>
-      <td><strong>Gs. {{ pedido.monto_total|floatformat:2 }}</strong></td>
+      <td><strong>{{ simbolo_moneda|default:'Gs.' }} {% if factura %}{{ factura.total|floatformat:2 }}{% else %}{{ pedido.monto_total|floatformat:2 }}{% endif %}</strong></td>
     </tr>
   </table>
 
   <div class="footer">
-    <p>Esta factura se emite como comprobante de venta al contado. Todos los precios están expresados en guaraníes.</p>
+    <p>Esta factura se emite como comprobante de venta al contado. Todos los precios están expresados en {{ moneda_nombre|default:'guaraníes' }}.</p>
     <p>Gracias por su preferencia.</p>
   </div>
 </div>

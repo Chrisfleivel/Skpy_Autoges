@@ -12,6 +12,10 @@ from .views import (
     editar_sucursal,
     detalle_sucursal,
     eliminar_sucursal,
+    lista_puntos_expedicion,
+    agregar_punto_expedicion,
+    editar_punto_expedicion,
+    eliminar_punto_expedicion,
     lista_cajas,
     agregar_caja,
     editar_caja,
@@ -90,6 +94,12 @@ urlpatterns = [
     path('sucursales/editar/<int:pk>/', editar_sucursal, name='editar_sucursal'),
     path('sucursales/detalle/<int:pk>/', detalle_sucursal, name='detalle_sucursal'),
     path('sucursales/eliminar/<int:pk>/', eliminar_sucursal, name='eliminar_sucursal'),
+
+    # Puntos de Expedición (numeración fiscal de documentos)
+    path('puntos-expedicion/', lista_puntos_expedicion, name='lista_puntos_expedicion'),
+    path('puntos-expedicion/agregar/', agregar_punto_expedicion, name='agregar_punto_expedicion'),
+    path('puntos-expedicion/editar/<int:pk>/', editar_punto_expedicion, name='editar_punto_expedicion'),
+    path('puntos-expedicion/eliminar/<int:pk>/', eliminar_punto_expedicion, name='eliminar_punto_expedicion'),
 
     # Rutas para Cajas (anidadas a Sucursal)
     path('cajas/', todas_las_cajas, name='todas_las_cajas'),

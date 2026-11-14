@@ -28,7 +28,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.utils import timezone
 
 
@@ -194,14 +194,14 @@ class EstadoMixin:
         if self.pk is None:
             raise ValidationError("El objeto debe guardarse antes de cambiar su estado.")
 
-        # Bloquea la fila y relee el estado real para evitar carreras entre usuarios.
-        if self.pk:
-            self.estado = (
-                type(self)
-                .objects.select_for_update()
-                .values_list("estado", flat=True)
-                .get(pk=self.pk)
-            )
+        # Relee el estado real para trabajar sobre el valor vigente.
+        # `select_for_update()` solo bloquea en backends que lo soportan
+        # (PostgreSQL); en SQLite es un no-op silencioso, así que el bloqueo
+        # real lo garantiza la actualización condicional de más abajo.
+        consulta = type(self).objects
+        if connection.features.has_select_for_update:
+            consulta = consulta.select_for_update()
+        self.estado = consulta.values_list("estado", flat=True).get(pk=self.pk)
 
         anterior = self.estado
         if nuevo not in self.TRANSICIONES.get(anterior, ()):
@@ -210,6 +210,21 @@ class EstadoMixin:
         guarda = getattr(self, f"validar_{str(nuevo).lower()}", None)
         if guarda:
             guarda()
+
+        # Actualización condicional (compare-and-swap): si otro proceso cambió
+        # el estado entre la lectura y ahora, la transición no se aplica. El
+        # UPDATE toma el lock de escritura (SQLite) o de fila (PostgreSQL), así
+        # que a partir de acá nadie más puede cambiar el estado hasta el commit.
+        actualizadas = (
+            type(self)
+            .objects.filter(pk=self.pk, estado=anterior)
+            .update(estado=nuevo)
+        )
+        if not actualizadas:
+            raise TransicionInvalida(
+                f"El estado de {type(self).__name__} #{self.pk} cambió en otra "
+                f"operación (ya no está en '{anterior}'). La transición no se aplicó."
+            )
 
         self.estado = nuevo
         self.save()

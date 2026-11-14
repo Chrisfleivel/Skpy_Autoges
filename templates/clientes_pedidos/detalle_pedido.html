@@ -267,6 +267,16 @@
                 {% endif %}
               {% endif %}
             {% elif pedido.estado == 'facturado_contado' %}
+              {% with factura=pedido.facturas_emitidas.first %}
+                {% if factura %}
+                  <span class="badge bg-primary bg-opacity-10 text-primary font-monospace me-2">
+                    <i class="bi bi-receipt me-1"></i>{{ factura.numero_factura }}
+                  </span>
+                  <a href="{% url 'detalle_factura' factura.id %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-info-circle me-1"></i>Detalle de factura
+                  </a>
+                {% endif %}
+              {% endwith %}
               {% if pedido.tipo == 'venta' %}
                 <a href="{% url 'cobrar_pedido' pedido.id %}?metodo_pago=Transferencia" class="btn btn-outline-info btn-sm">
                   <i class="bi bi-bank me-1"></i>Registrar transferencia bancaria

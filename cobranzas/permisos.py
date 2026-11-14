@@ -112,6 +112,24 @@ def generar_permisos_iniciales_cobranzas():
         'nombre': 'Facturar Pedido en Cobranzas',
         'descripcion': 'Permite facturar pedidos en cobranzas.',
         'sector': 'Cobranzas'
+    },
+    {
+        'codename': 'cobranzas.listar_facturas',
+        'nombre': 'Listar Facturas Emitidas',
+        'descripcion': 'Permite ver el libro de facturas emitidas con su número fiscal.',
+        'sector': 'Cobranzas'
+    },
+    {
+        'codename': 'cobranzas.ver_factura',
+        'nombre': 'Ver Factura Emitida',
+        'descripcion': 'Permite ver el detalle de una factura emitida.',
+        'sector': 'Cobranzas'
+    },
+    {
+        'codename': 'cobranzas.anular_factura',
+        'nombre': 'Anular Factura Emitida',
+        'descripcion': 'Permite anular una factura emitida. El número fiscal queda consumido.',
+        'sector': 'Cobranzas'
     }
 
 ]

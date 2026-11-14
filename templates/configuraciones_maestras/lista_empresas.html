@@ -73,8 +73,22 @@
                 <div class="fw-semibold">{{ empresa.ruc|default:'No registrado' }}</div>
               </div>
               <div class="col-md-6">
-                <label class="text-muted small d-block mb-1">Timbrado</label>
-                <div class="fw-semibold">{{ empresa.timbrado|default:'No registrado' }}</div>
+                <label class="text-muted small d-block mb-1">Punto de expedición</label>
+                {% if puntos_expedicion %}
+                  {% for punto in puntos_expedicion %}
+                    <div class="fw-semibold">
+                      <span class="font-monospace">{{ punto.prefijo }}</span>
+                      {% if not punto.activo %}<span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Inactivo</span>{% endif %}
+                    </div>
+                    <small class="text-muted">Próximo número: {{ punto.proximo_numero }}</small>
+                  {% endfor %}
+                {% else %}
+                  <div class="fw-semibold text-warning">Sin configurar</div>
+                  <small class="text-muted">
+                    Se configura en
+                    <a href="{% url 'lista_puntos_expedicion' %}">Puntos de Expedición</a>.
+                  </small>
+                {% endif %}
               </div>
               <div class="col-md-6">
                 <label class="text-muted small d-block mb-1">Teléfono</label>

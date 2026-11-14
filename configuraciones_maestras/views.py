@@ -8,13 +8,14 @@ from django.utils import timezone
 from decimal import Decimal
 
 from core.models import Moneda as MonedaFacade, TasaCambio as TasaCambioFacade
-from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, Sucursal
+from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, PuntoExpedicion, Sucursal
 from .forms import (
     EmpresaForm,
     SucursalForm,
     CajaForm,
     AperturaCajaOperativaForm,
     CierreCajaOperativaForm,
+    PuntoExpedicionForm,
     ProveedorForm,
     ContactoProveedorForm,
     AgenteTransporteForm,
@@ -192,7 +193,15 @@ def agregar_banco(request):
 @revisar_permiso('configuraciones_maestras.lista_empresas')
 def lista_empresas(request):
     empresa = Empresa.get_empresa_activa()
-    return render(request, 'configuraciones_maestras/lista_empresas.html', {'empresa': empresa})
+    puntos = (
+        PuntoExpedicion.objects.filter(empresa=empresa).select_related('sucursal').order_by('nombre')
+        if empresa
+        else PuntoExpedicion.objects.none()
+    )
+    return render(request, 'configuraciones_maestras/lista_empresas.html', {
+        'empresa': empresa,
+        'puntos_expedicion': puntos,
+    })
 
 
 @revisar_permiso('configuraciones_maestras.agregar_empresa')
@@ -313,6 +322,84 @@ def eliminar_sucursal(request, pk):
         messages.success(request, 'Sucursal eliminada correctamente.')
         return redirect('lista_sucursales')
     return render(request, 'configuraciones_maestras/eliminar_sucursal.html', {'sucursal': sucursal})
+
+
+# CRUD Punto de Expedición
+@revisar_permiso('configuraciones_maestras.lista_puntos_expedicion')
+def lista_puntos_expedicion(request):
+    """Puntos de expedición de la empresa activa y su próximo número."""
+    empresa_activa = Empresa.get_empresa_activa()
+    puntos = (
+        PuntoExpedicion.objects.filter(empresa=empresa_activa)
+        .select_related('sucursal', 'empresa')
+        .order_by('nombre')
+        if empresa_activa
+        else PuntoExpedicion.objects.none()
+    )
+    return render(request, 'configuraciones_maestras/lista_puntos_expedicion.html', {
+        'puntos': puntos,
+        'empresa_activa': empresa_activa,
+        'total_puntos': puntos.count(),
+        'total_activos': puntos.filter(activo=True).count(),
+    })
+
+
+@revisar_permiso('configuraciones_maestras.agregar_punto_expedicion')
+def agregar_punto_expedicion(request):
+    empresa_activa = Empresa.get_empresa_activa()
+    if empresa_activa is None:
+        messages.warning(request, 'Primero debe crear la empresa activa antes de registrar puntos de expedición.')
+        return redirect('lista_empresas')
+    if request.method == 'POST':
+        form = PuntoExpedicionForm(request.POST)
+        if form.is_valid():
+            punto = form.save(commit=False)
+            punto.empresa = empresa_activa
+            punto.save()
+            messages.success(
+                request,
+                f'Punto de expedición registrado. El primer número será {punto.proximo_numero}.'
+            )
+            return redirect('lista_puntos_expedicion')
+    else:
+        form = PuntoExpedicionForm()
+    return render(request, 'configuraciones_maestras/agregar_punto_expedicion.html', {'form': form})
+
+
+@revisar_permiso('configuraciones_maestras.editar_punto_expedicion')
+def editar_punto_expedicion(request, pk):
+    punto = get_object_or_404(PuntoExpedicion, pk=pk)
+    empresa_activa = Empresa.get_empresa_activa()
+    if request.method == 'POST':
+        form = PuntoExpedicionForm(request.POST, instance=punto)
+        if form.is_valid():
+            punto = form.save(commit=False)
+            punto.empresa = empresa_activa or punto.empresa
+            punto.save()
+            messages.success(request, 'Punto de expedición actualizado correctamente.')
+            return redirect('lista_puntos_expedicion')
+    else:
+        form = PuntoExpedicionForm(instance=punto)
+    return render(request, 'configuraciones_maestras/editar_punto_expedicion.html', {
+        'form': form,
+        'punto': punto,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.eliminar_punto_expedicion')
+def eliminar_punto_expedicion(request, pk):
+    punto = get_object_or_404(PuntoExpedicion, pk=pk)
+    if request.method == 'POST':
+        if punto.facturas.exists():
+            messages.error(
+                request,
+                'No se puede eliminar: el punto de expedición ya emitió facturas.',
+            )
+            return redirect('lista_puntos_expedicion')
+        punto.delete()
+        messages.success(request, 'Punto de expedición eliminado correctamente.')
+        return redirect('lista_puntos_expedicion')
+    return render(request, 'configuraciones_maestras/eliminar_punto_expedicion.html', {'punto': punto})
 
 
 # Maestro de Cajas operativas por Sucursal (el modelo vive en cobranzas;

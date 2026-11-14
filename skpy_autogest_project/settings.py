@@ -45,7 +45,6 @@ INSTALLED_APPS = [
     'ventas.apps.VentasConfig',
     'finanzas.apps.FinanzasConfig',
     # 'contabilidad',  # Deshabilitado por ahora: no necesario en esta etapa del proyecto
-    # 'documentos_financieros',  # Deshabilitado porque depende de contabilidad y no es necesario en esta etapa
     'inventario',
     'clientes_pedidos',
     'cobranzas',
@@ -94,6 +93,12 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Timeout de espera al bloqueo de escritura (SQLite serializa a los
+        # escritores). Evita que dos cajeros que facturan al mismo tiempo
+        # fallen con "database is locked".
+        'OPTIONS': {
+            'timeout': 20,
+        },
     }
 }
 

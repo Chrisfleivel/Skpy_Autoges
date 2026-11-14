@@ -71,6 +71,31 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'descripcion': 'Permite eliminar Sucursales del sistema.',
             'sector': 'Configuraciones Maestras'
         },
+        # puntos de expedición (numeración fiscal)
+        {
+            'codename': 'configuraciones_maestras.lista_puntos_expedicion',
+            'nombre': 'Listar Puntos de Expedición',
+            'descripcion': 'Permite ver los puntos de expedición y su próximo número a emitir.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.agregar_punto_expedicion',
+            'nombre': 'Agregar Punto de Expedición',
+            'descripcion': 'Permite registrar Puntos de Expedición con su timbrado, establecimiento y punto.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.editar_punto_expedicion',
+            'nombre': 'Editar Punto de Expedición',
+            'descripcion': 'Permite editar los datos de los Puntos de Expedición.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.eliminar_punto_expedicion',
+            'nombre': 'Eliminar Punto de Expedición',
+            'descripcion': 'Permite eliminar Puntos de Expedición que aún no emitieron facturas.',
+            'sector': 'Configuraciones Maestras'
+        },
         # cajas (por sucursal)
         {
             'codename': 'configuraciones_maestras.lista_cajas',

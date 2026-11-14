@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 import re
 
 from core.models import Moneda as MonedaFacade, TasaCambio as TasaCambioFacade
-from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, Sucursal
+from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, PuntoExpedicion, Sucursal
 from cobranzas.models import Caja as CajaOperativa, AperturaCaja as AperturaCajaOperativa, CierreCaja as CierreCajaOperativa
 
 
@@ -88,17 +88,51 @@ class SucursalForm(forms.ModelForm):
         }
 
 
+class PuntoExpedicionForm(forms.ModelForm):
+    """Formulario del punto de expedición (timbrado, establecimiento y punto).
+
+    La empresa no se pide: siempre es la empresa activa, y la fija la vista.
+    """
+
+    class Meta:
+        model = PuntoExpedicion
+        fields = [
+            'sucursal', 'nombre',
+            'timbrado', 'establecimiento', 'punto_expedicion',
+            'secuencia_inicial', 'longitud_secuencial', 'activo',
+        ]
+        widgets = {
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Punto Matriz'}),
+            'timbrado': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
+            'establecimiento': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
+            'punto_expedicion': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
+            'secuencia_inicial': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'longitud_secuencial': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 20}),
+            'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        empresa_activa = Empresa.get_empresa_activa()
+        if empresa_activa is None:
+            self.fields['sucursal'].queryset = Sucursal.objects.none()
+        else:
+            self.fields['sucursal'].queryset = Sucursal.objects.filter(
+                empresa=empresa_activa, activa=True
+            ).order_by('nombre')
+        self.fields['sucursal'].required = False
+
+
 class EmpresaForm(forms.ModelForm):
     class Meta:
         model = Empresa
-        fields = ['nombre', 'direccion', 'telefono', 'email', 'ruc', 'timbrado', 'logo', 'sucursales']
+        fields = ['nombre', 'direccion', 'telefono', 'email', 'ruc', 'logo', 'sucursales']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la empresa'}),
             'direccion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Dirección fiscal o principal'}),
             'telefono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Teléfono principal'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Correo electrónico'}),
             'ruc': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 80012345-6'}),
-            'timbrado': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 12345678'}),
             'logo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
             'sucursales': forms.SelectMultiple(attrs={'class': 'form-control', 'size': 6}),
         }

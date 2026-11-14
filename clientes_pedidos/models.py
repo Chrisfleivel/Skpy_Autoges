@@ -118,6 +118,15 @@ class Pedido(models.Model):
     moneda = models.ForeignKey(Moneda, on_delete=models.SET_NULL, null=True, blank=True, related_name='pedidos', verbose_name='Moneda', default=None)
     cliente = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name='pedidos')
     vendedor = models.ForeignKey(Empleado, on_delete=models.SET_NULL, null=True, related_name='pedidos_venta')
+    sucursal = models.ForeignKey(
+        'configuraciones_maestras.Sucursal',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pedidos',
+        verbose_name='Sucursal',
+        help_text='Sucursal que emite el pedido. Define el punto de expedición de la factura.',
+    )
     fecha_pedido = models.DateTimeField(auto_now_add=True)
     estado = FSMField(max_length=30, choices=ESTADO_PEDIDO, default='pendiente')
     tipo = models.CharField(max_length=30, choices=TIPO_PEDIDO, default='venta')

@@ -10,14 +10,22 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.db.models import Count, Q, Sum
+from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.utils import timezone
 from xhtml2pdf import pisa
 
 from clientes_pedidos.models import Pedido
-from configuraciones_maestras.models import Empresa, Sucursal
+from configuraciones_maestras.models import Empresa, Factura, Sucursal
 from seguridad_usuarios.decorators import revisar_permiso, revisar_permisos_roles
 
+from .facturacion import (
+    anular_factura,
+    contexto_factura,
+    datos_moneda,
+    emitir_factura,
+    generar_pdf_factura,
+)
 from .forms import AperturaCajaForm, CierreCajaForm
 from .models import Caja, Pago, AperturaCaja, CierreCaja
 
@@ -687,12 +695,25 @@ def cancelar_pedido_cobranzas(request, pedido_id):
     return redirect('lista_pedidos_cobranzas')
 
 
+def _factura_del_pedido(pedido):
+    """Factura emitida del pedido (None en pedidos anteriores a la numeración)."""
+    return pedido.facturas_emitidas.order_by('-id').first()
+
+
 def _generar_factura_pdf_para_pedido(pedido):
+    """Genera el PDF de la factura del pedido. Devuelve la ruta o None."""
+    factura = _factura_del_pedido(pedido)
+    if factura is not None:
+        if factura.pdf:
+            return factura.pdf.name
+        return generar_pdf_factura(factura)
+
+    # Pedidos facturados antes de la numeración fiscal: el PDF vive en el pedido.
     from .utils import render_to_pdf_xhtml2pdf
     from django.core.files.base import ContentFile
     from django.core.files.storage import default_storage
 
-    empresa = Empresa.objects.first()
+    empresa = Empresa.get_empresa_activa()
     logo_path = None
     if empresa and empresa.logo and empresa.logo.path:
         logo_path = Path(empresa.logo.path).as_uri()
@@ -722,19 +743,45 @@ def _generar_factura_pdf_para_pedido(pedido):
 
 @revisar_permiso('cobranzas.facturar_contado_cobranzas')
 def facturar_contado_cobranzas(request, pedido_id):
+    """Emite la factura de un pedido al contado y genera su PDF."""
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     if request.method == 'POST':
         try:
-            pedido.facturar_pedido_venta_contado()
-            _generar_factura_pdf_para_pedido(pedido)
-        except Exception:
-            pass
+            factura = emitir_factura(pedido, usuario=request.user)
+            messages.success(
+                request,
+                f'Factura {factura.numero_factura} emitida correctamente.'
+            )
+        except ValidationError as exc:
+            messages.error(request, str(exc))
+        except Exception as exc:
+            messages.error(request, f'No se pudo emitir la factura: {exc}')
     return redirect('detalle_pedido', pedido_id=pedido.id)
 
 
 @revisar_permiso('cobranzas.descargar_factura_cobranzas')
 def descargar_factura_cobranzas(request, pedido_id):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
+    factura = _factura_del_pedido(pedido)
+
+    if factura is not None:
+        if not factura.pdf:
+            if not generar_pdf_factura(factura):
+                raise Http404('No se pudo generar la factura')
+        try:
+            file_path = factura.pdf.path
+        except ValueError:
+            raise Http404('Ruta de factura inválida')
+        try:
+            return FileResponse(
+                open(file_path, 'rb'),
+                content_type='application/pdf',
+                filename=f'factura_{factura.numero_factura}.pdf',
+            )
+        except FileNotFoundError:
+            raise Http404('Factura no encontrada')
+
+    # Facturas emitidas antes de la numeración fiscal: el PDF vive en el pedido.
     if not pedido.factura_pdf:
         if pedido.estado != 'facturado_contado':
             raise Http404('Factura no disponible para este pedido')
@@ -755,10 +802,15 @@ def descargar_factura_cobranzas(request, pedido_id):
 @revisar_permiso('cobranzas.previsualizar_factura_cobranzas')
 def previsualizar_factura_cobranzas(request, pedido_id):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
+    factura = _factura_del_pedido(pedido)
+
+    if factura is not None:
+        return render(request, 'cobranzas/factura_preview.html', contexto_factura(factura))
+
     if not pedido.factura_pdf and pedido.estado != 'facturado_contado':
         raise Http404('Factura no disponible para este pedido')
 
-    empresa = Empresa.objects.first()
+    empresa = Empresa.get_empresa_activa()
     logo_path = None
     if empresa and empresa.logo:
         try:
@@ -768,7 +820,9 @@ def previsualizar_factura_cobranzas(request, pedido_id):
     if not logo_path:
         logo_path = static('img/skpy_logo.png')
 
+    simbolo, nombre_moneda = datos_moneda(pedido.moneda)
     context = {
+        'factura': None,
         'pedido': pedido,
         'cliente': pedido.cliente,
         'items': pedido.obtener_items(),
@@ -776,8 +830,83 @@ def previsualizar_factura_cobranzas(request, pedido_id):
         'logo_path': logo_path,
         'fecha_emision': pedido.fecha_pedido,
         'subtotal_neto': pedido.monto_total - pedido.iva,
+        'simbolo_moneda': simbolo,
+        'moneda_nombre': nombre_moneda,
     }
     return render(request, 'cobranzas/factura_preview.html', context)
+
+
+# --------------------------------------------------------------------------
+# Libro de facturas emitidas
+# --------------------------------------------------------------------------
+@revisar_permiso('cobranzas.listar_facturas')
+def lista_facturas(request):
+    """Listado de las facturas emitidas con su número fiscal."""
+    facturas = Factura.objects.select_related(
+        'cliente', 'sucursal', 'empleado', 'punto_expedicion', 'pedido'
+    )
+
+    estado = (request.GET.get('estado') or '').strip().upper()
+    if estado:
+        facturas = facturas.filter(estado=estado)
+
+    busqueda = (request.GET.get('q') or '').strip()
+    if busqueda:
+        facturas = facturas.filter(
+            Q(numero_factura__icontains=busqueda)
+            | Q(cliente__razon_social__icontains=busqueda)
+            | Q(cliente__nombre__icontains=busqueda)
+            | Q(cliente__ruc__icontains=busqueda)
+        )
+
+    desde = (request.GET.get('desde') or '').strip()
+    if desde:
+        facturas = facturas.filter(fecha_emision__date__gte=desde)
+
+    hasta = (request.GET.get('hasta') or '').strip()
+    if hasta:
+        facturas = facturas.filter(fecha_emision__date__lte=hasta)
+
+    context = {
+        'facturas': facturas.order_by('-fecha_emision', '-id'),
+        'estado_seleccionado': estado,
+        'busqueda': busqueda,
+        'desde': desde,
+        'hasta': hasta,
+        'estados_factura': Factura.ESTADO_CHOICES,
+    }
+    return render(request, 'cobranzas/lista_facturas.html', context)
+
+
+@revisar_permiso('cobranzas.ver_factura')
+def detalle_factura(request, factura_id):
+    """Detalle de una factura emitida."""
+    factura = get_object_or_404(
+        Factura.objects.select_related(
+            'cliente', 'sucursal', 'empleado', 'punto_expedicion', 'pedido'
+        ),
+        pk=factura_id,
+    )
+    return render(request, 'cobranzas/detalle_factura.html', {'factura': factura})
+
+
+@revisar_permiso('cobranzas.anular_factura')
+def anular_factura_cobranzas(request, factura_id):
+    """Anula una factura emitida. El número fiscal queda consumido."""
+    factura = get_object_or_404(Factura, pk=factura_id)
+    if request.method == 'POST':
+        motivo = (request.POST.get('motivo') or '').strip()
+        try:
+            anular_factura(factura, motivo=motivo, usuario=request.user)
+            messages.success(
+                request,
+                f'Factura {factura.numero_factura} anulada. '
+                'El número no se reutiliza.'
+            )
+        except ValidationError as exc:
+            messages.error(request, str(exc))
+        return redirect('detalle_factura', factura_id=factura.id)
+    return redirect('detalle_factura', factura_id=factura.id)
 
 
 @revisar_permiso('cobranzas.entregar_repuesto_cobranzas')

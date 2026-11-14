@@ -115,6 +115,9 @@ def _realizar_pedido_por_tipo(request, cliente, tipo):
             pedido.cliente = cliente
             pedido.vendedor = empleado
             pedido.tipo = tipo
+            if pedido.sucursal_id is None and empleado is not None:
+                # Si el pedido no indica sucursal, se toma la del vendedor.
+                pedido.sucursal = empleado.sucursal
             pedido.save()
             formset.instance = pedido
             formset.save()

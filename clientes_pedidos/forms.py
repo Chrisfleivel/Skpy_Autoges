@@ -1,7 +1,7 @@
 from django.forms import inlineformset_factory
 # clientes_pedidos/forms.py
 from django import forms
-from configuraciones_maestras.models import Moneda, Proveedor
+from configuraciones_maestras.models import Empresa, Moneda, Proveedor, Sucursal
 from .models import Cliente, ContactoCliente, Pedido, ItemPedido, Cotizacion, Carrito, ProductoBuscado, SeleccionProductoBuscado
 
 
@@ -15,15 +15,25 @@ class BootstrapFormMixin:
             field.widget.attrs['class'] = f'{css} form-control'.strip()
 
 
+def _sucursales_activas():
+    """Sucursales de la empresa activa, para los formularios de pedido."""
+    empresa = Empresa.get_empresa_activa()
+    queryset = Sucursal.objects.filter(activa=True)
+    if empresa is not None:
+        queryset = queryset.filter(empresa=empresa)
+    return queryset.order_by('nombre')
+
+
 class PedidoCreateForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Pedido
-        fields = ['cliente', 'observaciones', 'monto_total', 'iva', 'moneda']
+        fields = ['cliente', 'observaciones', 'monto_total', 'iva', 'moneda', 'sucursal']
         widgets = {
             'observaciones': forms.Textarea(attrs={'rows': 3}),
             'monto_total': forms.NumberInput(attrs={'step': '0.01'}),
             'iva': forms.NumberInput(attrs={'step': '0.01'}),
             'moneda': forms.Select(attrs={'class': 'form-select'}),
+            'sucursal': forms.Select(attrs={'class': 'form-select'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -36,6 +46,9 @@ class PedidoCreateForm(BootstrapFormMixin, forms.ModelForm):
         self.fields['iva'].initial = 0
         self.fields['moneda'].queryset = Moneda.objects.only('id', 'codigo', 'nombre')
         self.fields['moneda'].required = False
+        self.fields['sucursal'].queryset = _sucursales_activas()
+        self.fields['sucursal'].required = False
+        self.fields['sucursal'].empty_label = '--- Sin especificar (se definirá al facturar) ---'
 
     def clean(self):
         cleaned_data = super().clean()
@@ -238,18 +251,21 @@ ContactoClienteFormSet = inlineformset_factory(
 class PedidoForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Pedido
-        fields = ['cliente', 'vendedor', 'estado', 'tipo', 'observaciones', 'monto_total', 'iva', 'moneda']
+        fields = ['cliente', 'vendedor', 'estado', 'tipo', 'observaciones', 'monto_total', 'iva', 'moneda', 'sucursal']
         widgets = {
             'observaciones': forms.Textarea(attrs={'rows': 3}),
             'monto_total': forms.NumberInput(attrs={'step': '0.01'}),
             'iva': forms.NumberInput(attrs={'step': '0.01'}),
             'moneda': forms.Select(attrs={'class': 'form-select'}),
+            'sucursal': forms.Select(attrs={'class': 'form-select'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['moneda'].queryset = Moneda.objects.only('id', 'codigo', 'nombre')
         self.fields['moneda'].required = False
+        self.fields['sucursal'].queryset = _sucursales_activas()
+        self.fields['sucursal'].required = False
 
 
 class FacturaPedidoForm(BootstrapFormMixin, forms.Form):

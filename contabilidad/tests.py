@@ -9,17 +9,15 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-# La app `contabilidad` está deshabilitada en INSTALLED_APPS (y depende de
-# `documentos_financieros`, también deshabilitada). Sus modelos no se pueden
-# importar sin registrarlos en INSTALLED_APPS, así que el módulo se saltea
-# en vez de fallar. Si se reactiva la app, los tests vuelven a correr solos.
+# La app `contabilidad` está deshabilitada en INSTALLED_APPS. Sus modelos no se
+# pueden importar sin registrarlos en INSTALLED_APPS, así que el módulo se
+# saltea en vez de fallar. Si se reactiva la app, los tests vuelven a correr solos.
 if 'contabilidad' not in settings.INSTALLED_APPS:
     raise unittest.SkipTest(
         'La app contabilidad está deshabilitada en INSTALLED_APPS; sus tests no aplican.'
     )
 
 from configuraciones_maestras.models import Moneda, Proveedor
-from documentos_financieros.models import Autofactura, FacturaComercial
 from .models import Asiento, CuentaContable, MovimientoContable, SaldoMensualCuenta
 from .services import ejecutar_cierre_mensual, facturar_documento_financiero, facturar_pedido_compra
 

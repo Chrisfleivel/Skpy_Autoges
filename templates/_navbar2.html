@@ -39,6 +39,10 @@
                         {% if 'listar_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_pedidos_transferencia' %}">Transferencia Vehículos</a></li>
                         {% endif %}
+                        {% if 'listar_facturas' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'lista_facturas' %}">Facturas Emitidas</a></li>
+                        {% endif %}
                     </ul>
                 </li>
                 {% endif %}
@@ -152,6 +156,10 @@
                         {% endif %}
                         {% if 'lista_sucursales' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_sucursales' %}">Sucursales</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% endif %}
+                        {% if 'lista_puntos_expedicion' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'lista_puntos_expedicion' %}">Puntos de Expedición</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'lista_cajas' in user.perfil.permisos_simplificados or user.is_staff %}

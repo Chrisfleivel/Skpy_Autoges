@@ -33,7 +33,7 @@ urlpatterns = [
     path('reposicion_stock/', include('reposicion_stock.urls')),  # Incluir las URLs de la app reposicion_stock
     path('importaciones/', include('importaciones.urls')),
     path('compras/', include('compras.urls')),
-    # path('documentos_financieros/', include('documentos_financieros.urls')),  # Deshabilitado porque depende de contabilidad
+
     path('cobranzas/', include('cobranzas.urls')),
     path('pedido_busqueda/', include('pedido_busqueda.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

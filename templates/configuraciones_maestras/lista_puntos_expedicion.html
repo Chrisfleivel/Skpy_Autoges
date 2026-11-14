@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}Puntos de Expedición{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-5">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-upc-scan text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Puntos de Expedición</h1>
+          <p class="text-muted mb-0">
+            Cada punto lleva el correlativo de los documentos que emite.
+            El número fiscal tiene el formato <span class="font-monospace">AAA-BBB-CCC-DDDDDDDDDD</span>
+            (timbrado · establecimiento · punto · secuencial).
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <a href="{% url 'agregar_punto_expedicion' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle me-1"></i>Nuevo punto
+      </a>
+    </div>
+  </div>
+
+  {% if not empresa_activa %}
+    <div class="alert alert-warning">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      Primero debe registrar la empresa activa.
+    </div>
+  {% elif not total_puntos %}
+    <div class="alert alert-info d-flex align-items-start gap-3">
+      <i class="bi bi-info-circle-fill fs-4"></i>
+      <div>
+        <strong>Todavía no hay puntos de expedición.</strong>
+        <div class="small mt-1">
+          Registre el timbrado, el establecimiento y el punto de expedición que la DNIT
+          le otorgó a la empresa. Sin un punto activo no se pueden emitir facturas.
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Punto</th>
+              <th class="border-0 fw-semibold">Sucursal</th>
+              <th class="border-0 fw-semibold">Prefijo</th>
+              <th class="border-0 fw-semibold">Próximo número</th>
+              <th class="border-0 fw-semibold text-center">Último</th>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for punto in puntos %}
+              <tr>
+                <td class="fw-semibold">{{ punto.nombre }}</td>
+                <td>{{ punto.sucursal.nombre|default:'—' }}</td>
+                <td class="font-monospace">{{ punto.prefijo }}</td>
+                <td class="font-monospace">{{ punto.proximo_numero }}</td>
+                <td class="text-center font-monospace small">
+                  {% if punto.secuencia_actual %}{{ punto.numero_secuencial_actual }}{% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if punto.activo %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                  {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                  {% endif %}
+                </td>
+                <td class="text-center">
+                  <a href="{% url 'editar_punto_expedicion' punto.id %}" class="btn btn-sm btn-outline-primary"
+                     title="Editar">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <a href="{% url 'eliminar_punto_expedicion' punto.id %}" class="btn btn-sm btn-outline-danger"
+                     title="Eliminar">
+                    <i class="bi bi-trash"></i>
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-5">
+                  <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                  No hay puntos de expedición registrados.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if total_puntos %}
+      <div class="card-footer bg-light border-0 py-3">
+        <span class="text-muted small">
+          {{ total_activos }} activo(s) de {{ total_puntos }} registrado(s).
+        </span>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

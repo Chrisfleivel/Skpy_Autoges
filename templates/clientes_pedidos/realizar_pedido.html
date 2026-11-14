@@ -49,6 +49,14 @@
                 {% endif %}
               </div>
               <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ pedido_form.sucursal.id_for_label }}">Sucursal</label>
+                {{ pedido_form.sucursal }}
+                {% if pedido_form.sucursal.errors %}
+                  <div class="text-danger small mt-1">{{ pedido_form.sucursal.errors|join:', ' }}</div>
+                {% endif %}
+                <div class="form-text">Define el punto de expedición con el que se emitirá la factura.</div>
+              </div>
+              <div class="col-md-6">
                 <label class="form-label fw-semibold">Total Estimado (Gs.)</label>
                 <input type="text" id="total_display" class="form-control" readonly value="0">
                 {{ pedido_form.monto_total.as_hidden }}
