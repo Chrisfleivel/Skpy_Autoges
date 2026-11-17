@@ -53,54 +53,6 @@ def generar_permisos_iniciales_clientes_pedidos():
             'sector': 'Clientes y Pedidos'
         },
         {
-            'codename': 'clientes_pedidos.agregar_item_pedido',
-            'nombre': 'Agregar Item de Pedido',
-            'descripcion': 'Permite agregar nuevos Items a un Pedido.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.editar_item_pedido',
-            'nombre': 'Editar Item de Pedido',
-            'descripcion': 'Permite modificar la información de Items de Pedidos existentes.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.listar_items_pedido',
-            'nombre': 'Listar Items de Pedido',
-            'descripcion': 'Permite ver la lista de todos los Items de un Pedido.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.detallar_item_pedido',
-            'nombre': 'Detalle de Item de Pedido',
-            'descripcion': 'Permite ver los detalles de un Item específico de un Pedido.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.agregar_cotizacion',
-            'nombre': 'Agregar Cotización',
-            'descripcion': 'Permite registrar nuevas Cotizaciones.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.editar_cotizacion',
-            'nombre': 'Editar Cotización',
-            'descripcion': 'Permite modificar la información de Cotizaciones existentes.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.listar_cotizaciones',
-            'nombre': 'Listar Cotizaciones',
-            'descripcion': 'Permite ver la lista de todas las Cotizaciones.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
-            'codename': 'clientes_pedidos.detallar_cotizacion',
-            'nombre': 'Detalle de Cotización',
-            'descripcion': 'Permite ver los detalles de una Cotización específica.',
-            'sector': 'Clientes y Pedidos'
-        },
-        {
             'codename': 'clientes_pedidos.realizar_pedido',
             'nombre': 'Realizar Pedido',
             'descripcion': 'Permite a los empleados realizar pedidos para los clientes.',

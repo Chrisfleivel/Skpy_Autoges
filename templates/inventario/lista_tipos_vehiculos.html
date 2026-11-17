@@ -68,17 +68,15 @@
                             </td>
                             <td class="text-muted">{{ tipo.descripcion|default:'Sin descripción' }}</td>
                             <td class="text-end pe-4">
-                                <div class="btn-group" role="group">
-                                    <a href="{% url 'detalle_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'editar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-secondary" title="Editar">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <a href="{% url 'eliminar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este tipo? Esta acción no se puede deshacer.');">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
-                                </div>
+                                <a href="{% url 'detalle_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'editar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'eliminar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este tipo? Esta acción no se puede deshacer.');">
+                                    <i class="bi bi-trash"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
@@ -92,8 +90,8 @@
                 </div>
                 <h5 class="text-muted mb-3">No hay tipos de vehículos registrados</h5>
                 <p class="text-muted mb-4">Agrega tu primer tipo de vehículo para organizar mejor el inventario.</p>
-                <a href="{% url 'agregar_tipo_vehiculo' %}" class="btn btn-primary">
-                    <i class="bi bi-plus-circle me-2"></i>Agregar Tipo
+                <a href="{% url 'agregar_tipo_vehiculo' %}" class="btn btn-primary shadow-sm">
+                    <i class="bi bi-plus-circle-fill me-2"></i>Agregar Tipo
                 </a>
             </div>
             {% endif %}

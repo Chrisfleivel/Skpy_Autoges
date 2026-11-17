@@ -150,7 +150,7 @@ def _registrar_factura(pedido, *, usuario=None, sucursal=None, tipo='CONTADO'):
     subtotal = total - iva
     fecha_emision = timezone.now()
 
-    factura = Factura.objects.create(
+    factura = Factura(
         cliente=pedido.cliente,
         sucursal=_sucursal_de(pedido, punto, empleado),
         empleado=empleado,
@@ -170,7 +170,11 @@ def _registrar_factura(pedido, *, usuario=None, sucursal=None, tipo='CONTADO'):
         pedido=pedido,
         moneda=pedido.moneda,
         tipo_cambio=_tasa_de(fecha_emision.date()),
+        tipo_factura=tipo if tipo in ('CONTADO','CREDITO','AFE') else 'CONTADO',
     )
+    factura.cdc = factura.generar_cdc()
+    factura.cod_seguridad = factura.generar_cod_seguridad()
+    factura.save()
 
     HistorialEstado.objects.create(
         content_type=ContentType.objects.get_for_model(Factura),
@@ -320,7 +324,7 @@ def registrar_factura_previa(pedido, *, punto=None, usuario=None):
     iva = pedido.iva or Decimal('0.00')
     fecha_emision = pedido.fecha_pedido or timezone.now()
 
-    factura = Factura.objects.create(
+    factura = Factura(
         cliente=pedido.cliente,
         sucursal=_sucursal_de(pedido, punto, empleado),
         empleado=empleado,
@@ -340,7 +344,11 @@ def registrar_factura_previa(pedido, *, punto=None, usuario=None):
         pedido=pedido,
         moneda=pedido.moneda,
         tipo_cambio=_tasa_de(fecha_emision.date()),
+        tipo_factura='CONTADO',
     )
+    factura.cdc = factura.generar_cdc()
+    factura.cod_seguridad = factura.generar_cod_seguridad()
+    factura.save()
 
     HistorialEstado.objects.create(
         content_type=ContentType.objects.get_for_model(Factura),

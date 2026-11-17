@@ -7,6 +7,7 @@ from .models import (
     Deposito,
     UnidadMedida,
     CategoriaRepuesto,
+    Taller,
 )
 
 
@@ -28,6 +29,14 @@ admin.site.register(Repuesto)
 admin.site.register(MantenimientoVehiculo)
 admin.site.register(Deposito)
 admin.site.register(UnidadMedida)
+
+
+@admin.register(Taller)
+class TallerAdmin(admin.ModelAdmin):
+    list_display = ['nombre', 'sucursal', 'encargado', 'activo']
+    list_filter = ['activo', 'sucursal']
+    search_fields = ['nombre', 'direccion', 'encargado__nombre']
+    ordering = ['nombre']
 
 
 @admin.register(CategoriaRepuesto)

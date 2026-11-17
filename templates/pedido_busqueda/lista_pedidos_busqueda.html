@@ -77,7 +77,7 @@
               <th class="border-0 fw-semibold">Monto</th>
               <th class="border-0 fw-semibold">Estado</th>
               <th class="border-0 fw-semibold">Fecha</th>
-              <th class="border-0 fw-semibold">Acción</th>
+              <th class="border-0 fw-semibold text-end">Acción</th>
             </tr>
           </thead>
           <tbody>
@@ -94,8 +94,10 @@
                 <span class="badge bg-warning bg-opacity-10 text-warning">{{ pedido.get_estado_display }}</span>
               </td>
               <td class="text-center text-muted">{{ pedido.fecha_pedido|date:'d/m/Y H:i' }}</td>
-              <td class="text-center">
-                <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-primary btn-sm">Ver detalle</a>
+              <td class="text-end">
+                <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles">
+                  <i class="bi bi-eye"></i>
+                </a>
               </td>
             </tr>
             {% empty %}

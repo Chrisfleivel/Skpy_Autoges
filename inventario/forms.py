@@ -16,6 +16,7 @@ from .models import (
     TipoVehiculo,
     TipoTransmision,
     CategoriaRepuesto,
+    Taller,
 )
 
 
@@ -381,6 +382,7 @@ class MantenimientoForm(forms.ModelForm):
         for field in self.fields.values():
             field.widget.attrs.update({'class': 'form-control'})
         self.fields['deposito'].empty_label = 'Depósito principal'
+        self.fields['taller'].empty_label = 'General'
 
     class Meta:
         model = MantenimientoVehiculo
@@ -418,6 +420,29 @@ MantenimientoRepuestoFormSet = inlineformset_factory(
     extra=1,
     can_delete=True,
 )
+
+class TallerForm(forms.ModelForm):
+    """Datos del taller. Puede estar asociado a una sucursal o ser independiente."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from seguridad_usuarios.models import Empleado
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                continue
+            field.widget.attrs.update({'class': 'form-control'})
+        self.fields['encargado'].queryset = Empleado.objects.filter(estado=True).order_by('nombre', 'apellidos')
+        self.fields['encargado'].empty_label = 'Sin encargado'
+        self.fields['sucursal'].empty_label = 'Independiente (sin sucursal)'
+
+    class Meta:
+        model = Taller
+        fields = ['nombre', 'direccion', 'telefono', 'encargado', 'observaciones', 'sucursal', 'activo']
+        widgets = {
+            'direccion': forms.Textarea(attrs={'rows': 2}),
+            'observaciones': forms.Textarea(attrs={'rows': 3}),
+        }
+
 
 class DepositoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):

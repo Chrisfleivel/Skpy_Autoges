@@ -72,17 +72,15 @@
                             <td class="text-muted">{{ marca.descripcion|default:'Sin descripción' }}</td>
                             <td class="text-muted">{{ marca.pais_origen|default:'No especificado' }}</td>
                             <td class="text-end pe-4">
-                                <div class="btn-group" role="group">
-                                    <a href="{% url 'detalle_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles" aria-label="Ver detalles de la marca">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'editar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar marca">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <a href="{% url 'eliminar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar marca" onclick="return confirm('¿Eliminar esta marca? Esta acción no se puede deshacer.');">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
-                                </div>
+                                <a href="{% url 'detalle_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles" aria-label="Ver detalles de la marca">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'editar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar" aria-label="Editar marca">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'eliminar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar marca" onclick="return confirm('¿Eliminar esta marca? Esta acción no se puede deshacer.');">
+                                    <i class="bi bi-trash"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}

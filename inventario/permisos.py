@@ -146,6 +146,42 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.listar_talleres',
+        'nombre': 'Listar Talleres',
+        'descripcion': 'Permite ver la lista de talleres registrados.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.agregar_taller',
+        'nombre': 'Agregar Taller',
+        'descripcion': 'Permite agregar un nuevo taller.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.detallar_taller',
+        'nombre': 'Detalle de Taller',
+        'descripcion': 'Permite ver los detalles de un taller.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.editar_taller',
+        'nombre': 'Editar Taller',
+        'descripcion': 'Permite editar un taller.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.eliminar_taller',
+        'nombre': 'Eliminar Taller',
+        'descripcion': 'Permite eliminar un taller sin mantenimientos asociados.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.cambiar_estado_taller',
+        'nombre': 'Cambiar Estado de Taller',
+        'descripcion': 'Permite activar o inactivar un taller.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.agregar_deposito',
         'nombre': 'Agregar Depósito',
         'descripcion': 'Permite agregar un nuevo depósito al inventario.' ,

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Eliminar Taller{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4 text-center">
+          <i class="bi bi-exclamation-triangle fs-1 text-danger mb-3"></i>
+          <h1 class="h4 fw-bold mb-2">Eliminar Taller</h1>
+          <p class="text-muted mb-4">
+            ¿Está seguro de que desea eliminar el taller <strong>{{ taller.nombre }}</strong>?
+            Esta acción no se puede deshacer.
+            {% if not taller.eliminable %}<br><strong class="text-danger">Tiene mantenimientos asociados y no se puede eliminar.</strong>{% endif %}
+          </p>
+          {% if taller.eliminable %}
+          <form method="post" action="{% url 'eliminar_taller' taller.id %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">
+              <i class="bi bi-trash me-2"></i>Eliminar Taller
+            </button>
+          </form>
+          {% endif %}
+          <a href="{% url 'detalle_taller' taller.id %}" class="btn btn-outline-secondary ms-2">Cancelar</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

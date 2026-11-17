@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Agregar Taller{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+      <h1 class="h3 mb-1 fw-bold">Agregar Taller</h1>
+      <p class="text-muted mb-0">Completá los datos del taller. Puede ser independiente o estar asociado a una sucursal.</p>
+    </div>
+    <a href="{% url 'lista_talleres' %}" class="btn btn-outline-secondary">Volver</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+      <form method="post" action="{% url 'agregar_taller' %}">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            <ul class="mb-0">
+              {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <label for="id_nombre" class="form-label fw-semibold">Nombre del Taller <span class="text-danger">*</span></label>
+            {{ form.nombre }}
+            {% if form.nombre.errors %}<div class="text-danger small">{{ form.nombre.errors }}</div>{% endif %}
+          </div>
+          <div class="col-lg-6">
+            <label for="id_sucursal" class="form-label fw-semibold">Sucursal</label>
+            {{ form.sucursal }}
+            <div class="form-text text-muted">Dejalo vacío si el taller es independiente o no está asociado a una sucursal.</div>
+            {% if form.sucursal.errors %}<div class="text-danger small">{{ form.sucursal.errors }}</div>{% endif %}
+          </div>
+          <div class="col-lg-6">
+            <label for="id_encargado" class="form-label fw-semibold">Encargado</label>
+            {{ form.encargado }}
+            {% if form.encargado.errors %}<div class="text-danger small">{{ form.encargado.errors }}</div>{% endif %}
+          </div>
+          <div class="col-lg-6">
+            <label for="id_telefono" class="form-label fw-semibold">Teléfono</label>
+            {{ form.telefono }}
+            {% if form.telefono.errors %}<div class="text-danger small">{{ form.telefono.errors }}</div>{% endif %}
+          </div>
+          <div class="col-12">
+            <label for="id_direccion" class="form-label fw-semibold">Dirección</label>
+            {{ form.direccion }}
+            {% if form.direccion.errors %}<div class="text-danger small">{{ form.direccion.errors }}</div>{% endif %}
+          </div>
+          <div class="col-12">
+            <label for="id_observaciones" class="form-label fw-semibold">Observaciones</label>
+            {{ form.observaciones }}
+            {% if form.observaciones.errors %}<div class="text-danger small">{{ form.observaciones.errors }}</div>{% endif %}
+          </div>
+          <div class="col-12 form-check">
+            {{ form.activo }}
+            <label for="id_activo" class="form-check-label">Activo</label>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a href="{% url 'lista_talleres' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar Taller</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

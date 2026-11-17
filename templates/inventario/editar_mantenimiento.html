@@ -59,15 +59,20 @@
                             </div>
 
                             <div class="row g-3 mb-4">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <label class="form-label">Costo de Mano de Obra (Gs.)</label>
                                     {{ form.costo_mano_obra }}
                                     {% if form.costo_mano_obra.errors %}<div class="text-danger small">{{ form.costo_mano_obra.errors }}</div>{% endif %}
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <label class="form-label">Depósito de los Repuestos</label>
                                     {{ form.deposito }}
                                     {% if form.deposito.errors %}<div class="text-danger small">{{ form.deposito.errors }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Taller</label>
+                                    {{ form.taller }}
+                                    {% if form.taller.errors %}<div class="text-danger small">{{ form.taller.errors }}</div>{% endif %}
                                 </div>
                             </div>
 

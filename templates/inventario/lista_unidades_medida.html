@@ -40,28 +40,6 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-success mb-2">
-                        <i class="bi bi-check-circle fs-1"></i>
-                    </div>
-                    <h4 class="fw-bold mb-1">{{ unidades_medida|length|add:"0" }}</h4>
-                    <small class="text-muted">Activas</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-info mb-2">
-                        <i class="bi bi-bar-chart fs-1"></i>
-                    </div>
-                    <h4 class="fw-bold mb-1">{{ unidades_medida|length|add:"0" }}</h4>
-                    <small class="text-muted">Disponibles</small>
-                </div>
-            </div>
-        </div>
     </div>
 
     <!-- Filters Section -->
@@ -90,10 +68,10 @@
                     <label class="form-label fw-semibold invisible">Acciones</label>
                     <div class="d-flex gap-1">
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-search">Buscar</i>
+                            <i class="bi bi-search me-2"></i>Buscar
                         </button>
                         <a href="{% url 'lista_unidades_medida' %}" class="btn btn-outline-secondary">
-                            <i class="bi bi-x-circle">Limpiar</i>
+                            <i class="bi bi-x-circle me-2"></i>Limpiar
                         </a>
                     </div>
                 </div>
@@ -134,7 +112,6 @@
                             <th class="border-0 fw-semibold ps-4">#</th>
                             <th class="border-0 fw-semibold">Nombre</th>
                             <th class="border-0 fw-semibold">Abreviatura</th>
-                            <th class="border-0 fw-semibold">Uso</th>
                             <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
                         </tr>
                     </thead>
@@ -168,35 +145,16 @@
                                     {{ unidad.abreviatura }}
                                 </span>
                             </td>
-                            <td>
-                                <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-3 py-2">
-                                    <i class="bi bi-check-circle-fill me-1"></i>Disponible
-                                </span>
-                            </td>
                             <td class="text-end pe-4">
-                                <div class="btn-group" role="group">
-                                    <a href="{% url 'detalle_unidad_medida' unidad.id %}"
-                                       class="btn btn-sm btn-outline-primary"
-                                       data-bs-toggle="tooltip"
-                                       title="Ver detalles"
-                                       onclick="event.stopPropagation();">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'editar_unidad_medida' unidad.id %}"
-                                       class="btn btn-sm btn-outline-secondary"
-                                       data-bs-toggle="tooltip"
-                                       title="Editar unidad"
-                                       onclick="event.stopPropagation();">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <a href="{% url 'eliminar_unidad_medida' unidad.id %}"
-                                       class="btn btn-sm btn-outline-danger"
-                                       data-bs-toggle="tooltip"
-                                       title="Eliminar unidad"
-                                       onclick="event.stopPropagation(); return confirm('¿Está seguro de que desea eliminar esta unidad de medida? Esta acción no se puede deshacer.');">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
-                                </div>
+                                <a href="{% url 'detalle_unidad_medida' unidad.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles" onclick="event.stopPropagation();">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'editar_unidad_medida' unidad.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar unidad" onclick="event.stopPropagation();">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'eliminar_unidad_medida' unidad.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar unidad" onclick="event.stopPropagation(); return confirm('¿Está seguro de que desea eliminar esta unidad de medida? Esta acción no se puede deshacer.');">
+                                    <i class="bi bi-trash"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
@@ -283,13 +241,4 @@
 }
 </style>
 
-<script>
-// Initialize tooltips
-document.addEventListener('DOMContentLoaded', function() {
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-});
-</script>
 {% endblock %}

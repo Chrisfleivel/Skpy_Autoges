@@ -1,7 +1,7 @@
 # inventario/views.py
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Vehiculo, Repuesto, MantenimientoVehiculo, Deposito, UnidadMedida, MarcaVehiculo, TipoVehiculo, ModeloVehiculo, TipoTransmision, CategoriaRepuesto
-from configuraciones_maestras.models import Moneda
+from .models import Vehiculo, Repuesto, MantenimientoVehiculo, Deposito, UnidadMedida, MarcaVehiculo, TipoVehiculo, ModeloVehiculo, TipoTransmision, CategoriaRepuesto, Taller
+from configuraciones_maestras.models import Moneda, Sucursal
 from django.contrib import messages
 from .forms import (
     VehiculoForm,
@@ -17,6 +17,7 @@ from .forms import (
     TipoVehiculoForm,
     ModeloVehiculoForm,
     TipoTransmisionForm,
+    TallerForm,
 )
 from django import forms
 from django.http import JsonResponse
@@ -627,6 +628,112 @@ def eliminar_categoria_repuesto(request, categoria_id):
     return redirect('lista_categorias_repuestos')
 
 # --------------------------------------------------------------------------
+# Vistas para la gestión de Talleres
+# --------------------------------------------------------------------------
+
+@revisar_permiso('inventario.listar_talleres')
+def lista_talleres(request):
+    """Listado de talleres con búsqueda y filtro por sucursal y estado."""
+    talleres = Taller.objects.select_related('sucursal', 'encargado')
+
+    query = request.GET.get('search_query', '')
+    if query:
+        talleres = talleres.filter(
+            models.Q(nombre__icontains=query)
+            | models.Q(direccion__icontains=query)
+            | models.Q(encargado__nombre__icontains=query)
+        )
+
+    sucursal_id = request.GET.get('sucursal', '')
+    if sucursal_id == 'independiente':
+        talleres = talleres.filter(sucursal__isnull=True)
+    elif sucursal_id:
+        talleres = talleres.filter(sucursal_id=sucursal_id)
+
+    estado = request.GET.get('estado', '')
+    if estado in ('activo', 'inactivo'):
+        talleres = talleres.filter(activo=(estado == 'activo'))
+
+    return render(request, 'inventario/lista_talleres.html', {
+        'talleres': talleres,
+        'sucursales': Sucursal.objects.all().order_by('nombre'),
+        'query': query,
+        'sucursal': sucursal_id,
+        'estado': estado,
+    })
+
+
+@revisar_permiso('inventario.agregar_taller')
+def agregar_taller(request):
+    if request.method == 'POST':
+        form = TallerForm(request.POST)
+        if form.is_valid():
+            taller = form.save(commit=False)
+            taller.usuario_creado = request.user
+            taller.save()
+            messages.success(request, 'Taller registrado correctamente.')
+            return redirect('detalle_taller', taller_id=taller.id)
+    else:
+        form = TallerForm()
+    return render(request, 'inventario/agregar_taller.html', {'form': form})
+
+
+@revisar_permiso('inventario.detallar_taller')
+def detalle_taller(request, taller_id):
+    taller = get_object_or_404(Taller.objects.select_related('sucursal', 'encargado'), pk=taller_id)
+    mantenimientos = taller.mantenimientos.select_related('vehiculo').order_by('-fecha_mantenimiento')[:10]
+    return render(request, 'inventario/detalle_taller.html', {
+        'taller': taller,
+        'mantenimientos': mantenimientos,
+    })
+
+
+@revisar_permiso('inventario.editar_taller')
+def editar_taller(request, taller_id):
+    taller = get_object_or_404(Taller, pk=taller_id)
+    if request.method == 'POST':
+        form = TallerForm(request.POST, instance=taller)
+        if form.is_valid():
+            taller = form.save(commit=False)
+            taller.usuario_modifico = request.user
+            taller.save()
+            messages.success(request, 'Taller actualizado correctamente.')
+            return redirect('detalle_taller', taller_id=taller.id)
+    else:
+        form = TallerForm(instance=taller)
+    return render(request, 'inventario/editar_taller.html', {'form': form, 'taller': taller})
+
+
+@revisar_permiso('inventario.cambiar_estado_taller')
+def cambiar_estado_taller(request, taller_id):
+    """Activa o inactiva un taller (no lo borra)."""
+    taller = get_object_or_404(Taller, pk=taller_id)
+    if request.method != 'POST':
+        return redirect('detalle_taller', taller_id=taller.id)
+
+    if taller.activo:
+        taller.inactivar()
+        messages.success(request, 'Taller inactivado.')
+    else:
+        taller.activar()
+        messages.success(request, 'Taller activado.')
+    return redirect('detalle_taller', taller_id=taller.id)
+
+
+@revisar_permiso('inventario.eliminar_taller')
+def eliminar_taller(request, taller_id):
+    taller = get_object_or_404(Taller, pk=taller_id)
+    if request.method == 'POST':
+        if taller.eliminable():
+            taller.delete()
+            messages.success(request, 'Taller eliminado.')
+            return redirect('lista_talleres')
+        messages.error(request, 'No se puede eliminar el taller porque tiene mantenimientos asociados.')
+        return redirect('detalle_taller', taller_id=taller.id)
+    return render(request, 'inventario/eliminar_taller.html', {'taller': taller})
+
+
+# --------------------------------------------------------------------------
 # Vistas para la gestión de Mantenimientos
 # --------------------------------------------------------------------------
 
@@ -636,7 +743,11 @@ def agregar_mantenimiento(request):
         form = MantenimientoForm(request.POST)
         formset = MantenimientoRepuestoFormSet(request.POST)
         if form.is_valid() and formset.is_valid():
-            mantenimiento = form.save()
+            mantenimiento = form.save(commit=False)
+            if mantenimiento.taller_id is None:
+                mantenimiento.taller = Taller.objects.get_or_create(
+                    nombre='General', sucursal=None, defaults={'activo': True})[0]
+            mantenimiento.save()
             formset.instance = mantenimiento
             formset.save()
             # El costo total se recalcula con las líneas ya guardadas.
@@ -644,7 +755,7 @@ def agregar_mantenimiento(request):
             messages.success(request, 'Mantenimiento registrado correctamente.')
             return redirect('detalle_mantenimiento', mantenimiento_id=mantenimiento.id)
     else:
-        form = MantenimientoForm()
+        form = MantenimientoForm(initial={'taller': Taller.objects.filter(nombre='General', sucursal__isnull=True).first()})
         formset = MantenimientoRepuestoFormSet()
     return render(request, 'inventario/agregar_mantenimiento.html', {
         'form': form,
@@ -654,11 +765,12 @@ def agregar_mantenimiento(request):
 @revisar_permiso('inventario.listar_mantenimientos')
 def lista_mantenimientos(request):
     """Vista mejorada para ver la lista de mantenimientos con filtros avanzados."""
-    mantenimientos = MantenimientoVehiculo.objects.all().select_related('vehiculo')
+    mantenimientos = MantenimientoVehiculo.objects.all().select_related('vehiculo', 'taller')
 
     # Capturar parámetros GET
     query = request.GET.get('search_query', '')
     vehiculo = request.GET.get('vehiculo', '')
+    taller = request.GET.get('taller', '')
     estado = request.GET.get('estado', '')
     fecha_desde = request.GET.get('fecha_desde')
     fecha_hasta = request.GET.get('fecha_hasta')
@@ -675,6 +787,15 @@ def lista_mantenimientos(request):
     # Filtro por Vehículo
     if vehiculo:
         mantenimientos = mantenimientos.filter(vehiculo_id=vehiculo)
+
+    # Filtro por Taller
+    if taller in ('general', 'sin_taller'):
+        if taller == 'general':
+            mantenimientos = mantenimientos.filter(taller__nombre='General', taller__sucursal__isnull=True)
+        else:
+            mantenimientos = mantenimientos.filter(taller__isnull=True)
+    elif taller:
+        mantenimientos = mantenimientos.filter(taller_id=taller)
 
     # Filtro por Estado del Mantenimiento
     if estado:
@@ -694,14 +815,17 @@ def lista_mantenimientos(request):
 
     # Obtener listas para los filtros
     vehiculos_disponibles = Vehiculo.objects.all()
+    talleres_disponibles = Taller.objects.filter(activo=True).order_by('nombre')
     estados_disponibles = MantenimientoVehiculo.Estado.choices
 
     return render(request, 'inventario/lista_mantenimientos.html', {
         'mantenimientos': mantenimientos,
         'vehiculos': vehiculos_disponibles,
+        'talleres': talleres_disponibles,
         'estados_mantenimiento': estados_disponibles,
         'query': query,
         'vehiculo': vehiculo,
+        'taller': taller,
         'estado': estado,
         'fecha_desde': fecha_desde,
         'fecha_hasta': fecha_hasta,

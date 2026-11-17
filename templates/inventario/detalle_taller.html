@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Detalle de Taller{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h1 class="h3 mb-1 fw-bold">{{ taller.nombre }}</h1>
+      <p class="text-muted mb-0">
+        {% if taller.sucursal %}Asociado a la sucursal <strong>{{ taller.sucursal }}</strong>{% else %}Taller independiente{% endif %}
+        {% if taller.activo %}<span class="badge bg-success bg-opacity-10 text-success ms-2">Activo</span>{% else %}<span class="badge bg-secondary bg-opacity-10 text-secondary ms-2">Inactivo</span>{% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'lista_talleres' %}" class="btn btn-outline-secondary">Volver</a>
+      <a href="{% url 'editar_taller' taller.id %}" class="btn btn-outline-primary">Editar</a>
+      <form method="post" action="{% url 'cambiar_estado_taller' taller.id %}" class="d-inline">
+        {% csrf_token %}
+        {% if taller.activo %}
+        <button type="submit" class="btn btn-outline-warning" onclick="return confirm('¿Inactivar el taller {{ taller.nombre|escapejs }}?');">Inactivar</button>
+        {% else %}
+        <button type="submit" class="btn btn-outline-success">Activar</button>
+        {% endif %}
+      </form>
+      <a href="{% url 'eliminar_taller' taller.id %}" class="btn btn-outline-danger">Eliminar</a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3">
+          <h6 class="mb-0 fw-bold">Datos del taller</h6>
+        </div>
+        <div class="card-body">
+          <dl class="row mb-0">
+            <dt class="col-sm-4 text-muted">Nombre</dt>
+            <dd class="col-sm-8">{{ taller.nombre }}</dd>
+
+            <dt class="col-sm-4 text-muted">Sucursal</dt>
+            <dd class="col-sm-8">{{ taller.sucursal|default:'Independiente' }}</dd>
+
+            <dt class="col-sm-4 text-muted">Encargado</dt>
+            <dd class="col-sm-8">{{ taller.encargado|default:'Sin encargado' }}</dd>
+
+            <dt class="col-sm-4 text-muted">Teléfono</dt>
+            <dd class="col-sm-8">{{ taller.telefono|default:'-' }}</dd>
+
+            <dt class="col-sm-4 text-muted">Dirección</dt>
+            <dd class="col-sm-8">{{ taller.direccion|default:'-' }}</dd>
+
+            <dt class="col-sm-4 text-muted">Observaciones</dt>
+            <dd class="col-sm-8">{{ taller.observaciones|default:'-'|linebreaksbr }}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3">
+          <h6 class="mb-0 fw-bold">Últimos mantenimientos del taller</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Vehículo</th>
+                  <th class="border-0 fw-semibold">Fecha</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold text-end">Costo</th>
+                  <th class="border-0 fw-semibold text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for m in mantenimientos %}
+                <tr>
+                  <td>{{ m.vehiculo }}</td>
+                  <td>{{ m.fecha_mantenimiento|date:'d/m/Y' }}</td>
+                  <td>{{ m.get_estado_display }}</td>
+                  <td class="text-end">Gs. {{ m.costo|floatformat:0 }}</td>
+                  <td class="text-end">
+                    <a href="{% url 'detalle_mantenimiento' m.id %}" class="btn btn-sm btn-outline-primary" title="Ver mantenimiento">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center text-muted py-4">Todavía no hay mantenimientos en este taller.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

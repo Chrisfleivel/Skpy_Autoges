@@ -45,10 +45,6 @@ urlpatterns = [
     path('pedidos/<int:pedido_id>/enviar_precio/', views.enviar_precio_cliente, name='enviar_precio_cliente'),
     path('pedidos/<int:pedido_id>/confirmar_precio/', views.confirmar_precio_cliente, name='confirmar_precio_cliente'),
     
-    # path('cotizaciones/', login_required(views.lista_cotizaciones), name='lista_cotizaciones'),
-    # path('cotizaciones/<int:cotizacion_id>/', login_required(views.detalle_cotizacion), name='detalle_cotizacion'),
-    # path('cotizaciones/<int:cotizacion_id>/editar/', login_required(views.editar_cotizacion), name='editar_cotizacion'),
-    
     path('pedidos/agregar/', views.agregar_pedido, name='agregar_pedido'),
     path('pedidos/abastecimiento/', views.realizar_pedido_abastecimiento_general, name='realizar_pedido_abastecimiento'),
     path('repuestos/<int:repuesto_id>/abastecer/', views.crear_pedido_abastecimiento, name='crear_pedido_abastecimiento'),
@@ -58,12 +54,4 @@ urlpatterns = [
     path('api/repuesto/<int:repuesto_id>/precio/', views.obtener_precio_repuesto, name='obtener_precio_repuesto'),
     path('api/vehiculo/<int:vehiculo_id>/precio/', views.obtener_precio_vehiculo, name='obtener_precio_vehiculo'),
     path('api/productos/buscar/', views.buscar_productos_api, name='buscar_productos_api'),
-
-    # path('pedidos/<int:pedido_id>/cotizacion/crear/', login_required(views.crear_cotizacion), name='crear_cotizacion'),
-    
-    # path('item_pedido/crear/', login_required(views.crear_item_pedido), name='crear_item_pedido'),
-    # path('item_pedido/<int:item_id>/editar/', login_required(views.editar_item_pedido), name='editar_item_pedido'),
-    # path('item_pedido/<int:item_id>/eliminar/', login_required(views.eliminar_item_pedido), name='eliminar_item_pedido'),
-    # path('item_pedido/<int:item_id>/', login_required(views.detalle_item_pedido), name='detalle_item_pedido'),
-    
 ]

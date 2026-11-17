@@ -52,9 +52,9 @@
             <h2 class="mb-0 {% if theme_class == 'theme-dark' %}text-light{% else %}text-dark{% endif %} border-bottom border-2 pb-2">
               <i class="bi bi-shield-check"></i> Gestión de Roles
             </h2>
-            <a href="{% url 'crear_rol' %}" class="btn btn-primary btn-lg d-flex align-items-center gap-2">
-              <img src="{% static 'img/agregar.png' %}" alt="Agregar" width="24" height="24">
-              <span class="d-none d-md-inline">Rol</span>
+            <a href="{% url 'crear_rol' %}" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
+              <i class="bi bi-plus-circle-fill"></i>
+              <span class="d-none d-md-inline">Nuevo Rol</span>
             </a>
           </div>
 
@@ -67,7 +67,8 @@
                     <th>ID</th>
                     <th>Nombre</th>
                     <th>Descripción</th>
-                    <th>Acciones</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -77,14 +78,31 @@
                       <td class="text-start">{{ rol.nombre }}</td>
                       <td class="text-start">{{ rol.descripcion|truncatechars:50 }}</td>
                       <td>
-                        <a href="{% url 'detalle_rol' rol.id %}" class="btn btn-secondary btn-sm" title="Ver Detalle">
+                        {% if rol.estado %}
+                          <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                        {% else %}
+                          <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end">
+                        <a href="{% url 'detalle_rol' rol.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
                           <i class="bi bi-eye"></i>
                         </a>
-                        <a href="{% url 'editar_rol' rol.id %}" class="btn btn-info btn-sm" title="Editar">
-                          <i class="bi bi-pencil-square"></i>
+                        <a href="{% url 'editar_rol' rol.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
+                          <i class="bi bi-pencil"></i>
                         </a>
-                        
-
+                        {% if rol.estado %}
+                        <a href="{% url 'inactivar_rol' rol.id %}" class="btn btn-sm btn-outline-warning me-1" title="Inactivar">
+                          <i class="bi bi-slash-circle"></i>
+                        </a>
+                        {% else %}
+                        <a href="{% url 'activar_rol' rol.id %}" class="btn btn-sm btn-outline-success me-1" title="Activar">
+                          <i class="bi bi-check-circle"></i>
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'eliminar_rol' rol.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                          <i class="bi bi-trash"></i>
+                        </a>
                       </td>
                     </tr>
                   {% endfor %}

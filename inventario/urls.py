@@ -33,6 +33,14 @@ urlpatterns = [
     path('categorias_repuestos/<int:categoria_id>/eliminar/', views.eliminar_categoria_repuesto, name='eliminar_categoria_repuesto'),
     path('categorias_repuestos/<int:categoria_id>/estado/', views.cambiar_estado_categoria_repuesto, name='cambiar_estado_categoria_repuesto'),
 
+    # Vistas para la gestión de Talleres
+    path('talleres/', views.lista_talleres, name='lista_talleres'),
+    path('talleres/agregar/', views.agregar_taller, name='agregar_taller'),
+    path('talleres/<int:taller_id>/', views.detalle_taller, name='detalle_taller'),
+    path('talleres/<int:taller_id>/editar/', views.editar_taller, name='editar_taller'),
+    path('talleres/<int:taller_id>/eliminar/', views.eliminar_taller, name='eliminar_taller'),
+    path('talleres/<int:taller_id>/estado/', views.cambiar_estado_taller, name='cambiar_estado_taller'),
+
     # Vistas para la gestión de Mantenimientos
     path('mantenimientos/', views.lista_mantenimientos, name='lista_mantenimientos'),
     path('mantenimientos/agregar/', views.agregar_mantenimiento, name='agregar_mantenimiento'),

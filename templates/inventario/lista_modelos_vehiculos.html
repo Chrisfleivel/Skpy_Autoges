@@ -42,6 +42,9 @@
                             <i class="bi bi-search me-2"></i>Buscar
                         </button>
                         <a href="{% url 'lista_modelos_vehiculos' %}" class="btn btn-outline-secondary mt-3 w-100">Limpiar</a>
+                    </div>
+            </form>
+        </div>
     </div>
 
     <div class="card border-0 shadow-sm">
@@ -80,17 +83,15 @@
                             </td>
                             <td class="text-muted">{{ modelo.tipo_vehiculo.nombre|default:'Sin tipo' }}</td>
                             <td class="text-end pe-4">
-                                <div class="btn-group" role="group">
-                                    <a href="{% url 'detalle_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'editar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-secondary" title="Editar">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <a href="{% url 'eliminar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este modelo? Esta acción no se puede deshacer.');">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
-                                </div>
+                                <a href="{% url 'detalle_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'editar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'eliminar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este modelo? Esta acción no se puede deshacer.');">
+                                    <i class="bi bi-trash"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
@@ -104,8 +105,8 @@
                 </div>
                 <h5 class="text-muted mb-3">No hay modelos de vehículos registrados</h5>
                 <p class="text-muted mb-4">Agrega tu primer modelo de vehículo para organizar mejor el inventario.</p>
-                <a href="{% url 'agregar_modelo_vehiculo' %}" class="btn btn-primary">
-                    <i class="bi bi-plus-circle me-2"></i>Agregar Modelo
+                <a href="{% url 'agregar_modelo_vehiculo' %}" class="btn btn-primary shadow-sm">
+                    <i class="bi bi-plus-circle-fill me-2"></i>Agregar Modelo
                 </a>
             </div>
             {% endif %}

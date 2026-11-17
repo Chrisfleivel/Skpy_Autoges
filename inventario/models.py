@@ -1141,6 +1141,67 @@ class CategoriaRepuesto(models.Model):
 
 
 # --------------------------------------------------------------------------
+# Modelo para representar un Taller (independiente o asociado a una sucursal)
+# --------------------------------------------------------------------------
+class Taller(models.Model):
+    """
+    Representa un taller donde se realizan mantenimientos.
+
+    Puede ser independiente de una sucursal (`sucursal = NULL`) o estar
+    asociado a una (`sucursal` apuntando a ella). Una sucursal puede tener
+    varios talleres; el nombre puede repetirse entre sucursales, pero no
+    dentro de la misma sucursal.
+    """
+
+    nombre = models.CharField(max_length=100, verbose_name='Nombre del Taller')
+    direccion = models.TextField(blank=True, null=True, verbose_name='Dirección')
+    telefono = models.CharField(max_length=30, blank=True, default='', verbose_name='Teléfono')
+    encargado = models.ForeignKey(
+        'seguridad_usuarios.Empleado', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='talleres_encargados', verbose_name='Encargado')
+    observaciones = models.TextField(blank=True, null=True, verbose_name='Observaciones')
+    sucursal = models.ForeignKey(
+        'configuraciones_maestras.Sucursal', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='talleres', verbose_name='Sucursal')
+    activo = models.BooleanField(default=True, verbose_name='Activo')
+    fecha_creacion = models.DateTimeField(auto_now_add=True, null=True, blank=True, verbose_name='Fecha de Creación')
+    fecha_actualizacion = models.DateTimeField(auto_now=True, verbose_name='Fecha de Actualización')
+    usuario_creado = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='talleres_creados', verbose_name='Usuario creador')
+    usuario_modifico = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='talleres_modificados', verbose_name='Usuario modificador')
+
+    class Meta:
+        verbose_name = 'Taller'
+        verbose_name_plural = 'Talleres'
+        ordering = ['nombre']
+        constraints = [
+            # El nombre del taller es único dentro de cada sucursal; puede
+            # repetirse entre sucursales y entre talleres independientes (NULL).
+            models.UniqueConstraint(fields=['sucursal', 'nombre'], name='uniq_taller_sucursal_nombre'),
+        ]
+
+    def __str__(self):
+        if self.sucursal:
+            return f'{self.nombre} ({self.sucursal})'
+        return self.nombre
+
+    def activar(self):
+        self.activo = True
+        self.save(update_fields=['activo'])
+
+    def inactivar(self):
+        self.activo = False
+        self.save(update_fields=['activo'])
+
+    def eliminable(self):
+        """Solo se puede eliminar si no tiene mantenimientos asociados."""
+        return not self.mantenimientos.exists()
+
+
+# --------------------------------------------------------------------------
 # Modelo para registrar el mantenimiento de un vehículo
 # --------------------------------------------------------------------------
 class MantenimientoVehiculo(EstadoMixin, models.Model):
@@ -1189,6 +1250,9 @@ class MantenimientoVehiculo(EstadoMixin, models.Model):
     deposito = models.ForeignKey(
         Deposito, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='mantenimientos', verbose_name="Depósito de los Repuestos")
+    taller = models.ForeignKey(
+        'Taller', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='mantenimientos', verbose_name="Taller")
     stock_descontado = models.BooleanField(
         default=False, editable=False, verbose_name="Stock ya descontado")
 

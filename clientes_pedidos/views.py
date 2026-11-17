@@ -9,11 +9,11 @@ from django.db import OperationalError
 from django.db.models import Q, Sum
 from io import BytesIO
 
-from .models import Cliente, Pedido, ItemPedido, Cotizacion, ProductoBuscado, SeleccionProductoBuscado
+from .models import Cliente, Pedido, ItemPedido, ProductoBuscado, SeleccionProductoBuscado
 from configuraciones_maestras.models import Empresa, Moneda
 from django.db import OperationalError
 from inventario.models import Vehiculo, Repuesto
-from .forms import ClienteForm, ContactoClienteFormSet, PedidoForm, ItemPedidoForm, CotizacionForm, PedidoCreateForm, ItemPedidoFormSet, ProductoBuscadoFormSet, FacturaPedidoForm
+from .forms import ClienteForm, ContactoClienteFormSet, PedidoForm, PedidoCreateForm, ItemPedidoFormSet, ProductoBuscadoFormSet, FacturaPedidoForm
 from seguridad_usuarios.decorators import revisar_permiso
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -818,28 +818,6 @@ def eliminar_cliente(request, cliente_id):
     return render(request, 'clientes_pedidos/eliminar_cliente.html', {'cliente': cliente})
 
 
-# --------------------------------------------------------------------------
-# Vistas para la gestión de Items de Pedido  
-# --------------------------------------------------------------------------
-@revisar_permiso('clientes_pedidos.listar_items_pedido') # Permiso 29
-def lista_items_pedido(request, pedido_id):
-    pedido = get_object_or_404(Pedido, pk=pedido_id)
-    items = ItemPedido.objects.filter(pedido=pedido)
-    return render(request, 'clientes_pedidos/lista_items_pedido.html', {'pedido': pedido, 'items': items})
-
-@revisar_permiso('clientes_pedidos.agregar_item_pedido') # Permiso 30
-def agregar_item_pedido(request):
-
-    if request.method == 'POST':
-        form = ItemPedidoForm(request.POST)
-        if form.is_valid():
-            form.save()
-            # Redirigir a la lista de pedidos o a otra página
-    else:
-        form = ItemPedidoForm()
-    return render(request, 'clientes_pedidos/agregar_item_pedido.html', {'form': form})
-
-
 @revisar_permiso('clientes_pedidos.obtener_precio_repuesto') # Permiso 31
 def obtener_precio_repuesto(request, repuesto_id):
     """
@@ -960,75 +938,6 @@ def buscar_productos_api(request):
         results = []
 
     return JsonResponse({'results': results})
-
-
-@revisar_permiso('clientes_pedidos.editar_item_pedido') # Permiso 33
-def editar_item_pedido(request, item_id):
-    item = ItemPedido.objects.get(id=item_id)
-    if request.method == 'POST':
-        form = ItemPedidoForm(request.POST, instance=item)
-        if form.is_valid():
-            form.save()
-            # Redirigir a la lista de pedidos o a otra página
-    else:
-        form = ItemPedidoForm(instance=item)
-    return render(request, 'clientes_pedidos/editar_item_pedido.html', {'form': form, 'item': item})    
-
-@revisar_permiso('clientes_pedidos.detallar_item_pedido') # Permiso 34
-def detalle_item_pedido(request, item_id):
-    item = ItemPedido.objects.get(id=item_id)
-    return render(request, 'clientes_pedidos/detalle_item_pedido.html', {'item': item})
-
-# --------------------------------------------------------------------------
-# Vistas para la gestión de Cotizaciones    
-# --------------------------------------------------------------------------
-@revisar_permiso('clientes_pedidos.agregar_cotizacion') # Permiso 35
-def agregar_cotizacion(request):
-    if request.method == 'POST':
-        form = CotizacionForm(request.POST)
-        if form.is_valid():
-            form.save()
-            # Redirigir a la lista de cotizaciones o a otra página
-    else:
-        form = CotizacionForm()
-    return render(request, 'clientes_pedidos/agregar_cotizacion.html', {'form': form})
-
-@revisar_permiso('clientes_pedidos.agregar_cotizacion') # Permiso 35
-def agregar_cotizacion(request, pedido_id):
-    if request.method == 'POST':
-        form = CotizacionForm(request.POST)
-        if form.is_valid():
-            cotizacion = form.save(commit=False)
-            cotizacion.pedido = get_object_or_404(Pedido, id=pedido_id)
-            cotizacion.save()
-            # Redirigir a la lista de cotizaciones o a otra página
-    else:
-        form = CotizacionForm()
-        form.fields['pedido'].initial = get_object_or_404(Pedido, id=pedido_id)
-    return render(request, 'clientes_pedidos/agregar_cotizacion.html', {'form': form})
-
-@revisar_permiso('clientes_pedidos.listar_cotizaciones') # Permiso 36
-def lista_cotizaciones(request):
-    pedidos = Pedido.objects.all()
-    cotizaciones = Cotizacion.objects.all()
-    return render(request, 'clientes_pedidos/lista_cotizaciones.html', {'cotizaciones': cotizaciones, 'pedidos': pedidos})
-
-@revisar_permiso('clientes_pedidos.detallar_cotizacion') # Permiso 37
-def detalle_cotizacion(request, cotizacion_id):
-    cotizacion = Cotizacion.objects.get(id=cotizacion_id)
-    return render(request, 'clientes_pedidos/detalle_cotizacion.html', {'cotizacion': cotizacion})
-
-@revisar_permiso('clientes_pedidos.editar_cotizacion') # Permiso 38
-def editar_cotizacion(request, cotizacion_id):
-    cotizacion = Cotizacion.objects.get(id=cotizacion_id)
-    if request.method == 'POST':
-        form = CotizacionForm(request.POST, instance=cotizacion)
-        if form.is_valid():
-            form.save()
-            # Redirigir a la lista de cotizaciones o a otra página
-    else:
-        form = CotizacionForm(instance=cotizacion)
-    return render(request, 'clientes_pedidos/editar_cotizacion.html', {'form': form, 'cotizacion': cotizacion})
 
 
 @revisar_permiso('clientes_pedidos.detalle_carrito') # Permiso 39
@@ -1280,46 +1189,6 @@ permisos_iniciales_clientes_pedidos = [
             'codename': 'clientes_pedidos.detallar_pedido',
             'nombre': 'Detalle de Pedido',
             'descripcion': 'Permite ver los detalles de un Pedido específico.'
-        },
-        {
-            'codename': 'clientes_pedidos.agregar_item_pedido',
-            'nombre': 'Agregar Item de Pedido',
-            'descripcion': 'Permite agregar nuevos Items a un Pedido.'
-        },
-        {
-            'codename': 'clientes_pedidos.editar_item_pedido',
-            'nombre': 'Editar Item de Pedido',
-            'descripcion': 'Permite modificar la información de Items de Pedidos existentes.'
-        },
-        {
-            'codename': 'clientes_pedidos.listar_items_pedido',
-            'nombre': 'Listar Items de Pedido',
-            'descripcion': 'Permite ver la lista de todos los Items de un Pedido.'
-        },
-        {
-            'codename': 'clientes_pedidos.detallar_item_pedido',
-            'nombre': 'Detalle de Item de Pedido',
-            'descripcion': 'Permite ver los detalles de un Item específico de un Pedido.'
-        },
-        {
-            'codename': 'clientes_pedidos.agregar_cotizacion',
-            'nombre': 'Agregar Cotización',
-            'descripcion': 'Permite registrar nuevas Cotizaciones.'
-        },
-        {
-            'codename': 'clientes_pedidos.editar_cotizacion',
-            'nombre': 'Editar Cotización',
-            'descripcion': 'Permite modificar la información de Cotizaciones existentes.'
-        },
-        {
-            'codename': 'clientes_pedidos.listar_cotizaciones',
-            'nombre': 'Listar Cotizaciones',
-            'descripcion': 'Permite ver la lista de todas las Cotizaciones.'
-        },
-        {
-            'codename': 'clientes_pedidos.detallar_cotizacion',
-            'nombre': 'Detalle de Cotización',
-            'descripcion': 'Permite ver los detalles de una Cotización específica.'
         },
         {
             'codename': 'clientes_pedidos.realizar_pedido',

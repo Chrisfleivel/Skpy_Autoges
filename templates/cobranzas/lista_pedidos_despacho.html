@@ -41,7 +41,7 @@
               <th class="border-0 fw-semibold">Cliente</th>
               <th class="border-0 fw-semibold">Monto</th>
               <th class="border-0 fw-semibold">Estado</th>
-              <th class="border-0 fw-semibold">Acción</th>
+              <th class="border-0 fw-semibold text-end">Acción</th>
             </tr>
           </thead>
           <tbody>
@@ -57,12 +57,14 @@
               <td class="text-center">
                 <span class="badge bg-success bg-opacity-10 text-success">Pagado</span>
               </td>
-              <td class="text-center">
+              <td class="text-end">
                 {% if pedido.es_venta_repuesto %}
-                  <form method="post" action="{% url 'entregar_repuesto_cobranzas' pedido.id %}" class="d-inline">
+                  <form method="post" action="{% url 'entregar_repuesto_cobranzas' pedido.id %}" class="d-inline" onsubmit="return confirm('¿Confirmar la entrega del pedido #{{ pedido.id }}?');">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="despacho">
-                    <button type="submit" class="btn btn-outline-success btn-sm">Confirmar entrega</button>
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="Confirmar entrega">
+                      <i class="bi bi-check-circle me-1"></i>Confirmar entrega
+                    </button>
                   </form>
                 {% else %}
                   <span class="text-muted">No aplica</span>

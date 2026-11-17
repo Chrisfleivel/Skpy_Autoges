@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -97,6 +98,19 @@ class CatalogoRepuestosTestCase(TestCase):
         self.assertEqual(repuesto.fabricante, 'Hyundai')
         self.assertEqual(repuesto.codigo_oem, '28113-2S000')
         self.assertEqual(list(repuesto.modelos_compatibles.all()), [self.modelo_tucson])
+
+    def test_el_comando_carga_las_categorias_base(self):
+        CategoriaRepuesto.objects.filter(padre=self.categoria_raiz).delete()
+        self.categoria_raiz.delete()
+
+        call_command('cargar_categorias_repuestos')
+
+        categorias = set(CategoriaRepuesto.objects.values_list('nombre', flat=True))
+        self.assertIn('Sistema de Motor y Mantenimiento', categorias)
+        self.assertIn('Sistema de Frenos y Seguridad', categorias)
+        self.assertIn('Suspensión y Dirección', categorias)
+        self.assertIn('Transmisión y Otros', categorias)
+        self.assertEqual(len(categorias), len(CategoriaRepuesto.objects.all()))
 
     def test_el_alta_de_repuesto_no_exige_campos_que_no_se_muestran(self):
         """Regression: el formulario no debe pedir campos invisibles."""

@@ -2,7 +2,7 @@ from django.forms import inlineformset_factory
 # clientes_pedidos/forms.py
 from django import forms
 from configuraciones_maestras.models import Empresa, Moneda, Proveedor, Sucursal
-from .models import Cliente, ContactoCliente, Pedido, ItemPedido, Cotizacion, Carrito, ProductoBuscado, SeleccionProductoBuscado
+from .models import Cliente, ContactoCliente, Pedido, ItemPedido, Carrito, ProductoBuscado, SeleccionProductoBuscado
 
 
 class BootstrapFormMixin:
@@ -280,17 +280,6 @@ class FacturaPedidoForm(BootstrapFormMixin, forms.Form):
         if not cleaned_data.get('numero_factura') and not cleaned_data.get('factura_pdf'):
             raise forms.ValidationError('Ingresa el número de factura o sube un archivo PDF.')
         return cleaned_data
-
-
-class CotizacionForm(BootstrapFormMixin, forms.ModelForm):
-    class Meta:
-        model = Cotizacion
-        fields = ['pedido', 'estado', 'descripcion_solicitud', 'monto_estimado', 'fecha_validez']
-        widgets = {
-            'descripcion_solicitud': forms.Textarea(attrs={'rows': 3}),
-            'monto_estimado': forms.NumberInput(attrs={'step': '0.01'}),
-            'fecha_validez': forms.DateInput(attrs={'type': 'date'}),
-        }
 
 
 class CarritoForm(forms.ModelForm):

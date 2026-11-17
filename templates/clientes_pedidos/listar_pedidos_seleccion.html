@@ -27,7 +27,7 @@
             <div class="col-md-8">
               <div class="d-flex align-items-center gap-3 mb-2">
                 <h6 class="mb-0 fw-bold">Pedido #{{ pedido.id }}</h6>
-                <span class="badge bg-warning text-dark">{{ pedido.get_estado_display }}</span>
+                <span class="badge bg-warning bg-opacity-10 text-warning">{{ pedido.get_estado_display }}</span>
               </div>
               <p class="text-muted mb-2 small">
                 <i class="bi bi-person-check me-1"></i>
@@ -57,10 +57,7 @@
                 <h5 class="fw-bold mb-0">Gs. {{ pedido.monto_total|default:"No calculado" }}</h5>
               </div>
               <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-primary btn-sm w-100">
-                <i class="bi bi-eye me-2"></i>Ver Detalles
-              </a>
-              <a href="{% url 'listar_pedidos_seleccion' %}" class="btn btn-outline-primary btn-sm w-100 mt-2">
-                <i class="bi bi-pencil me-2"></i>Procesar Selección
+                <i class="bi bi-pencil-square me-2"></i>Procesar Selección
               </a>
             </div>
           </div>

@@ -87,7 +87,7 @@
         </div>
         <div class="card-body">
             <form method="GET" class="row g-3">
-                <div class="col-lg-3 col-md-6">
+                <div class="col-lg-2 col-md-6">
                     <label for="search_query" class="form-label fw-semibold">
                         <i class="bi bi-search text-muted me-1"></i>Buscar en descripción
                     </label>
@@ -110,6 +110,21 @@
                             {{ veh.nombre }}
                         </option>
                         {% endfor %}
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-6">
+                    <label for="taller" class="form-label fw-semibold">
+                        <i class="bi bi-tools text-muted me-1"></i>Taller
+                    </label>
+                    <select class="form-select" id="taller" name="taller">
+                        <option value="">Todos los talleres</option>
+                        <option value="general" {% if taller == 'general' %}selected{% endif %}>General</option>
+                        {% for tal in talleres %}
+                        {% if tal.nombre == 'General' %}{% else %}
+                        <option value="{{ tal.id }}" {% if tal.id|stringformat:"s" == taller %}selected{% endif %}>{{ tal.nombre }}</option>
+                        {% endif %}
+                        {% endfor %}
+                        <option value="sin_taller" {% if taller == 'sin_taller' %}selected{% endif %}>Sin taller</option>
                     </select>
                 </div>
                 <div class="col-lg-2 col-md-6">
@@ -150,13 +165,14 @@
                 </div>
             </form>
 
-            {% if query or vehiculo or estado or fecha_desde or fecha_hasta %}
+            {% if query or vehiculo or taller or estado or fecha_desde or fecha_hasta %}
             <div class="mt-3 p-3 bg-light rounded-3">
                 <div class="d-flex align-items-center">
                     <i class="bi bi-info-circle text-primary me-2"></i>
                     <small class="text-muted">
                         {% if query %}Descripción: "<strong>{{ query }}</strong>"{% endif %}
                         {% if vehiculo %} | Vehículo filtrado{% endif %}
+                        {% if taller %} | Taller filtrado{% endif %}
                         {% if estado %} | Estado: <strong>{{ estado|title }}</strong>{% endif %}
                         {% if fecha_desde %} | Desde: <strong>{{ fecha_desde }}</strong>{% endif %}
                         {% if fecha_hasta %} | Hasta: <strong>{{ fecha_hasta }}</strong>{% endif %}
@@ -188,6 +204,7 @@
                         <tr>
                             <th class="border-0 fw-semibold ps-4">#</th>
                             <th class="border-0 fw-semibold">Vehículo</th>
+                            <th class="border-0 fw-semibold">Taller</th>
                             <th class="border-0 fw-semibold">Servicio</th>
                             <th class="border-0 fw-semibold">Fecha</th>
                             <th class="border-0 fw-semibold">Estado</th>
@@ -213,6 +230,13 @@
                                         <small class="text-muted">{{ mantenimiento.vehiculo.marca }} {{ mantenimiento.vehiculo.modelo }}</small>
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                {% if mantenimiento.taller %}
+                                <span class="fw-semibold">{{ mantenimiento.taller.nombre }}</span>
+                                {% else %}
+                                <span class="text-muted">General</span>
+                                {% endif %}
                             </td>
                             <td>
                                 <div>
@@ -293,14 +317,14 @@
                     <i class="bi bi-wrench-adjustable display-1 text-muted"></i>
                 </div>
                 <h5 class="text-muted mb-3">
-                    {% if query or vehiculo or estado or fecha_desde or fecha_hasta %}
+                    {% if query or vehiculo or taller or estado or fecha_desde or fecha_hasta %}
                         No se encontraron mantenimientos
                     {% else %}
                         No hay mantenimientos registrados
                     {% endif %}
                 </h5>
                 <p class="text-muted mb-4">
-                    {% if query or vehiculo or estado or fecha_desde or fecha_hasta %}
+                    {% if query or vehiculo or taller or estado or fecha_desde or fecha_hasta %}
                         No se encontraron mantenimientos que coincidan con los criterios de búsqueda.
                     {% else %}
                         Comienza registrando el primer mantenimiento para llevar un control de los servicios realizados.

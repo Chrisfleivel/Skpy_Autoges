@@ -1708,12 +1708,23 @@ class Factura(models.Model):
         ('PARCIAL', 'Parcial'),
         ('ANULADA', 'Anulada'),
     ]
+    TIPO_FACTURA_CHOICES = [
+        ("CONTADO", "Contado"),
+        ("CREDITO", "Crédito"),
+        ("AFE", "Autofactura Electrónica"),
+    ]
 
     cliente = models.ForeignKey('clientes_pedidos.Cliente', on_delete=models.PROTECT, related_name='facturas')
     sucursal = models.ForeignKey(Sucursal, on_delete=models.PROTECT, related_name='facturas')
     caja = models.ForeignKey(Caja, on_delete=models.SET_NULL, null=True, blank=True, related_name='facturas')
     empleado = models.ForeignKey(Empleado, on_delete=models.PROTECT, related_name='facturas')
     numero_factura = models.CharField(max_length=30, unique=True)
+    tipo_factura = models.CharField(
+        max_length=20,
+        choices=TIPO_FACTURA_CHOICES,
+        default='CONTADO',
+        verbose_name='Tipo de Factura',
+    )
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='CONTADO')
     fecha_emision = models.DateTimeField(default=timezone.now)
     fecha_vencimiento = models.DateTimeField(null=True, blank=True)
@@ -1768,6 +1779,19 @@ class Factura(models.Model):
         related_name='facturas',
         verbose_name="Tasa de Cambio",
     )
+    cod_seguridad = models.CharField(
+        max_length=9,
+        default='',
+        blank=True,
+        verbose_name="Código de Seguridad",
+        help_text="Código de 9 dígitos aleatorios para el SIFEN",
+    )
+    cdc = models.CharField(
+        max_length=14,
+        blank=True,
+        verbose_name='CDC',
+        help_text='Código de Control (CDC) de 14 dígitos para SIFEN',
+    )
     pdf = models.FileField(
         upload_to='facturas/',
         null=True,
@@ -1804,6 +1828,25 @@ class Factura(models.Model):
             f"{self.timbrado}-{self.establecimiento}-{self.punto}-"
             f"{str(self.secuencia).zfill(10)}"
         )
+
+    def generar_cdc(self):
+        import random
+        """Genera el Codigo de Control (CDC) de 14 digitos para SIFEN."""
+        base = ''.join(str(random.randint(0, 9)) for _ in range(13))
+        pesos = [2, 3, 4, 5, 6, 7, 2, 3, 4, 5, 6, 7]
+        suma = sum(int(base[i]) * pesos[i] for i in range(12))
+        resto = suma % 11
+        dv = 11 - resto
+        if dv == 10 or dv == 11:
+            dv = 0
+        cdc = base + str(dv)
+        self.cdc = cdc
+        return cdc
+
+    def generar_cod_seguridad(self):
+        import random
+        self.cod_seguridad = "".join(str(random.randint(0, 9)) for _ in range(9))
+        return self.cod_seguridad
 
     def save(self, *args, **kwargs):
         if not self.esta_anulada:
