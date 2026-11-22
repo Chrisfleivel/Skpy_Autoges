@@ -18,6 +18,7 @@ from .forms import (
     ModeloVehiculoForm,
     TipoTransmisionForm,
     TallerForm,
+    TransferenciaStockForm,
 )
 from django import forms
 from django.http import JsonResponse
@@ -28,9 +29,17 @@ from decimal import Decimal, InvalidOperation
 # Importar el decorador revisar_permiso
 from seguridad_usuarios.decorators import revisar_permiso
 from django.db import models
-from django.db.models import Avg
+from django.db.models import Avg, ProtectedError
 from django.core.exceptions import ValidationError
 from core.models import TransicionInvalida
+from .services import (
+    anotar_stock_visible,
+    deposito_de_sucursal,
+    depositos_visibles,
+    existencias_por_sucursal,
+    sucursal_de_usuario,
+    transferir,
+)
 
 # --------------------------------------------------------------------------
 # Vistas para la gestión de Inventario
@@ -46,7 +55,7 @@ def lista_inventario(request):
     vehiculos = Vehiculo.objects.all()
     repuestos = Repuesto.objects.all()
     mantenimientos = MantenimientoVehiculo.objects.all()
-    depositos = Deposito.objects.all()
+    depositos = Deposito.objects.select_related('sucursal')
     unidades_medida = UnidadMedida.objects.all()
 
     # Capturar parámetros GET
@@ -426,10 +435,34 @@ def agregar_repuesto_proveedor(request):
 
 @revisar_permiso('inventario.listar_repuestos')
 def lista_repuestos(request):
-    """Vista mejorada para ver la lista de repuestos con filtros avanzados."""
-    repuestos = Repuesto.objects.only(
-        'id', 'nombre', 'codigo_repuesto', 'precio_venta', 'stock_actual',
-        'stock_minimo', 'compatibilidad'
+    """
+    Catálogo de repuestos con las existencias acotadas a la sucursal del usuario.
+
+    El catálogo (nombre, precio, compatibilidad) es global, pero las columnas de
+    stock muestran solo los depósitos que el usuario puede consultar: los de su
+    sucursal más los centrales. Así cada sucursal ve su propia existencia y, si
+    el repuesto no está ahí, el detalle le indica en qué otra sucursal sí está
+    para poder pedir una transferencia.
+    """
+    sucursal_actual = sucursal_de_usuario(request.user)
+    puede_ver_todas = sucursal_actual is None
+
+    # Solo un usuario sin sucursal asignada puede cambiar el alcance del listado.
+    sucursal_param = request.GET.get('sucursal', '')
+    sucursal_filtro = sucursal_actual
+    if puede_ver_todas:
+        if sucursal_param and sucursal_param != 'todas':
+            sucursal_filtro = Sucursal.objects.filter(pk=sucursal_param).first()
+        else:
+            sucursal_filtro = None
+
+    repuestos = anotar_stock_visible(
+        Repuesto.objects.only(
+            'id', 'nombre', 'codigo_repuesto', 'codigo_oem', 'precio_venta',
+            'stock_actual', 'stock_minimo', 'compatibilidad', 'categoria__nombre',
+        ).select_related('categoria'),
+        usuario=request.user,
+        sucursal_id=sucursal_filtro.pk if sucursal_filtro else None,
     ).order_by('nombre')
 
     # Capturar parámetros GET
@@ -438,14 +471,16 @@ def lista_repuestos(request):
     precio_min = request.GET.get('precio_min')
     precio_max = request.GET.get('precio_max')
     stock_min = request.GET.get('stock_min')
+    solo_con_stock = request.GET.get('solo_con_stock') == '1'
 
-    # Filtro de texto (Nombre o Código)
+    # Filtro de texto (Nombre, Código interno o Código OEM)
     if query:
         repuestos = repuestos.filter(
-            models.Q(nombre__icontains=query) | 
-            models.Q(codigo_repuesto__icontains=query)
+            models.Q(nombre__icontains=query) |
+            models.Q(codigo_repuesto__icontains=query) |
+            models.Q(codigo_oem__icontains=query)
         )
-    
+
     # Filtro por Categoría exacta
     if categoria:
         repuestos = repuestos.filter(categoria_id=categoria)
@@ -456,24 +491,40 @@ def lista_repuestos(request):
     if precio_max:
         repuestos = repuestos.filter(precio_venta__lte=precio_max)
 
-    # Filtro por Stock Disponible
+    # El stock mínimo se evalúa contra la existencia visible (mi sucursal + central),
+    # no contra el espejo global del repuesto.
     if stock_min:
-        repuestos = repuestos.filter(stock_actual__gte=stock_min)
+        repuestos = repuestos.filter(stock_sucursal__gte=stock_min)
+    if solo_con_stock:
+        repuestos = repuestos.filter(stock_sucursal__gt=0)
+
+    totales = repuestos.aggregate(
+        unidades=models.Sum('stock_sucursal'),
+        reservadas=models.Sum('reservado_sucursal'),
+    )
+    total_unidades = totales['unidades'] or 0
+    total_reservadas = totales['reservadas'] or 0
 
     # Obtener categorías activas para el select del template
     categorias_disponibles = CategoriaRepuesto.objects.filter(estado=True).order_by('nombre').only('id', 'nombre')
-    total_repuestos = repuestos.count()
 
     return render(request, 'inventario/lista_repuestos.html', {
         'repuestos': repuestos,
         'categorias': categorias_disponibles,
-        'total_repuestos': total_repuestos,
+        'total_repuestos': repuestos.count(),
+        'total_unidades': total_unidades,
+        'total_disponibles': total_unidades - total_reservadas,
+        'sucursal_actual': sucursal_actual,
+        'sucursal_filtro': sucursal_filtro,
+        'puede_ver_todas': puede_ver_todas,
+        'sucursales': Sucursal.objects.order_by('nombre') if puede_ver_todas else Sucursal.objects.none(),
+        'solo_con_stock': solo_con_stock,
     })
 
 @revisar_permiso('inventario.detallar_repuesto')
 def detalle_repuesto(request, repuesto_id):
-    """Vista para ver los detalles de un repuesto en el inventario."""
-    repuesto = Repuesto.objects.get(id=repuesto_id)
+    """Detalle del repuesto con existencias por sucursal y acceso a transferencias."""
+    repuesto = get_object_or_404(Repuesto, id=repuesto_id)
     monedas = Moneda.objects.all().order_by('codigo')
     pedido_abastecimiento = (
         repuesto.pedidos_abastecimiento.filter(tipo='abastecimiento')
@@ -481,6 +532,19 @@ def detalle_repuesto(request, repuesto_id):
         .order_by('-fecha_pedido')
         .first()
     )
+
+    sucursal_actual = sucursal_de_usuario(request.user)
+    existencias = existencias_por_sucursal(repuesto, sucursal_actual)
+
+    # Lo visible para el usuario: su sucursal más los depósitos centrales.
+    if sucursal_actual is None:
+        filas_visibles = existencias
+    else:
+        filas_visibles = [
+            fila for fila in existencias
+            if fila['es_mi_sucursal'] or fila['sucursal'] is None
+        ]
+
     return render(
         request,
         'inventario/detalle_repuesto.html',
@@ -488,6 +552,12 @@ def detalle_repuesto(request, repuesto_id):
             'repuesto': repuesto,
             'monedas': monedas,
             'pedido_abastecimiento': pedido_abastecimiento,
+            'sucursal_actual': sucursal_actual,
+            'existencias': existencias,
+            'stock_visible': sum(fila['cantidad'] for fila in filas_visibles),
+            'disponible_visible': sum(fila['disponible'] for fila in filas_visibles),
+            'stock_total': sum(fila['cantidad'] for fila in existencias),
+            'deposito_destino': deposito_de_sucursal(sucursal_actual),
         },
     )
 
@@ -931,51 +1001,111 @@ def agregar_deposito(request):
 
 @revisar_permiso('inventario.listar_depositos')
 def lista_depositos(request):
-    """Vista mejorada para ver la lista de depósitos con filtros avanzados."""
-    depositos = Deposito.objects.all()
+    """Listado de depósitos con su sucursal y el stock que alojan."""
+    depositos = (
+        Deposito.objects
+        .select_related('sucursal')
+        .annotate(
+            total_fisico=models.Sum('stocks__cantidad'),
+            total_reservado=models.Sum('stocks__reservado'),
+            total_repuestos=models.Count('stocks', distinct=True),
+        )
+        .order_by('sucursal__nombre', 'nombre')
+    )
 
     # Capturar parámetros GET
     query = request.GET.get('search_query', '')
     capacidad_min = request.GET.get('capacidad_min')
     capacidad_max = request.GET.get('capacidad_max')
+    sucursal_filtro = request.GET.get('sucursal', '')
 
-    # Filtro de texto (Nombre o Ubicación)
+    # Filtro de texto (Nombre, Código, Ubicación o Sucursal)
     if query:
         depositos = depositos.filter(
-            models.Q(nombre__icontains=query) | 
-            models.Q(ubicacion__icontains=query)
+            models.Q(nombre__icontains=query) |
+            models.Q(codigo__icontains=query) |
+            models.Q(ubicacion__icontains=query) |
+            models.Q(sucursal__nombre__icontains=query)
         )
-    
+
     # Filtros de Rango de Capacidad
     if capacidad_min:
         depositos = depositos.filter(capacidad_maxima__gte=capacidad_min)
     if capacidad_max:
         depositos = depositos.filter(capacidad_maxima__lte=capacidad_max)
 
+    # Filtro por sucursal (incluye el caso de los depósitos centrales)
+    if sucursal_filtro == 'central':
+        depositos = depositos.filter(sucursal__isnull=True)
+    elif sucursal_filtro:
+        depositos = depositos.filter(sucursal_id=sucursal_filtro)
+
+    todos = Deposito.objects.all()
+    totales = todos.aggregate(
+        fisico=models.Sum('stocks__cantidad'),
+        reservado=models.Sum('stocks__reservado'),
+    )
+    resumen = {
+        'total': todos.count(),
+        'activos': todos.filter(activo=True).count(),
+        'centrales': todos.filter(sucursal__isnull=True).count(),
+        'con_sucursal': todos.filter(sucursal__isnull=False).count(),
+        'fisico': totales['fisico'] or 0,
+        'reservado': totales['reservado'] or 0,
+    }
+    resumen['disponible'] = resumen['fisico'] - resumen['reservado']
+
     return render(request, 'inventario/lista_depositos.html', {
         'depositos': depositos,
         'query': query,
         'capacidad_min': capacidad_min,
-        'capacidad_max': capacidad_max
+        'capacidad_max': capacidad_max,
+        'sucursal_filtro': sucursal_filtro,
+        'sucursales': Sucursal.objects.order_by('nombre'),
+        'resumen': resumen,
     })
 
 @revisar_permiso('inventario.detallar_deposito')
 def detalle_deposito(request, deposito_id):
-    deposito = Deposito.objects.get(id=deposito_id)
-    return render(request, 'inventario/detalle_deposito.html', {'deposito': deposito})
+    """Detalle del depósito con su sucursal y el inventario que contiene."""
+    deposito = get_object_or_404(Deposito.objects.select_related('sucursal'), id=deposito_id)
+    stocks = (
+        deposito.stocks
+        .select_related('repuesto', 'repuesto__categoria')
+        .order_by('repuesto__nombre')
+    )
+    totales = stocks.aggregate(
+        fisico=models.Sum('cantidad'),
+        reservado=models.Sum('reservado'),
+    )
+    fisico = totales['fisico'] or 0
+    reservado = totales['reservado'] or 0
+
+    return render(request, 'inventario/detalle_deposito.html', {
+        'deposito': deposito,
+        'stocks': stocks,
+        'fisico': fisico,
+        'reservado': reservado,
+        'disponible': fisico - reservado,
+        'total_repuestos': stocks.count(),
+    })
 
 @revisar_permiso('inventario.eliminar_deposito')
 def eliminar_deposito(request, deposito_id):
-    deposito = Deposito.objects.get(id=deposito_id)
-    if deposito.eliminable():
-        deposito.delete()
+    deposito = get_object_or_404(Deposito, id=deposito_id)
+    if deposito.eliminarable():
+        try:
+            deposito.delete()
+            messages.success(request, f'Depósito «{deposito.nombre}» eliminado.')
+        except ProtectedError:
+            messages.error(request, 'No se puede eliminar este depósito porque tiene movimientos o reservas asociados.')
     else:
-        messages.error(request, 'No se puede eliminar este depósito porque tiene vehículos o repuestos asociados.')
+        messages.error(request, 'No se puede eliminar este depósito porque tiene existencias registradas.')
     return redirect('lista_depositos')
 
 @revisar_permiso('inventario.editar_deposito')
 def editar_deposito(request, deposito_id):
-    deposito = Deposito.objects.get(id=deposito_id)
+    deposito = get_object_or_404(Deposito, id=deposito_id)
     if request.method == 'POST':
         form = DepositoForm(request.POST, instance=deposito)
         if form.is_valid():
@@ -984,6 +1114,58 @@ def editar_deposito(request, deposito_id):
     else:
         form = DepositoForm(instance=deposito)
     return render(request, 'inventario/editar_deposito.html', {'form': form, 'deposito': deposito})
+
+
+@revisar_permiso('inventario.transferir_stock')
+def transferir_stock(request):
+    """
+    Registra una transferencia de stock entre depósitos.
+
+    El origen se limita a los depósitos visibles para el usuario (su sucursal y
+    los centrales) y el destino a los de su sucursal. La operación real la hace
+    `inventario.services.transferir`, que genera las dos patas del movimiento y
+    mantiene sincronizado el espejo del repuesto.
+    """
+    sucursal_actual = sucursal_de_usuario(request.user)
+    datos = request.POST if request.method == 'POST' else request.GET
+    initial = {
+        'repuesto': datos.get('repuesto') or None,
+        'deposito_origen': datos.get('origen') or None,
+        'deposito_destino': datos.get('destino') or None,
+    }
+
+    if request.method == 'POST':
+        form = TransferenciaStockForm(request.POST, usuario=request.user)
+        if form.is_valid():
+            repuesto = form.cleaned_data['repuesto']
+            try:
+                transferir(
+                    repuesto,
+                    form.cleaned_data['cantidad'],
+                    deposito_origen=form.cleaned_data['deposito_origen'],
+                    deposito_destino=form.cleaned_data['deposito_destino'],
+                    motivo=form.cleaned_data.get('motivo') or 'Transferencia entre sucursales',
+                    usuario=request.user,
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(
+                    request,
+                    'Transferencia registrada: '
+                    f'{form.cleaned_data["cantidad"]} unidad(es) de {repuesto.nombre} '
+                    f'desde {form.cleaned_data["deposito_origen"]} '
+                    f'hacia {form.cleaned_data["deposito_destino"]}.',
+                )
+                return redirect('detalle_repuesto', repuesto_id=repuesto.id)
+    else:
+        form = TransferenciaStockForm(initial=initial, usuario=request.user)
+
+    return render(request, 'inventario/transferir_stock.html', {
+        'form': form,
+        'sucursal_actual': sucursal_actual,
+        'depositos_visibles': depositos_visibles(usuario=request.user).order_by('nombre'),
+    })
 
 
 # --------------------------------------------------------------------------

@@ -1,0 +1,299 @@
+# MANUAL DE ATENCIÓN AL CLIENTE - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Ejecutivos de atención al cliente, Mostrador, Call center
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal Clientes o /admin/ con permisos de cliente/venta
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. BIENVENIDA Y IDENTIFICACIÓN DEL CLIENTE
+3. REGISTRO DE NUEVO CLIENTE
+4. SEGUIMIENTO DE COTIZACIONES Y PEDIDOS
+5. POST-VENTA Y FIDELIZACIÓN
+6. GESTIÓN DE GARANTÍAS Y SERVICIO TÉCNICO
+7. RECLAMOS Y QUEJAS
+8. COMUNICACIÓN Y CANALES
+8. REPORTES Y SEGUIMIENTO
+9. CONSEJOS Y MEJORES PRÁCTICAS
+10. SOLUCIÓN DE PROBLEMAS COMUNES
+11. GLOSARIO Y TERMINOLOGIA
+12. COMANDOS UTILES
+
+================================================================================
+2. BIENVENIDA Y IDENTIFICACIÓN DEL CLIENTE
+================================================================================
+
+2.1 Saludos Iniciales
+- Reciba al cliente con cortesía: "Buenos días/tardes, ¿en qué puedo ayudarle hoy?"
+- Identifique si es: cliente nuevo, retorno, seguimiento de venta previa
+- Señale el mostrador/área de atención o indíquelo suavemente si está ocupado
+
+2.2 Identificación del Cliente
+- Pregunte por: nombre completo, RUC/documento, teléfono
+- Busque en el sistema: "Clientes > Listar Clientes" o use el buscador
+- Si es nuevo: proceda al registro en el paso 3
+- Si es retorno: verifique historial de compras, últimas facturas, pedidos pendientes
+
+2.3 Necesidad del Cliente
+- Pregunte: "¿Está buscando un vehículo nuevo o usado?", "¿Desea algún servicio de mantenimiento?",
+  "¿Necesita alguna repuesto?"
+- Detecte si es: interesado en compra, seguimiento de pedido already en curso,
+  consulta de precio, cita de servicio, reclamo
+- Tome nota mental o escrita de la principal necesidad
+
+================================================================================
+3. REGISTRO DE NUEVO CLIENTE
+================================================================================
+
+3.1 Datos Obligatorios
+- Nombre completo o razón social
+- Tipo de persona: Física (persona natural) o Jurídica (empresa)
+- RUC o documento de identidad (número de identificación fiscal)
+- Dirección completa
+- Teléfono de contacto (principal y secundario)
+- Correo electrónico institucional
+- Tipo de persona física: RUC o documento de identidad
+
+3.2 Datos Opcionales pero Recomendados
+- Edad (para estadísticas de clientes)
+- Ocupación o rubro del negocio
+- Fecha de nacimiento (opcional, para clientes físicos)
+- Preferencias de contacto (llamada, email, WhatsApp)
+- Cómo se enteró de la empresa (publicidad, referido, internet)
+
+3.3 Vinculación a Empleado
+- Siempre que sea posible, vincule el cliente a un Empleado de la base
+- Esto permite un mejor seguimiento y responsabilidad
+- Si el cliente llega con un vendedor específico, asegúrese de que su usuario esté asociado
+
+3.4 Confirmación en el Sistema
+- En "Clientes > Nuevo Cliente", complete el formulario
+- Verifique que los datos se guardaron correctamente
+- Asigne un número de cliente o el sistema le asignará automáticamente
+- Confirme con el cliente: "Ya tiene su cuenta en nuestro sistema, el número es..."
+
+================================================================================
+4. SEGUIMIENTO DE COTIZACIONES Y PEDIDOS
+================================================================================
+
+4.1 Estado de los Pedidos
+- Los pedidos atraviesan estos estados:
+  PENDIENTE -> EN_PROCESO -> FINALIZADO
+            ↘
+              CANCELADO
+
+4.2 Seguimiento Activo
+- Verifique la fecha de cotización y la fecha tentativa de entrega
+- Si la fecha de entrega pasó, contacte al cliente proactivamente
+- Consulte el stock disponible del vehículo o repuesto ofertado
+- Confirme si el cliente aún está interesado o cambió sus requisitos
+
+4.3 Comunicación al Cliente
+- Use los datos de contacto registrados (teléfono, email)
+- Establezca un seguimiento: "Le confirmo en un máximo de 2 días hábiles"
+- Registre la comunicación en el historial del cliente si el sistema lo permite
+- Si el cliente dice "llámame la próxima semana", fije una fecha y hora exacta
+
+4.4 Pedidos Pendientes
+- Si el pedido está EN_PROCESO pero no FINALIZADO, averigüe el motivo
+- Puede ser: falta de stock, en mantenimiento, esperando pago,
+  esperando documentación del cliente
+- Informe al cliente el estado real y el nuevo tiempo estimado
+- Si es CANCELADO, ragrese el stock si corresponde y notifique al cliente
+
+================================================================================
+5. POST-VENTA Y FIDELIZACIÓN
+================================================================================
+
+5.1 Primera Conexión Post-Venta
+- Dentro de los 7 días posteriores a la venta, contacte al cliente
+- Verifique: satisfacción con la compra, dudas sobre funcionamiento
+  del vehículo, necesidad de accesorios o servicios adicionales
+
+5.2 Programación de Mantenimiento
+- Para vehículos: recuerde el primer mantenimiento a los 5,000 km o 6 meses
+- Use el historial del vehículo para calcular la fecha próxima
+- Ofrezca cotización de servicio y repuestos originales
+
+5.3 Programa de Fidelización (opcional)
+- Descuentos en servicio post-venta para clientes recurrentes
+- Recordatorios de revisión técnica o cambio de aceite
+- Promociones de fin de mes/año para clientes base de datos
+
+5.4 Cross-Selling y Up-Selling
+- "Los clientes que compraron este vehículo también interesaron en..."
+- Accesorios, seguros, financiamiento adicional
+- repuestos de mantenimiento programado (filtros, baterías)
+
+================================================================================
+6. GESTIÓN DE GARANTÍAS Y SERVICIO TÉCNICO
+================================================================================
+
+6.1 Información de Garantía al Cliente
+- Entregue al cliente el documento de garantía al momento de la entrega del vehiculo
+- Explique: qué cubre la garantía, plazos (km o meses), qué NO cubre
+- Informe sobre garantía de repuestos originales instalados
+
+6.2 Citas de Servicio Técnico
+- Agende citas mediante el sistema o calendario compartido
+- Confirme fecha y hora con el cliente con al menos 24 horas de anticipación
+- Solicite que el cliente llene un formulario de diagnóstico previo
+
+6.3 Durante el Servicio
+- Mantenga al cliente informado sobre el progreso
+- Si el tiempo se prolonga, notifique con anticipación
+- Ofrezca servicio de cortesía si aplica (auto sustituto, transporte)
+
+================================================================================
+7. RECLAMOS Y QUEJAS
+================================================================================
+
+7.1 Protocolo de Recepción de Reclamos
+- Reciba el reclamo con serenidad, sin interrumpir al cliente
+- Deje que el cliente exprese completamente su queja
+- Anote los puntos clave: qué pasó, cuándo, quién intervino, solución esperada
+- Agradece al cliente por haber mencionado el inconveniente
+
+7.2 Clasificación del Reclamo
+- Tipo A: Problema de facturación (CDC incorrecto, número fiscal mal formateado)
+- Tipo B: Problema de calidad (defecto de fábrica, repuesto en mal estado)
+- Tipo C: Problema de servicio (entrega tardía, mala atención)
+- Tipo D: Falta de cumplimiento (promesa no cumplida, entrega distinta)
+
+7.3 Resolución del Reclamo
+- Determine la solución adecuada: reembolso, cambio, reparación, descuento
+- Consulte con supervisor si el reclamo sobrepasa su autoridad
+- Comunique la solución al cliente con claridad y plazos
+- Si la solución requiere tiempo, fije una fecha de seguimiento
+
+7.4 Cierre del Reclamo
+- Verifique con el cliente que la solución fue satisfactoria
+- Complete el formulario de reclamo en el sistema si existe
+- Registre la causa raíz para prevenir futuras ocurrencias
+- Derife al supervisor o área correspondiente si es necesario
+
+================================================================================
+8. COMUNICACIÓN Y CANALES
+================================================================================
+
+8.1 Canales de Atención
+- Mostrador presencial: atención prioritarios y complejos
+- Teléfono: consultas rápidas, confirmación de citas
+- Email: consultas formales, envios de documentos, cotizaciones formales
+- WhatsApp/SMS: recordatorios, confirmaciones rápidas, mensajes breves
+- Redes sociales: dudas generales, contenido de marketing
+
+8.2 Horarios de Atención
+- Especifique los horarios de oficina: Ej. L-V 08:00-18:00, S 09:00-14:00
+- Outside horarios: mensaje automático o número de emergencia
+- Turnos de atención si aplica para evitar aglomeraciones
+
+8.3 Trato y Comunicación
+- Use lenguaje claro, evite tecnicismos sin explicar
+- Sea amable y paciente con el cliente
+- Confirme siempre lo que el cliente dijo para asegurar la comprensión
+- Ofrezca alternativas en lugar de decir que no puede hacer algo
+
+================================================================================
+9. CONSEJOS Y MEJORES PRÁCTICAS
+================================================================================
+
+✅ HACER:
+- Siempre tenga a mano los datos del cliente (nombre, último pedido, fecha de contacto)
+- Use el nombre del cliente durante la atención (personaliza la experiencia)
+- Cumpla lo prometido: si dijo que llamaría, llame en el tiempo prometido
+- Documente todo en el sistema: historial, reclamos, preferencias
+- Sea proactivo: contacte antes de que el cliente tenga que preguntar
+- Trate a todos los clientes por igual, independientemente de su poder adquisitivo
+
+❌ EVITAR:
+- No mantenga al cliente esperando sin dar una fecha de retorno
+- No haga promesas que no puede cumplir
+- No hable mal de la empresa o compañeros ante el cliente
+- No intervenga en conversaciones entre el cliente y otro colaborador sin necesidad
+- No descarte las preocupaciones del cliente diciendo "eso es política de la empresa"
+
+================================================================================
+10. SOLUCIÓN DE PROBLEMAS COMUNES
+================================================================================
+
+10.1 Cliente enfadado
+- Mantenga la calma y la postura corporal abierta
+- No tome las quejas personalmente
+- Use la técnica del "sandwich": comentarios positivos, solución, comentarios de seguimiento
+- Si necesita retirarse para consultar, indique: "Voy a consultar con mi supervisor y vuelvo en 5 minutos"
+
+10.2 Cliente muy callado
+- Haga preguntas abiertas: "¿Cómo le pareció la experiencia?"
+- No llene los silencios rápidamente, dé tiempo al cliente para pensar
+- Exprese interés genuino: "Me interesa mucho su opinión"
+
+10.3 Cliente con demanda irreal
+- Sea honesto sobre los límites del producto/servicio
+- Ofrezca lo que sí puede hacer, no lo que no puede
+- Deríjalo a la persona indicada si el reclamo sobrepasa su nivel de autoridad
+
+================================================================================
+11. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| Lead | Cliente potencial que mostró interés en los productos/servicios |
+| Oportunidad | Lead cualificado que cumple los criterios para ser un cliente potencial |
+| Embudo de Ventas | Representación del proceso desde el primer contacto hasta la venta cerrada |
+| Follow-up | Seguimiento posterior a una acción o contacto comercial |
+| Tasa de conversión | Porcentaje de leads u oportunidades que se convierten en ventas reales |
+| Historial del cliente | Registro completo de interacciones, compras y comunicaciones previas |
+| Post-venta | Actividades y acciones realizadas después de concretada la venta |
+| Fidelización | Conjunto de estrategias para fidelizar al cliente y generar recurrencia |
+| Touch point | Punto de contacto entre el cliente y la empresa (llamada, email, visita) |
+| CRM | Sistema de Gestión de Relación con el Cliente (en este caso, el ERP SKPY) |
+
+================================================================================
+12. COMANDOS UTILES
+================================================================================
+
+Para ejecutar estos comandos usar:
+$ venv64/Scripts/python manage.py
+
+12.1 Consultas en el Sistema
+$ manage.py shell
+- Para consultas personalizadas de base de datos
+- Ejemplos:
+  Cliente.objects.filter(nombre__contains="Gonzalez")
+  Pedido.objects.filter(estado=PENDIENTE, fecha_cotizacion__lt=date hoy - 7 dias)
+- Ver historial de un cliente en específico
+
+12.2 Búsquedas Rápidas
+- En el cliente > Listar: use los filtros de nombre, RUC, fecha de registro
+- En pedidos: filtre por estado, vendedor, fecha para ver seguimiento pendiente
+
+12.3 Reportes Adicionales
+- Aunque los reportes formales son del modulo de contabilidad/gerencial
+- El ejecutivo puede ver: su cartera de clientes activos, pedidos propios,
+  cantidad de seguimientos pendientes
+
+================================================================================
+13. CONSULTAS RÁPIDAS Y CIERRE DE ATENCIÓN
+================================================================================
+
+Procedimiento de cierre de atención al cliente:
+
+1. Registro de la Interacción
+- Anote la fecha, hora, tema tratado y resultado en el historial del cliente
+- Si hay acción pendiente, fije fecha y hora exacta de seguimiento
+- Confirme con el cliente que los datos registrados son correctos
+
+2. Despido Cordial
+- "Muchas gracias por su visita/llamada, tenga un buen día"
+- Si tiene que colgar, espere a que el cliente cuelgue primero
+- Use siempre un tono amable, aunque la llamada haya sido difícil
+
+3. Reporte al Equipo
+- Si corresponde, informe al supervisor o al vendedor sobre el cliente atendido
+- Mention any follow-up needed or special circumstances

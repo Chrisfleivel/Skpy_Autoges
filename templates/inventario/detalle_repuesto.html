@@ -14,8 +14,8 @@
                     <div>
                         <h1 class="h3 fw-bold mb-1">{{ repuesto.nombre }}</h1>
                         <p class="text-muted mb-1">Código: <span class="fw-semibold text-dark">{{ repuesto.codigo_repuesto }}</span></p>
-                        <span class="badge {% if repuesto.stock_actual > repuesto.stock_minimo %}bg-success{% elif repuesto.stock_actual > 0 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
-                            {% if repuesto.stock_actual > repuesto.stock_minimo %}En stock{% elif repuesto.stock_actual > 0 %}Stock bajo{% else %}Agotado{% endif %}
+                        <span class="badge {% if stock_visible > repuesto.stock_minimo %}bg-success{% elif stock_visible > 0 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                            {% if stock_visible > repuesto.stock_minimo %}En stock{% elif stock_visible > 0 %}Stock bajo{% else %}Agotado{% endif %}
                         </span>
                     </div>
                 </div>
@@ -28,9 +28,14 @@
                         <i class="bi bi-box-seam me-1"></i>Pedido de abastecimiento en curso
                         <span class="ms-2 fw-semibold">{{ pedido_abastecimiento.get_estado_display }}</span>
                     </span>
-                    {% elif repuesto.stock_actual <= repuesto.stock_minimo %}
+                    {% elif stock_visible <= repuesto.stock_minimo %}
                     <a href="{% url 'crear_pedido_abastecimiento' repuesto.id %}" class="btn btn-warning btn-sm">
                         <i class="bi bi-box-seam me-1"></i>Realizar pedido
+                    </a>
+                    {% endif %}
+                    {% if deposito_destino %}
+                    <a href="{% url 'transferir_stock' %}?repuesto={{ repuesto.id }}&destino={{ deposito_destino.id }}" class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-arrow-left-right me-1"></i>Transferir stock
                     </a>
                     {% endif %}
                     <a href="{% url 'editar_repuesto' repuesto.id %}" class="btn btn-primary btn-sm">
@@ -108,9 +113,9 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <div class="p-3 rounded-3 bg-light h-100">
-                                        <label class="text-muted small mb-1 d-block">Stock actual</label>
-                                        <div class="fw-semibold fs-5">{{ repuesto.stock_actual }}</div>
-                                        <small class="text-muted">Stock mínimo: {{ repuesto.stock_minimo }}</small>
+                                        <label class="text-muted small mb-1 d-block">Stock visible para tu sucursal</label>
+                                        <div class="fw-semibold fs-5">{{ stock_visible }}</div>
+                                        <small class="text-muted">Stock mínimo: {{ repuesto.stock_minimo }} · Total sistema: {{ stock_total }}</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -122,16 +127,16 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="p-3 rounded-3 bg-light h-100">
-                                        <label class="text-muted small mb-1 d-block">Stock reservado</label>
+                                        <label class="text-muted small mb-1 d-block">Stock reservado (total sistema)</label>
                                         <div class="fw-semibold fs-5">{{ repuesto.stock_reservado }}</div>
                                         <small class="text-muted">Unidades comprometidas en pedidos</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="p-3 rounded-3 bg-light h-100">
-                                        <label class="text-muted small mb-1 d-block">Stock disponible</label>
-                                        <div class="fw-semibold fs-5">{{ repuesto.stock_disponible }}</div>
-                                        <small class="text-muted">Disponible para vender</small>
+                                        <label class="text-muted small mb-1 d-block">Disponible para tu sucursal</label>
+                                        <div class="fw-semibold fs-5">{{ disponible_visible }}</div>
+                                        <small class="text-muted">Físico menos reservado en tus depósitos</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -149,6 +154,80 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12" id="existencias">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white border-0 py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                            <div>
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 text-primary me-2"></i>Existencias por sucursal</h6>
+                                <small class="text-muted">Consulta de solo lectura. Para mover unidades usá «Transferir stock».</small>
+                            </div>
+                            {% if deposito_destino %}
+                            <a href="{% url 'transferir_stock' %}?repuesto={{ repuesto.id }}&destino={{ deposito_destino.id }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-arrow-left-right me-1"></i>Transferir stock
+                            </a>
+                            {% endif %}
+                        </div>
+                        <div class="card-body p-0">
+                            {% if existencias %}
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="ps-4">Sucursal</th>
+                                            <th>Depósito</th>
+                                            <th class="text-center">Físico</th>
+                                            <th class="text-center">Reservado</th>
+                                            <th class="text-center">Disponible</th>
+                                            <th class="text-end pe-4">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for fila in existencias %}
+                                        <tr {% if fila.es_mi_sucursal %}class="table-primary bg-opacity-25"{% endif %}>
+                                            <td class="ps-4">
+                                                {% if fila.sucursal %}
+                                                    <span class="fw-semibold">{{ fila.sucursal.nombre }}</span>
+                                                    {% if fila.es_mi_sucursal %}<span class="badge bg-primary ms-1">Mi sucursal</span>{% endif %}
+                                                {% else %}
+                                                    <span class="fw-semibold">Central</span>
+                                                    <span class="badge bg-secondary ms-1">Abastece a todas</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ fila.deposito.nombre }}</td>
+                                            <td class="text-center">{{ fila.cantidad }}</td>
+                                            <td class="text-center text-muted">{{ fila.reservado }}</td>
+                                            <td class="text-center">
+                                                {% if fila.disponible > 0 %}
+                                                    <span class="badge bg-success bg-opacity-10 text-success">{{ fila.disponible }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger">0</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end pe-4">
+                                                {% if not fila.es_mi_sucursal and fila.disponible > 0 %}
+                                                    <a href="{% url 'transferir_stock' %}?repuesto={{ repuesto.id }}&origen={{ fila.deposito.id }}{% if deposito_destino %}&destino={{ deposito_destino.id }}{% endif %}"
+                                                       class="btn btn-sm btn-outline-primary" title="Solicitar transferencia desde este depósito">
+                                                        <i class="bi bi-arrow-left-right me-1"></i>Solicitar transferencia
+                                                    </a>
+                                                {% else %}
+                                                    <span class="text-muted small">—</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                                Este repuesto todavía no tiene existencias registradas en ningún depósito.
+                            </div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

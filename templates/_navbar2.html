@@ -5,6 +5,7 @@
             {% load static %}
             <img src="{% static 'img/skpy_logo.png' %}" alt="" width="40" height="40" class="d-inline-block align-text-top me-2">
             SKPY AutoGest
+        <li class="nav-item"><a class="nav-link" href="{% url 'lista_manuales' %}">Manuales</a></li>
         </a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Mostrar menú de navegación">
@@ -201,6 +202,7 @@
                     <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
                         {% if 'lista_perfiles' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_perfiles' %}">Usuarios</a></li>
+                        <li><a class="dropdown-item" href="{% url 'lista_manuales' %}">Manuales</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'lista_roles' in user.perfil.permisos_simplificados or user.is_staff %}

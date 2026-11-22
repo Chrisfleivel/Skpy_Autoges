@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="container-fluid py-4">
-  <div class="row align-items-center mb-5">
+  <div class="row align-items-center mb-4">
     <div class="col-md-8">
       <div class="d-flex align-items-center gap-4">
         <div class="bg-primary bg-opacity-10 rounded-circle p-4">
@@ -12,7 +12,7 @@
         </div>
         <div>
           <h1 class="h3 fw-bold mb-1">Repuestos</h1>
-          <p class="text-muted mb-0">Administra el stock de repuestos y filtra por nombre, categoría, precio y disponibilidad.</p>
+          <p class="text-muted mb-0">Administra el catálogo y consulta las existencias de tu sucursal.</p>
         </div>
       </div>
     </div>
@@ -20,6 +20,46 @@
       <a href="{% url 'agregar_repuesto' %}" class="btn btn-primary shadow-sm">
         <i class="bi bi-plus-circle-fill me-2"></i>Agregar Repuesto
       </a>
+    </div>
+  </div>
+
+  <!-- Alcance de sucursal -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <span class="badge bg-primary bg-opacity-10 text-primary rounded-circle p-3">
+          <i class="bi bi-diagram-3 fs-5"></i>
+        </span>
+        <div>
+          {% if sucursal_actual %}
+            <div class="fw-semibold">
+              Existencias de <span class="text-primary">{{ sucursal_actual.nombre }}</span>
+              <span class="text-muted fw-normal">+ depósito central</span>
+            </div>
+            <small class="text-muted">
+              Solo se muestran los depósitos de tu sucursal. Si un repuesto no está aquí,
+              abrí su detalle para ver en qué otra sucursal hay existencia y pedir una transferencia.
+            </small>
+          {% else %}
+            <div class="fw-semibold">Viendo todas las sucursales</div>
+            <small class="text-muted">
+              Tu usuario no tiene una sucursal asignada, por eso no se aplica el filtro.
+              Podés acotar el listado con el selector de sucursal.
+            </small>
+          {% endif %}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <span class="badge bg-light text-dark border px-3 py-2">
+          <i class="bi bi-box-seam me-1 text-primary"></i>{{ total_repuestos }} repuestos
+        </span>
+        <span class="badge bg-light text-dark border px-3 py-2">
+          <i class="bi bi-check2-circle me-1 text-success"></i>{{ total_disponibles }} disponibles
+        </span>
+        <span class="badge bg-light text-dark border px-3 py-2">
+          <i class="bi bi-stack me-1 text-secondary"></i>{{ total_unidades }} unidades
+        </span>
+      </div>
     </div>
   </div>
 
@@ -35,9 +75,9 @@
     </div>
     <div class="card-body p-4">
       <form method="get" id="filterForm" class="row g-3">
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-3 col-md-6">
           <label class="form-label fw-semibold">Buscar por Nombre/Código</label>
-          <input type="text" name="search_query" class="form-control" placeholder="Ej: Filtro..." value="{{ request.GET.search_query }}">
+          <input type="text" name="search_query" class="form-control" placeholder="Ej: Filtro o 26300..." value="{{ request.GET.search_query }}">
         </div>
         <div class="col-lg-2 col-md-6">
           <label class="form-label fw-semibold">Categoría</label>
@@ -48,6 +88,17 @@
             {% endfor %}
           </select>
         </div>
+        {% if puede_ver_todas %}
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label fw-semibold">Sucursal</label>
+          <select name="sucursal" class="form-select">
+            <option value="todas" {% if not sucursal_filtro %}selected{% endif %}>Todas</option>
+            {% for sucursal in sucursales %}
+              <option value="{{ sucursal.id }}" {% if sucursal_filtro and sucursal_filtro.id == sucursal.id %}selected{% endif %}>{{ sucursal.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
         <div class="col-lg-2 col-md-6">
           <label class="form-label fw-semibold">Precio Mínimo</label>
           <input type="number" name="precio_min" class="form-control" placeholder="0" value="{{ request.GET.precio_min }}">
@@ -56,15 +107,21 @@
           <label class="form-label fw-semibold">Precio Máximo</label>
           <input type="number" name="precio_max" class="form-control" placeholder="999999" value="{{ request.GET.precio_max }}">
         </div>
-        <div class="col-lg-2 col-md-6">
-          <label class="form-label fw-semibold">Stock Mínimo</label>
+        <div class="col-lg-1 col-md-6">
+          <label class="form-label fw-semibold">Stock mín.</label>
           <input type="number" name="stock_min" class="form-control" placeholder="1" value="{{ request.GET.stock_min }}">
         </div>
-        <div class="col-lg-3 col-md-6 d-grid">
-          <button type="submit" class="btn btn-primary">Buscar</button>
-        </div>
-        <div class="col-lg-3 col-md-6 d-grid">
-          <a href="{% url 'lista_repuestos' %}" class="btn btn-outline-secondary">Limpiar</a>
+        <div class="col-lg-12 d-flex flex-wrap align-items-center gap-3 mt-2">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="solo_con_stock" value="1" id="soloConStock" {% if solo_con_stock %}checked{% endif %}>
+            <label class="form-check-label small" for="soloConStock">Solo repuestos con existencia en mi sucursal</label>
+          </div>
+          <div class="ms-auto d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-search me-1"></i>Buscar
+            </button>
+            <a href="{% url 'lista_repuestos' %}" class="btn btn-outline-secondary">Limpiar</a>
+          </div>
         </div>
       </form>
     </div>
@@ -78,7 +135,7 @@
           <p class="text-muted mb-0">Resultados encontrados: <strong>{{ total_repuestos }}</strong></p>
         </div>
         <div class="text-muted small">
-          {% if request.GET.search_query or request.GET.categoria or request.GET.precio_min or request.GET.precio_max or request.GET.stock_min %}
+          {% if request.GET.search_query or request.GET.categoria or request.GET.precio_min or request.GET.precio_max or request.GET.stock_min or solo_con_stock %}
             Filtros activos
           {% else %}
             Sin filtros aplicados
@@ -91,35 +148,64 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light text-center">
             <tr>
-              <th class="border-0 fw-semibold">Nombre</th>
-              <th class="border-0 fw-semibold">Código</th>
+              <th class="border-0 fw-semibold text-start ps-4">Repuesto</th>
               <th class="border-0 fw-semibold">Precio</th>
-              <th class="border-0 fw-semibold">Stock</th>
-              <th class="border-0 fw-semibold">Compatibilidad</th>
-              <th class="border-0 fw-semibold text-end">Acciones</th>
+              <th class="border-0 fw-semibold">
+                Stock
+                {% if sucursal_filtro %}
+                  <span class="d-block small text-muted fw-normal">{{ sucursal_filtro.nombre }}</span>
+                {% else %}
+                  <span class="d-block small text-muted fw-normal">visible</span>
+                {% endif %}
+              </th>
+              <th class="border-0 fw-semibold">Total sistema</th>
+              <th class="border-0 fw-semibold">Otras sucursales</th>
+              <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {% for repuesto in repuestos %}
               <tr>
-                <td class="text-start fw-semibold text-primary">{{ repuesto.nombre }}</td>
-                <td class="text-center">
-                  <span class="badge bg-primary bg-opacity-10 text-primary">{{ repuesto.codigo_repuesto }}</span>
+                <td class="text-start ps-4">
+                  <div class="fw-semibold text-primary">{{ repuesto.nombre }}</div>
+                  <small class="text-muted">
+                    {{ repuesto.codigo_repuesto }}
+                    {% if repuesto.codigo_oem %}· OEM {{ repuesto.codigo_oem }}{% endif %}
+                  </small>
+                  {% if repuesto.categoria %}
+                    <div><span class="badge bg-secondary bg-opacity-10 text-secondary mt-1">{{ repuesto.categoria.nombre }}</span></div>
+                  {% endif %}
                 </td>
                 <td class="text-center">
                   <span class="badge bg-success bg-opacity-10 text-success">Gs. {{ repuesto.precio_venta|default:"0" }}</span>
                 </td>
                 <td class="text-center">
-                  {% if repuesto.stock_actual > repuesto.stock_minimo %}
-                    <span class="badge bg-success bg-opacity-10 text-success">{{ repuesto.stock_actual }} uds</span>
-                  {% elif repuesto.stock_actual > 0 %}
-                    <span class="badge bg-warning bg-opacity-10 text-warning">{{ repuesto.stock_actual }} uds</span>
+                  {% if repuesto.disponible_sucursal > repuesto.stock_minimo %}
+                    <span class="badge bg-success bg-opacity-10 text-success">{{ repuesto.stock_sucursal }} uds</span>
+                  {% elif repuesto.disponible_sucursal > 0 %}
+                    <span class="badge bg-warning bg-opacity-10 text-warning">{{ repuesto.stock_sucursal }} uds</span>
                   {% else %}
-                    <span class="badge bg-danger bg-opacity-10 text-danger">Agotado</span>
+                    <span class="badge bg-danger bg-opacity-10 text-danger">Sin stock</span>
+                  {% endif %}
+                  <div class="small text-muted mt-1">
+                    {{ repuesto.disponible_sucursal }} disp.
+                    {% if repuesto.reservado_sucursal %}· {{ repuesto.reservado_sucursal }} reservadas{% endif %}
+                  </div>
+                </td>
+                <td class="text-center text-muted">
+                  {{ repuesto.stock_actual }} uds
+                  <div class="small">mín. {{ repuesto.stock_minimo }}</div>
+                </td>
+                <td class="text-center">
+                  {% if repuesto.disponible_sucursal <= 0 and repuesto.stock_actual > 0 %}
+                    <a href="{% url 'detalle_repuesto' repuesto.id %}#existencias" class="badge bg-info bg-opacity-10 text-info text-decoration-none">
+                      <i class="bi bi-arrow-left-right me-1"></i>Ver existencias
+                    </a>
+                  {% else %}
+                    <span class="text-muted">—</span>
                   {% endif %}
                 </td>
-                <td class="text-center text-muted">{{ repuesto.compatibilidad|default:"Universal" }}</td>
-                <td class="text-end">
+                <td class="text-end pe-4">
                   <div class="d-flex justify-content-end gap-1 flex-nowrap">
                     <a href="{% url 'detalle_repuesto' repuesto.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles">
                       <i class="bi bi-eye"></i>
@@ -140,7 +226,10 @@
               </tr>
             {% empty %}
               <tr>
-                <td colspan="6" class="text-center text-muted py-4">No hay repuestos que coincidan con los filtros seleccionados.</td>
+                <td colspan="6" class="text-center text-muted py-5">
+                  <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                  No hay repuestos que coincidan con los filtros seleccionados.
+                </td>
               </tr>
             {% endfor %}
           </tbody>
@@ -166,7 +255,7 @@
   }
 
   @media (max-width: 992px) {
-    .col-md-6, .col-lg-4, .col-lg-2 {
+    .col-md-6, .col-lg-1, .col-lg-2, .col-lg-3 {
       max-width: 100% !important;
       flex: 0 0 100% !important;
     }

@@ -377,7 +377,10 @@
                                     </div>
                                     <div class="flex-grow-1">
                                         <div class="fw-semibold text-dark">{{ deposito.nombre }}</div>
-                                        <small class="text-muted">{{ deposito.ubicacion }} | Capacidad: {{ deposito.capacidad_maxima }}</small>
+                                        <small class="text-muted">
+                                            {{ deposito.sucursal.nombre|default:"Central" }} |
+                                            {{ deposito.ubicacion }} | Capacidad: {{ deposito.capacidad_maxima }}
+                                        </small>
                                     </div>
                                     <div class="text-end">
                                         <a href="{% url 'detalle_deposito' deposito.id %}" class="btn btn-sm btn-outline-info">

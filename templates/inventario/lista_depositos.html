@@ -1,18 +1,20 @@
 {% extends 'base.html' %}
 
+{% block title %}Depósitos{% endblock %}
+
 {% block content %}
 <div class="container-fluid py-4">
     <!-- Header Section -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div class="d-flex align-items-center">
                     <div class="bg-primary bg-opacity-10 rounded-3 p-3 me-3">
                         <i class="bi bi-building text-primary fs-2"></i>
                     </div>
                     <div>
                         <h1 class="h3 mb-1 fw-bold text-dark">Gestión de Depósitos</h1>
-                        <p class="text-muted mb-0">Administra los almacenes y centros de distribución</p>
+                        <p class="text-muted mb-0">Almacenes por sucursal y depósito central</p>
                     </div>
                 </div>
                 <div class="d-flex gap-2">
@@ -28,15 +30,58 @@
     </div>
 
     <!-- Stats Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3 mb-3">
+    <div class="row mb-4 g-3">
+        <div class="col-6 col-lg-2">
             <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-primary mb-2">
-                        <i class="bi bi-building fs-1"></i>
-                    </div>
-                    <h4 class="fw-bold mb-1">{{ depositos|length }}</h4>
-                    <small class="text-muted">Total Depósitos</small>
+                <div class="card-body text-center py-3">
+                    <div class="text-primary mb-1"><i class="bi bi-building fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.total }}</h4>
+                    <small class="text-muted">Depósitos</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-2">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center py-3">
+                    <div class="text-success mb-1"><i class="bi bi-check-circle fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.activos }}</h4>
+                    <small class="text-muted">Activos</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-2">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center py-3">
+                    <div class="text-info mb-1"><i class="bi bi-diagram-3 fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.con_sucursal }}</h4>
+                    <small class="text-muted">Con sucursal</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-2">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center py-3">
+                    <div class="text-secondary mb-1"><i class="bi bi-houses fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.centrales }}</h4>
+                    <small class="text-muted">Centrales</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-2">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center py-3">
+                    <div class="text-warning mb-1"><i class="bi bi-box-seam fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.fisico }}</h4>
+                    <small class="text-muted">Unidades físicas</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-2">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center py-3">
+                    <div class="text-success mb-1"><i class="bi bi-check2-circle fs-4"></i></div>
+                    <h4 class="fw-bold mb-0">{{ resumen.disponible }}</h4>
+                    <small class="text-muted">Disponibles</small>
                 </div>
             </div>
         </div>
@@ -54,15 +99,27 @@
             <form method="GET" class="row g-3">
                 <div class="col-lg-4 col-md-6">
                     <label for="search_query" class="form-label fw-semibold">
-                        <i class="bi bi-search text-muted me-1"></i>Buscar por nombre o ubicación
+                        <i class="bi bi-search text-muted me-1"></i>Buscar por nombre, código, ubicación o sucursal
                     </label>
                     <div class="input-group">
                         <input type="text" class="form-control border-end-0" id="search_query" name="search_query"
-                               value="{{ query }}" placeholder="Ingrese nombre o ubicación...">
+                               value="{{ query }}" placeholder="Ingrese nombre, código o sucursal...">
                         <span class="input-group-text bg-transparent border-start-0">
                             <i class="bi bi-search text-muted"></i>
                         </span>
                     </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label for="sucursal" class="form-label fw-semibold">
+                        <i class="bi bi-diagram-3 text-muted me-1"></i>Sucursal
+                    </label>
+                    <select class="form-select" id="sucursal" name="sucursal">
+                        <option value="">Todas</option>
+                        <option value="central" {% if sucursal_filtro == 'central' %}selected{% endif %}>Solo centrales</option>
+                        {% for sucursal in sucursales %}
+                            <option value="{{ sucursal.id }}" {% if sucursal_filtro == sucursal.id|stringformat:"s" %}selected{% endif %}>{{ sucursal.nombre }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
                 <div class="col-lg-2 col-md-3">
                     <label for="capacidad_min" class="form-label fw-semibold">
@@ -78,25 +135,25 @@
                     <input type="number" class="form-control" id="capacidad_max" name="capacidad_max"
                            value="{{ capacidad_max }}" placeholder="999999" min="0">
                 </div>
-                <div class="col-lg-4 col-md-12">
-                    <label class="form-label fw-semibold invisible">Acciones</label>
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary flex-fill">
-                            <i class="bi bi-search me-2"></i>Filtrar Resultados
+                <div class="col-lg-1 col-md-12 d-flex align-items-end">
+                    <div class="d-flex gap-2 w-100">
+                        <button type="submit" class="btn btn-primary flex-fill" title="Filtrar">
+                            <i class="bi bi-search"></i>
                         </button>
-                        <a href="{% url 'lista_depositos' %}" class="btn btn-outline-secondary">
-                            <i class="bi bi-x-circle me-2"></i>Limpiar
+                        <a href="{% url 'lista_depositos' %}" class="btn btn-outline-secondary" title="Limpiar">
+                            <i class="bi bi-x-circle"></i>
                         </a>
                     </div>
                 </div>
             </form>
 
-            {% if query or capacidad_min or capacidad_max %}
+            {% if query or capacidad_min or capacidad_max or sucursal_filtro %}
             <div class="mt-3 p-3 bg-light rounded-3">
                 <div class="d-flex align-items-center">
                     <i class="bi bi-info-circle text-primary me-2"></i>
                     <small class="text-muted">
                         {% if query %}Búsqueda: "<strong>{{ query }}</strong>"{% endif %}
+                        {% if sucursal_filtro %} | Sucursal: <strong>{{ sucursal_filtro }}</strong>{% endif %}
                         {% if capacidad_min %} | Capacidad mín: <strong>{{ capacidad_min }}</strong>{% endif %}
                         {% if capacidad_max %} | Capacidad máx: <strong>{{ capacidad_max }}</strong>{% endif %}
                     </small>
@@ -125,10 +182,11 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th class="border-0 fw-semibold ps-4">#</th>
-                            <th class="border-0 fw-semibold">Depósito</th>
+                            <th class="border-0 fw-semibold ps-4">Depósito</th>
+                            <th class="border-0 fw-semibold">Sucursal</th>
                             <th class="border-0 fw-semibold">Ubicación</th>
-                            <th class="border-0 fw-semibold">Capacidad</th>
+                            <th class="border-0 fw-semibold text-center">Stock</th>
+                            <th class="border-0 fw-semibold text-center">Capacidad</th>
                             <th class="border-0 fw-semibold">Estado</th>
                             <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
                         </tr>
@@ -137,20 +195,29 @@
                         {% for deposito in depositos %}
                         <tr class="border-bottom border-light">
                             <td class="ps-4">
-                                <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold">
-                                    #{{ deposito.id }}
-                                </span>
-                            </td>
-                            <td>
                                 <div class="d-flex align-items-center">
                                     <div class="bg-primary bg-opacity-10 rounded-2 p-2 me-3">
                                         <i class="bi bi-building text-primary"></i>
                                     </div>
                                     <div>
                                         <div class="fw-semibold text-dark">{{ deposito.nombre }}</div>
-                                        <small class="text-muted">ID: {{ deposito.id }}</small>
+                                        <small class="text-muted">
+                                            {{ deposito.codigo|default:"Sin código" }}
+                                            {% if deposito.es_principal %}· <span class="text-primary">Principal</span>{% endif %}
+                                        </small>
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                {% if deposito.sucursal %}
+                                    <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2">
+                                        <i class="bi bi-diagram-3 me-1"></i>{{ deposito.sucursal.nombre }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary px-3 py-2">
+                                        <i class="bi bi-houses me-1"></i>Central
+                                    </span>
+                                {% endif %}
                             </td>
                             <td>
                                 <div class="d-flex align-items-center">
@@ -158,7 +225,14 @@
                                     <span>{{ deposito.ubicacion|truncatechars:30 }}</span>
                                 </div>
                             </td>
-                            <td>
+                            <td class="text-center">
+                                <span class="fw-semibold">{{ deposito.total_fisico|default:0 }}</span> uds
+                                <div class="small text-muted">
+                                    {{ deposito.total_repuestos|default:0 }} rep. ·
+                                    {{ deposito.total_reservado|default:0 }} reserv.
+                                </div>
+                            </td>
+                            <td class="text-center">
                                 {% if deposito.capacidad_maxima >= 1000 %}
                                     <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-3 py-2">
                                         <i class="bi bi-boxes me-1"></i>{{ deposito.capacidad_maxima|floatformat:0 }} uds
@@ -207,20 +281,20 @@
                     <i class="bi bi-building display-1 text-muted"></i>
                 </div>
                 <h5 class="text-muted mb-3">
-                    {% if query or capacidad_min or capacidad_max %}
+                    {% if query or capacidad_min or capacidad_max or sucursal_filtro %}
                         No se encontraron depósitos
                     {% else %}
                         No hay depósitos registrados
                     {% endif %}
                 </h5>
                 <p class="text-muted mb-4">
-                    {% if query or capacidad_min or capacidad_max %}
+                    {% if query or capacidad_min or capacidad_max or sucursal_filtro %}
                         No se encontraron depósitos que coincidan con los criterios de búsqueda.
                     {% else %}
                         Comienza registrando tu primer depósito para organizar mejor tu inventario.
                     {% endif %}
                 </p>
-                {% if not query and not capacidad_min and not capacidad_max %}
+                {% if not query and not capacidad_min and not capacidad_max and not sucursal_filtro %}
                 <a href="{% url 'agregar_deposito' %}" class="btn btn-primary">
                     <i class="bi bi-plus-circle me-2"></i>Crear Primer Depósito
                 </a>
@@ -232,7 +306,6 @@
 </div>
 
 <style>
-/* Custom styles for enhanced appearance */
 .card {
     transition: all 0.3s ease;
 }
@@ -244,13 +317,6 @@
 
 .table-hover tbody tr:hover {
     background-color: rgba(0,123,255,0.05);
-    transform: scale(1.01);
-    transition: all 0.2s ease;
-}
-
-.btn-group .btn {
-    border-radius: 0.375rem !important;
-    margin-left: 2px;
 }
 
 .badge {
@@ -260,17 +326,6 @@
 @media (max-width: 768px) {
     .d-flex.gap-2 {
         flex-direction: column;
-    }
-
-    .btn-group {
-        display: flex;
-        width: 100%;
-    }
-
-    .btn-group .btn {
-        flex: 1;
-        margin-left: 0 !important;
-        margin-top: 2px;
     }
 }
 </style>

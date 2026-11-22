@@ -1,0 +1,251 @@
+# MANUAL DE MANTENIMIENTO - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Taller mecánico, Personal de mantenimiento, Jefes de taller
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal Mantenimiento o /admin/ con permisos correspondientes
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. GESTIÓN DE MANTENIMIENTOS
+3. ESTADOS DEL MANEJO
+4. MANEJO DE REPUESTOS EN MANTENIMIENTO
+5. CÁLCULO DE COSTOS
+6. INTEGRACIÓN CON INVENTARIO
+7. REPORTES DE MANTENIMIENTO
+8. SOLUCIÓN DE PROBLEMAS COMUNES
+8. GLOSARIO Y TERMINOLOGIA
+9. COMANDOS UTILES
+9. SALIDA DEL SISTEMA
+
+================================================================================
+2. GESTIÓN DE MANTENIMIENTOS
+================================================================================
+
+2.1 Creación de un Mantenimiento
+- Acceda a "Mantenimiento > Nuevo Mantenimiento"
+- Seleccione el vehiculo a atender
+- Complete los datos: fecha de inicio, fecha tentativa de finalizacion
+- Agregue repuestos necesarios con sus cantidades y costos unitarios
+
+2.2 Lista de Mantenimientos
+- Visualice todos los mantenimientos con su estado actual
+- Filtre por: estado (pendiente, en_proceso, finalizado, cancelado),
+  vehiculo, fecha de inicio
+- Ordene por: fecha, estado, vehiculo para facilitar el seguimiento
+
+2.3 Modificación de Mantenimiento
+- Seleccione el mantenimiento de la lista
+- Modifique los datos: fechas, repuestos, costos
+- Si cambia el costo total, el sistema recomputa el costo final
+- Observe que un mantenimiento cuyo stock ya fue descontado no puede eliminarse
+
+================================================================================
+3. ESTADOS DEL MANEJO
+================================================================================
+
+3.1 Flujo de Estados
+- Los mantenimientos fluyen por estos estados:
+  PENDIENTE -> EN_PROCESO -> FINALIZADO
+            ↘
+              CANCELADO
+
+3.2 Cambio de Estado
+- USE SEMPRE los métodos cambiar_estado(), NUNCA asigne .estado directamente
+- PENDIENTE a EN_PROCESO: da comienzo al trabajo en taller
+- EN_PROCESO a FINALIZADO: cuando el trabajo está completo
+- EN_PROCESO a CANCELADO: si el trabajo no se realiza o se suspende
+- Cualquier estado a CANCELADO: mantenimiento cancelado nunca tiene stock descontado
+
+3.3 Validaciones del Sistema
+- El sistema impide avanzar si el stock necesario no está disponible
+- Si el mantenimiento ya tuvo stock descontado, no puede eliminarse ni anularse
+- El costo se computed como: costo_mano_obra + costo_repuestos
+
+================================================================================
+4. MANEJO DE REPUESTOS EN MANTENIMIENTO
+================================================================================
+
+4.1 Repuestos en Mantenimiento
+- Cada repuesto en el mantenimiento tiene: cantidad y costo_unitario snapshot
+- El costo_unitario es un snapshot al momento de agregar el repuesto al mantenimiento
+- Estos valores NO se actualizan automáticamente si cambia el stock después
+
+4.2 Descuento de Stock
+- Al finalizar el mantenimiento, el sistema descuenta automáticamente el stock
+- Se usa registrar_salida() con el mismo mecanismo de entradas/salidas del inventario
+- El stock_descontado impide que el mantenimiento sea eliminado
+- Si intenta eliminar un mantenimiento con stock descontado, el sistema lanza error
+
+4.3 Devolución de Stock
+- Si el mantenimiento se cancela antes de finalizar, el stock NO se descuenta
+- Si el mantenimiento se canceló después de descuentar, debe devolverse el stock manualmente
+- Use los servicios inventario/services.py para devoluciones controladas
+
+================================================================================
+5. CÁLCULO DE COSTOS
+================================================================================
+
+5.1 Componentes del Costo Total
+- costo_mano_obra: mano de obra del taller (horas * tarifa hourly)
+- costo_repuestos: suma de (cantidad * costo_unitario_snapshot) de cada repuesto usado
+
+5.2 Cálculo Automático
+- El sistema computed el costo total al guardar el mantenimiento
+- El costo final = costo_mano_obra + costo_repuestos
+- Los costos se registran en la base de datos para historial y reportes
+
+5.3 Handson Modificación de Costos
+- Puede modificar costo_mano_obra o costo_repuestos individualmente
+- Al guardar, el sistema recomputa el costo total
+- Los cambios afectan el historial de costos del vehículo
+
+================================================================================
+6. INTEGRACIÓN CON INVENTARIO
+================================================================================
+
+6.1 Stock y Mantenimiento
+- El taller usa los mismos repositores que el inventario general
+- Al descontar stock para mantenimiento, el sistema actualiza StockRepuesto y Repuesto.stock_actual
+- El mismo repuesto puede usarse tanto en mantenimiento como en ventas, el stock se compite
+
+6.2 Servicios Recomendados
+- registrar_salida(repuesto, cantidad, mantenimiento): descuenta stock al finalizar
+- confirmar_venta(repuesto, cantidad): para ventas normales (no mantenimiento)
+- El sistema valida que haya suficiente stock antes de descuentar
+
+6.2 Historial de Movimientos
+- Cada salida de stock por mantenimiento se registra en MovimientoStock
+- Es inmutable: save() y delete() lanzan ValidationError
+- Consulte el historial para auditoría de qué se usó en cada mantenimiento
+
+================================================================================
+7. REPORTES DE MANTENIMIENTO
+================================================================================
+
+7.1 Reportes de Mantenimiento
+- Listado de mantenimientos por período (día, mes, año)
+- Mantenimientos por estado: pendiente, en_proceso, finalizado, cancelado
+- Mantenimientos por vehiculo: historial completo de un vehículo en específico
+- Mantenimientos por mecánico/taller: quién realizó qué trabajo y cuándo
+
+7.2 Costos y Rentabilidad
+- Costo total de mantenimiento período
+- Costo promedio por mantenimiento
+- Distribución de costos: mano de obra vs repuestos
+- Rentabilidad por tipo de servicio (mantenimiento simple, complejo, etc.)
+
+7.3 Repuestos más utilizados
+- Top de repuestos que más se usan en mantenimientos
+- Frecuencia de cada repuesto
+- Relación con el inventario: cuánto stock se consume vs disponible
+
+================================================================================
+8. SOLUCIÓN DE PROBLEMAS COMUNES
+================================================================================
+
+8.1 No puedo eliminar un mantenimiento
+- Si el mantenimiento tiene stock_descontado=True, no puede eliminarse
+- Para forzar, debe hacerse raw SQL o contactar al administrador
+
+8.2 El stock no se descuenta al finalizar
+- Verifique que el mantenimiento tenga estado FINALIZADO
+- Verifique que los repuestos tengan cantidad > 0
+- Verifique que los servicios inventario/services.py se hayan ejecutado
+
+8.3 El costo no se computed
+- Ensure costo_mano_obra y costo_repuestos tienen valores
+- Guarde el mantenimiento para que el sistema computed el costo total
+
+8.4 No puedo avanzar el estado del mantenimiento
+- Verifique que las validaciones de stock pasen
+- Si el stock es insuficiente, procurar stock antes de avanzar
+
+================================================================================
+9. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| MantenimientoVehiculo | Modelo que administra el taller, usa EstadoMixin con estados pendiente/en_proceso/finalizado/cancelado |
+| MantenimientoRepuesto | Modelo con cantidad y costo_unitario snapshot de repuestos usados |
+| cambiar_estado | Método obligatorio para avanzar estados, no asignar .estado directamente |
+| costo_mano_obra | Mano de obra del taller, calculado en horas * tarifa
+| costo_repuestos | Suma de (cantidad * costo_unitario_snapshot) de cada repuesto
+| costo_total | costo_mano_obra + costo_repuestos, computed al guardar
+| registrar_salida | Servicio que descontara stock al finalizar mantenimiento
+| stock_descontado | Bandera que impide eliminar mantenimiento con stock ya descontado |
+| EstadoMixin | Patrón de Django para flujos de estado con transiciones definidas
+| MantenimientoPending | Estado inicial, esperando inicio del trabajo
+| EstadoEnProceso | Trabajo en curso en taller
+| EstadoFinalizado | Trabajo completado, stock descontado si aplica
+| EstadoCancelado | Mantenimiento cancelado, stock NO descontado
+
+================================================================================
+10. COMANDOS UTILES
+================================================================================
+
+10.1 Comandos de Consulta
+$ manage.py shell
+- Consultas personalizadas de mantenimientos
+- Ejemplos:
+  MantenimientoVehiculo.objects.filter(estado=FINALIZADO)
+  MantenimientoVehiculo.objects.filter(vehiculo__marca=Marca.Hyundai)
+  MantenimientoRepuesto.objects.filter(mantenimiento__isnull=False)
+
+10.2 Comandos de Base de Datos
+$ manage.py shell
+- Para ajustes manuales o reportes ad-hoc
+- Ejemplo: Actualizar stock_descontado en mantenimiento finalizado
+
+================================================================================
+10. SALIDA DEL SISTEMA
+================================================================================
+
+Procedimiento de cierre del sistema de mantenimiento:
+
+1. Revisión Final de Mantenimientos
+- Ejecute manage.py check sin errors
+- Verifique que los estados de los mantenimientos sean los esperados
+- Confirme que los costos estén computed y registrados
+
+2. Reporte de Mantenimiento Período
+- Genere reporte de mantenimientos período
+- Revise costos totales, cantidad de mantenimientos por estado
+- Identifique repuestos más usados y su impacto en inventario
+
+3. Backup y Archivado
+- Copie db.sqlite3 a ubicacion de seguridad
+- Genere reporte de mantenimientos período a CSV/PDF para archivado
+- Documente fecha de cierre y responsables
+
+4. Levantamiento de Nuevo Período
+- Verifique que backup sea valido
+- Confirme que no haya procesos colgados
+- Inicie el sistema y valide funcionalidades basicas de mantenimiento
+- Revise que la secuencia fiscal y de numeracion continue correcta
+
+================================================================================
+2. GESTIÓN DE MANTENIMIENTOS
+================================================================================
+
+2.1 Creación de un Mantenimiento
+- Acceda a "Mantenimiento > Nuevo Mantenimiento"
+- Seleccione el vehiculo a atender
+- Complete los datos: fecha de inicio, fecha tentativa de finalizacion
+- Agregue repuestos necesarios con sus cantidades y costos unitarios
+
+2.2 Lista de Mantenimientos
+- Visualice todos los mantenimientos con su estado actual
+- Filtre por: estado (pendiente, en_proceso, finalizado, cancelado),
+  vehiculo, fecha de inicio
+- Ordene por: fecha, estado, vehiculo para facilitar el seguimiento
+
+2.3 Modificación de Mantenimiento
+- Seleccione el mantenimiento de la lista
+- Modifique los datos: fechas, repuestos, costos
+- Si cambia el costo total, el sistema recomputa el costo final
+- Observe que un mantenimiento cuyo stock ya fue descontado no puede eliminarse

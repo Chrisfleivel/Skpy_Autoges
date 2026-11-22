@@ -1,0 +1,374 @@
+# MANUAL DE CONFIGURACIÓN - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Administradores, Supervisores, Personal de TI
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal Configuraciones o /admin/ con permisos de admin
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. PARAMETROS DEL SISTEMA
+3. EMPRESAS Y SUCURSALES
+4. USUARIOS Y ROLES
+5. NUMERACIÓN FISCAL (DNIT/SIFEN)
+6. CATÁLOGOS Y CATÁLOGOS MAESTROS
+7. TASAS DE CAMBIO
+8. PERMISOS Y SEGURIDAD
+8. REPORTES Y CONSULTAS
+9. MANTENIMIENTO Y BACKUP
+10. COMANDOS UTILES
+11. SOLUCION DE PROBLEMAS
+12. GLOSARIO Y TERMINOLOGIA
+
+================================================================================
+2. PARAMETROS DEL SISTEMA
+================================================================================
+
+2.1 Configuracion Base (settings.py)
+- MONEDA_BASE = USD (moneda base del sistema, hardcoded en settings.py)
+- MEDIA_ROOT y MEDIA_URL para gestionar archivos subidos (fotos de vehiculos, firmas)
+- ALLOWED_HOSTS: dominios permitidos para acceso del sistema
+- DEBUG modo desarrollo/produccion
+- TIME_ZONE = "America/Asuncion" (Paraguay)
+- LANGUAGE_CODE = "es-py" (español Paraguay)
+
+2.2 Aplicacion en Ejecucion
+- runserver: levanta el servidor con autoreloader (StatReloader)
+- Recargar automáticamente ante cambios de codigo (solo desarrollo)
+- Controlar con Ctrl+C para bajar el servidor
+- No hay servicio ni daemon: si queda colgado, matar el proceso python.exe
+- Liberar el puerto 8000 con netstat -ano | findstr :8000 + taskkill /PID <pid> /F
+
+================================================================================
+3. EMPRESAS Y SUCURSALES
+================================================================================
+
+3.1 Datos de la Empresa
+- Nombre comercial (Razon Social)
+- RUC o documento fiscal (identificador unico)
+- Direccion principal
+- Teléfono de contacto principal
+- Correo electrónico institucional
+- Logo o imagen institucional
+- MONEDA_BASE hereda de settings.py (USD)
+
+3.2 Sucursales
+- Cada sucursal tiene: nombre, direccion, telefono, email propio
+- Asociacion a un Punto de Expedicion (fiscal)
+- Horarios de atencion (si corresponde)
+- Responsable o gerente de la sucursal
+- Vinculacion de usuarios a sucursal para filtrado de reportes
+
+3.3 Puntos de Expedicion
+- Matriz: 001-001-0000001 (timbrado=001, establecimiento=001, punto=001)
+- Central: 002-002-0000001
+- Limpio: 003-003-0000001
+- Adicionales: cuando recibe datos DNIT reales
+- Configurar via admin o manage.py
+- longitud_secuencial: 7 digitos (formato DDDDDDD)
+- secuencia_actual: comienza en 1, incrementa automatico
+
+================================================================================
+4. USUARIOS Y ROLES
+================================================================================
+
+4.1 Roles del Sistema
+- Administrador: acceso total, gestion de usuarios, configuraciones
+- Compras: modulos de compras y proveedores
+- Configuraciones: parametros del sistema, catálogos maestros
+- Importaciones: modulo de importaciones de vehiculos y repuestos
+- Inventario: control de stock, vehiculos y repuestos
+- Seguridad: modulo de usuarios, perfiles y privilegios
+- Ventas: modulo de ventas, cotizaciones y facturación
+
+4.2 Creacion de Usuario
+- Ir a Usuarios > Nuevo Usuario
+- Username: identificador unico (login)
+- Password: contraseña inicial (sugerida: 12345678 temporal)
+- Nombre completo: nombre y apellido del empleado
+- Email: correo electronico institutional
+- Empleado: vincular al registro de empleado existente
+- Estado: activo/inactivo
+- Roles: asignar uno o varios roles segun su funcion
+
+4.3 Permisos Especificos por Modulo
+- Cada rol tiene permisos sobre modulos especificos (ventas, cobranzas, inventario, etc.)
+- El administrador puede personalizar permisos individualmente
+- Nunca quite el rol Administrador a menos que haya otro con permisos equivalentes
+- Los permisos se agrupan por modulo: ventas, cobranzas, inventario, configuraciones, seguridad
+
+================================================================================
+5. NUMERACIÓN FISCAL (DNIT/SIFEN)
+================================================================================
+
+5.1 Estructura del Número de Factura
+- Formato: AAA-BBB-CCC-DDDDDDDDD (3 bloques + 7 dígitos correlativo)
+- AAA: Timbrado (3 dígitos otorgado por DNIT)
+- BBB: Establecimiento (3 dígitos)
+- CCC: Punto de Expedición (3 dígitos)
+- DDDDDDD: Secuencial de 7 dígitos
+
+5.2 Configuracion en PuntoExpedicion
+- secuencia_actual: correlativo actual del punto
+- secuencia_inicial: desde donde comienza (suele ser 1)
+- longitud_secuencial: 7 digitos
+- activo: True/False para habilitar/deshabilitar el punto
+
+5.3 Regla de Negocio Clave
+- El correlativo NUNCA se libera, ni al anular una factura
+- Una factura emitida consume un numero unico para siempre
+- Anulacion: cambia el estado a ANULADA, pero el numero permanece en historial
+- manage.py verificar_numeracion: muestra estado actual (disponibles/usados/libres)
+- manage.py regularizar_facturas_previas: llena correlativos en facturas preexistentes
+
+5.4 Datos Reales de DNIT
+- Cuando tenga timbrado, establecimiento y punto reales de la DNIT
+- Actualizar los puntos de expedicion con los nuevos valores
+- Los sinteticos 001/002/003 son solo para pruebas y desarrollo
+
+================================================================================
+6. CATÁLOGOS Y CATÁLOGOS MAESTROS
+================================================================================
+
+6.1 Mantenimiento de Marcas y Modelos
+- Fusione marcas duplicadas por diferencia de mayúsculas
+- HYUNDAI -> Hyundai, KIA -> Kia, SSANGYONG -> KG Mobility
+- Ejecute migración: inventario/0042_unificar_marcas_modelos.py
+- La fusión es idempotente (se puede ejecutar las veces necesarias)
+- Valide que no queden marcas en mayúsculas bloqueando filtros
+
+6.2 Categorías de Repuestos
+- padre: FK a otra categoría (PROTECT, no permite borrar si hay dependencia)
+- nombre unico por nivel (roots no pueden repetirse, subcategorías SI pueden)
+- uniq_categoria_por_padre + uniq_categoria_raiz (condicional en modelo)
+- clean(): impide autopadre y ciclos; la ruta se muestra con ruta_completa
+- CRUD con permisos propios (inventario.*_categoria_repuesto)
+
+6.3 Reparación de FKs Huérfanas
+- Detecte tablas huérfanas que referencian catálogos eliminados
+- Ejecute migraciones de reparacion:
+  * inventario/0046_reparar_fk_reservastock.py
+  * ventas/0005_reparar_fk_ventaitem.py
+- Use manage.py limpiar_catalogo --dry-run para verificar antes de borrar
+- Las tablas huérfanas catalogo_* se borran con manage.py limpiar_catalogo
+- El sistema niega borrar si algo las referencia
+
+================================================================================
+7. TASAS DE CAMBIO
+================================================================================
+
+7.1 Configuracion Base
+- settings.py trae: MONEDA_BASE = USD
+- Cada factura registra: tipo_cambio, tasa_aplicada, fecha de aplicacion
+- El costo de vehiculos y repuestos en USD se convierte a PYG al capturar
+- La tasa del dia se guarda en la factura para DNIT (auditoria historica)
+
+7.2 Tasa de Cambio Diaria
+- Registrarse en el sistema: configuraciones_maestras.TasaCambio
+- Fecha de aplicacion, tipo_cambio (monto en PYG por 1 USD)
+- Nunca mutar tasas historicas (necesario para auditoria DNIT)
+- Historial de cambios para ver evolucion del tipo de cambio
+
+7.3 Uso en Facturacion
+- Al emitir factura, el sistema usa la tasa del dia de la fecha_emision
+- El valor convertido a PYG se guarda en la factura (no se reconverte al leer)
+- Esto asegura que la factura emitida x fecha tenga el mismo valor historico
+
+================================================================================
+8. PERMISOS Y SEGURIDAD
+================================================================================
+
+8.1 RBAC (Role-Based Access Control)
+- El sistema utiliza RBAC: los permisos se asignan por roles, no por usuario individual
+- Roles disponibles: Administrador, Compras, Configuraciones, Importaciones,
+  Inventario, Seguridad, Ventas
+- Cada rol tiene permisos especificos por modulo
+
+8.2 Permisos por Modulo
+- Ventas: ver/crever cotizaciones, facturas, clientes, pedidos
+- Cobranzas: registrar cobros, cierres de caja, facturas por cobrar
+- Inventario: ver stock, repuestos, movimientos, transferencias
+- Configuraciones: parametros del sistema, usuarios, catalogos
+- Importaciones: gestinar ingreso de vehiculos y repuestos
+- Seguridad: gestionar usuarios, perfiles, privilegios
+- Administrador: acceso total a todo el sistema
+
+8.3 Seguridad de Datos
+- Nunca exponer credenciales en codigo o comentarios
+- manage.py check debe dar sin issues
+- Backups regulares de db.sqlite3
+- Control de acceso por perfiles de empleado
+
+================================================================================
+9. REPORTES Y CONSULTAS
+================================================================================
+
+9.1 Reportes Disponibles
+- Resumen ejecutivo: ventas totales, beneficio, indicadores clave
+- Ventas por vendedor: rendimiento individual y comparativo
+- Ventas por período: día, mes, año (comparativa año actual vs anterior)
+- Inventario actual: niveles, puntos de reorden, stock valuado
+- Cobranzas: cobros por tipo de pago, días de venta pendientes
+- Facturación fiscal: emisión, anulaciones, estado de numeración
+- Usuarios y actividad: quién hizo qué y cuándo
+- Configuración actual: parametros, usuarios, catálogos
+
+9.2 Consultas Personalizadas
+$ manage.py shell
+- Para consultas SQL personalizadas a la base de datos
+- Ejemplos:
+  Factura.objects.filter(estado=ANULADA).count()
+  Repuesto.objects.filter(stock_actual__lte=F('stock_minimo'))
+  PuntoExpedicion.objects.filter(activo=True)
+
+================================================================================
+10. MANTENIMIENTO Y BACKUP
+================================================================================
+
+10.1 Procedimiento de Backup
+- Realice backup de la base de datos: db.sqlite3
+- Guarde copia en ubicación segura (diferente servidor o disco)
+- Verifique integridad: sqlite3 db.sqlite3 "PRAGMA integrity_check;"
+- Fechaineme el backup con fecha y descripción
+- Mantenga al menos 3 backups recientes
+
+10.2 Restauración de Base de Datos
+- Detenga el sistema (Ctrl+C en el proceso python)
+- Reemplace db.sqlite3 por la copia de seguridad
+- Ejecute migraciones pendientes: venv64/Scripts/python manage.py migrate
+- Verifique manage.py check sin issues
+- Inicie el sistema y pruebe funcionalidades críticas
+
+10.3 Mantenimiento Periódico
+- Ejecute manage.py check semanalmente
+- Verifique que los tests 59 sigan pasando
+- Revise logs en busca de errores inusuales
+- Actualice documentos si hay cambios en el modelo
+
+================================================================================
+11. COMANDOS UTILES
+================================================================================
+
+11.1 Chequeo y Validacion del Sistema
+$ manage.py check
+- Verifica que no haya issues del sistema
+- Revisa integridad de modelos y configuraciones
+
+$ manage.py test configuraciones_maestras.test_numeracion
+- Tests de numeracion fiscal (59 tests OK)
+
+$ manage.py test inventario test_fase1 test_fase2 test_fase3 test_fase4 test_fase5
+- Tests del modulo inventario
+
+$ manage.py audit_stock
+- Audita el stock contra el ledger
+- Con --strict falla en warnings tambien
+
+11.2 Numeracion y Catalogos
+$ manage.py verificar_numeracion
+- Muestra estado actual de la numeracion fiscal
+- Cuantos correlativos disponibles, usados, libres
+
+$ manage.py regularizar_facturas_previas
+- Rellena el correlativo en facturas preexistentes
+- Orden cronologico automatico
+
+$ manage.py limpiar_catalogo --dry-run
+- Verifica tablas huérfanas antes de borrar
+- No borra si algo las referencia
+
+11.3 Migraciones y Modelo
+$ manage.py makemigrations
+- Crear nuevas migraciones para cambios de modelo
+
+$ manage.py migrate
+- Aplicar migraciones pendientes a la base de datos
+
+$ manage.py createsuperuser
+- Crear usuario admin con permisos completos
+
+================================================================================
+12. SOLUCIÓN DE PROBLEMAS
+================================================================================
+
+12.1 El sistema no levanta (port already in use)
+- Detenga todos los procesos python.exe
+- Verifique el puerto 8000 con netstat
+-Mate el proceso y vuelva a iniciar
+
+12.2 Errores de integridad en la base de datos
+- Ejecute sqlite3 db.sqlite3 "PRAGMA integrity_check;"
+- Revise el backup más reciente y reestablezca si es necesario
+
+12.3 Error al actualizar parametros
+- Verifique que no haya procesos usando la base de datos
+- Detenga el sistema antes de hacer cambios estructurales
+
+12.4 Problemas con la numeracion fiscal
+- Ejecute manage.py verificar_numeracion para diagnosticar
+- Si hay gaps en la secuencia, use manage.py regularizar_facturas_previas
+- Nunca intente reutilizar correlativos anulados (el sistema los respeta)
+
+================================================================================
+13. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| RBAC | Control de acceso basado en roles |
+| DNIT | Dirección Nacional de Impuestos y Aduanas (Paraguay) |
+| SIFEN | Sistema de Facturación Electrónica |
+| PK | Llave Primaria |
+| FK | Llave Foránea |
+| M2M | Mucho a Mucho (relación Many-to-Many) |
+| USD/PYG | Tipo de cambio Dólar Guaraní |
+| BN | Base de Datos SQLite |
+| DRY-RUN | Ejecutar sin efectos, solo validación |
+| Secuencial | Número correlativo de la factura fiscal |
+| Timbrado | Código de 3 dígitos otorgado por la DNIT |
+| Establecimiento | Código de 3 dígitos de la sucursal fiscal |
+| Punto de Expedición | Código de 3 dígitos de la oficina fiscal |
+| Correlativo | Parte final del número de factura (7 dígitos) |
+
+================================================================================
+14. COMANDOS ADICIONALES
+================================================================================
+
+14.1 Configuracion Inicial
+$ manage.py shell
+- Para setup inicial y configuracion basica
+- Ejemplos:
+  from configuraciones_maestras.models import PuntoExpedicion, Empresa
+  PuntoExpedicion.objects.create(...)
+
+14.2 Reportes Avanzados
+$ manage.py shell
+- Queries SQL personalizadas para reportes gerenciales
+- Ejemplos:
+  Ventas por periodo, rentabilidad por producto, eficiencia sucursal
+
+================================================================================
+15. SALIDA DEL SISTEMA
+================================================================================
+
+Procedimientos de configuración al cierre o migración del sistema:
+
+1. Revisión Final de Parámetros
+- Ejecute manage.py check sin errors
+- Verifique que los tests 59 sigan pasando
+- Revise que la numeracion fiscal este en estado esperado
+
+2. Backup de Configuración
+- Copie db.sqlite3 a ubicacion de seguridad
+- Genere reporte de parametros actualizados a CSV/PDF para archivado
+- Documente fecha de cierre y responsables de la configuracion
+
+3. Migración a Nuevo Entorno
+- Verifique que el backup sea valido
+- Confirme que no haya procesos colgados
+- Realice los ajustes necesarios en nuevo entorno (urls, settings, etc.)
+- Inicie el sistema y valide funcionalidades basicas
+- Revise que la secuencia fiscal continúe correctamente desde el ultimo numero usado

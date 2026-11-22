@@ -1,0 +1,335 @@
+# MANUAL DE REPORTES - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Gerentes, Supervisores, Toma de decisiones
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal Reportes o /admin/ con permisos correspondientes
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. TIPOS DE REPORTES DISPONIBLES
+3. REPORTES FINANCIEROS Y FISCALES
+4. REPORTES DE VENTAS Y COMERCIAL
+5. REPORTES DE INVENTARIO Y STOCK
+6. REPORTES DE COBRANZA Y CAJA
+7. INDICADORES KEY PERFORMANCE (KPIs)
+8. EXPORTACIÓN DE DATOS
+9. COMANDOS UTILES PARA REPORTES
+10. SOLUCIÓN DE PROBLEMAS COMUNES
+11. GLOSARIO Y TERMINOLOGIA
+12. COMANDOS ADICIONALES
+
+================================================================================
+2. TIPOS DE REPORTES DISPONIBLES
+================================================================================
+
+2.1 Reportes del Modulo Ventas
+- Ventas por vendedor: rendimiento individual y comparativo mes a mes
+- Ventas por período: día, mes, año (con comparativa año actual vs anterior)
+- Rentabilidad por producto: márgenes, rotación de stock, precio de costo vs venta
+- Lista de cotizaciones: pendientes, convertidas, perdidas
+- Pipeline de ventas: valor total en etapa por etapa (prospecto -> cotizacion -> venta)
+
+2.2 Reportes del Modulo Inventario
+- Listado de repuestos con stock actual y stock reservado
+- Repuestos con stock por debajo de stock minimo
+- Repuestos con stock acumulado (overstock)
+- Valoracion de inventario: stock * costo_unitario en PYG y USD
+- Rotacion de stock por categoria: cuales se mueven rapidamente, cuales lentos
+- Vehiulos por marca/estado: disponibles, en proceso, finalizados, cancelados
+
+2.3 Reportes del Modulo Cobranzas
+- Cobros por tipo de pago: efectivo, banco, mixto
+- Días de venta pendiente (DSO): promedio de cobro
+- Cobros vencidos: cuales facturas tienen tiempo largo sin pagar
+- Flujo de efectivo diario: apertura, ingresos, egresos, cierre
+- Conciliacion bancaria: match de movimientos con estados de cuenta
+
+2.3 Reportes Fiscales y DNIT
+- Emision de facturas por período (dia/mes/año)
+- Facturas emitidas por punto de expedicion (Matriz/Central/Limpio/Adicionales)
+- Estado de numeracion fiscal: correlativos disponibles, usados, libres
+- Relacion de facturas ANULADAS (con motivos DNIT)
+- Facturas por tipo: CONTADO, CREDITO, AFE
+- Reporte para declaraciones juradas mensuales/trimestrales
+- Verificacion de numeracion: manage.py verificar_numeracion
+- Regularizacion de facturas previas: manage.py regularizar_facturas_previas
+
+================================================================================
+3. REPORTES FINANCIEROS Y FISCALES
+================================================================================
+
+3.1 Balance de Verificación
+- Suma y conciliacion de todas las cuentas del sistema
+- Cuentas activas: 1000-ACTIVO, 2000-PASIVO, 3000-PATRIMONIO
+- 4000-INGRESOS/Ventas, 5000-COSTO VENTA, 6000-EXPENSAS, 7000-IMPUESTOS
+- Diferencias detectadas y como corregirlas
+
+3.2 Reporte de Ingresos por IVA
+- Total de ventas gravadas con IVA 21%
+- Total de ventas exentas (AFE o contado sin IVA)
+- IVA total cobrado y remitido a la autoridad fiscal
+- Diferencia de IVA a favor o por pagar
+
+3.3 Reporte de Costo de Ventas
+- Total articulos vendidos (vehiculos y repuestos)
+- Costo unitario promedio
+- Margen bruto: (Ingresos - Costo de Ventas)
+- Margen neto después de expensas e impuestos
+
+3.4 Flujo de Caja por Periodo
+- Entradas: ventas, otros ingresos
+- Salidas: expensas, sueldos, impuestos
+- Saldo inicial y saldo final del período
+- Incremento o decremento de efectivo
+
+================================================================================
+4. REPORTES DE VENTAS Y COMERCIAL
+================================================================================
+
+4.1 Ventas por Vendedor
+- Tabla comparativa: cada vendedor total de ventas mes a mes
+- Ticket promedio por vendedor
+- Total de transacciones (cotizaciones y ventas)
+- Tasa de conversion: cotizaciones que se convirtieron en ventas reales
+- Ranking de vendedores: quien más vende, quien menos
+- Identificar vendedores con necesidad de capacitación o soporte
+
+4.2 Productos Más Vendidos
+- Top de vehiculos más comercializados (marca, modelo, año)
+- Top de repuestos más solicitados (categoria, nombre)
+- Frecuencia de venta: cuantas unidades por período
+- Relacion cruzada: vehiculos y accesorios que se venden juntos
+
+4.3 Clientes Frecuentes
+- Top 10 clientes por monto total de compras
+- Top 10 clientes por frecuencia de compra
+- Analisis RFM (Recencia, Frecuencia, Monto)
+- Oportunidades de fidelización y programas de descuentos
+
+4.4 Eficiencia Comercial
+- Total de cotizaciones emitidas vs ventas cerradas
+- Tasa de perdida de ventas por motivo (precio, stock, competencia)
+- Ciclo de venta promedio: tiempo desde primer contacto hasta cierre
+- Productividad por hora de atención al cliente
+
+================================================================================
+5. REPORTES DE INVENTARIO Y STOCK
+================================================================================
+
+5.1 Stock Actual y Reservado
+- Listado completo: cada repuesto con stock_actual y stock_reservado
+- Diferencia entre disponible y reservado para pedidos pending
+- stock_actual siempre es espejo de StockRepuesto
+
+5.2 Stock por Debajo de Minimo
+- Alertas automaticas: repuestos con stock_actual <= stock_minimo
+- Lista de accion: reorden necesario, proveedor, plazo de entrega
+- Valoracion en riesgo: costo_unitario * stock_minimo
+
+5.3 Movimientos de Stock
+- Entradas por período: proveedor, cantidad, valor total
+- Salidas por período: ventas, devoluciones, ajustes
+- Ajustes por período: correcciones, perdidas, inventario fisico
+- Transferencias entre depositos: origen, destino, cantidad
+
+5.4 Rotacion de Stock
+- Cuantos meses que un repuesto lleva sin venderse o moverse
+- Classifica: rapido, medio, lento
+- Acciones: promociones para lento, mantener rapido, reorden para medio
+- Informe de rotacion por categoria y marca
+
+================================================================================
+6. REPORTES DE COBRANZA Y CAJA
+================================================================================
+
+6.1 Reporte de Cobros por Tipo de Pago
+- Total efectivo cobrado período
+- Total banco (transferencias, cheques) cobrado período
+- Total mixto cobrado período
+- Porcentaje de cada medio sobre el total de ventas
+
+6.2 Encuadre de Caja
+- Apertura de caja inicial
+- Ingresos del período (por tipo)
+- Egresos/Devoluciones del período
+- Cierre de caja final
+- Diferencias: por qué existen y cómo justificarlas
+
+6.3 Facturas por Cobrar
+- Facturas con estado PENDIENTE o PARCIAL
+- Días desde la emisión hasta hoy
+- Prioridad de cobro: antigüedad de la factura
+- Acción recomendada: recordatorio, llamado, gestión legal
+
+6.4 Conciliacion Bancaria
+- Movimientos del sistema vs estado de cuenta bancario
+- Coincidencias (match)
+- No coincidencias: cheques en proceso, depósitos en tránsito, errores
+- Ajustes contables con motivo justificado
+
+================================================================================
+7. INDICADORES KEY PERFORMANCE (KPIs)
+================================================================================
+
+7.1 Indicadores Financieros
+- Ingreso total por período
+- Ingreso total del año anterior (comparativa)
+- Crecimiento porcentual de ingresos
+- Margen bruto promedio
+- Margen neto promedio
+- Costo de adquisición por venta
+
+7.2 Indicadores Comerciales
+- Total de ventas por período
+- Total de cotizaciones emitidas
+- Tasa de conversion: (ventas / cotizaciones) * 100
+- Ticket promedio de venta
+- Total de unidades vendidas (vehiculos + repuestos)
+- Nuevo de clientes nuevos período
+
+7.3 Indicadores de Inventario
+- Rotacion de stock general (veces que se renueva el stock período)
+- Días de inventario promedio (DIO)
+- Stock actual vs stock objetivo
+- Porcentaje de repuestos por debajo de stock minimo
+- Días de inventario de los productos lentos
+
+7.4 Indicadores de Atención al Cliente
+- Tasa de satisfacción (si hay encuestas)
+- Tiempo promedio de respuesta a consultas
+- Cantidad de reclamos por período
+- Tasa de resolución en primera intervención
+- Follow-up completion rate: seguimientos cumplidos sobre total
+
+================================================================================
+8. EXPORTACIÓN DE DATOS
+================================================================================
+
+8.1 Formatos Soportados
+- CSV (Comma Separated Values): compatible con Excel, Google Sheets, datos analysis
+- Excel (.xlsx): formato nativo, con hojas múltiples, formateo
+- PDF: para presentaciones, actas, documentos oficiales, solo lectura
+- JSON: para integraciones con otros sistemas, aplicaciones web
+
+8.2 filtros Disponibles en los Reportes
+- Por fecha: rango personalizado (desde/hasta), mes actual, mes anterior, trimestre, año
+- Por sucursal: filtrar por cada punto de expedición (Matriz, Central, Limpio)
+- Por vendedor: individual o grupo de vendedores
+- Por cliente: nombre, RUC, rango de monto total
+- Por producto: categoría, marca, modelo, stock disponible
+- Por tipo de documento: factura, cotización, pedido, reclamo
+
+8.3 Programación de Reportes
+- El sistema permite programar reportes para que se generen automaticamente
+- Frecuencia: diario, semanal, mensual, trimestral, anual
+- Destinatarios: emails de los responsables correspondientes
+- Contenido: qué incluye cada reporte programado
+
+================================================================================
+9. COMANDOS UTILES
+================================================================================
+
+9.1 Generacion de Reportes
+$ manage.py shell
+- Para generar reportes personalizados mediante consultas SQL
+- Ejemplos:
+  - Generar reporte CSV de ventas mes corriente
+  - Exportar lista de clientes con saldo pendiente
+
+9.2 Comandos de Base de Datos
+$ manage.py shell
+- Consultas personalizadas
+- Ejemplo: Factura.objects.extra(select={"mes": "EXTRACT(MONTH FROM fecha_emision)"})
+
+9.3 Comandos del Sistema
+$ manage.py check
+- Verifica estado general antes de generar reportes masivos
+
+$ manage.py test -v 1
+- Asegura que todos los tests pasen antes de reporte final de período
+
+================================================================================
+10. SOLUCIÓN DE PROBLEMAS COMUNES
+================================================================================
+
+10.1 El reporte no muestra datos
+- Verifique que los filtros estén correctamente aplicados
+- Confirme que el período selected tenga datos registrados
+- Ejecute manage.py check para asegurar integridad del sistema
+
+10.2 El reporte tarda mucho en cargarse
+- Reduzca el rango de fechas
+- Filtre por sucursal o vendedor para reducir el volumen
+- Genere el reporte en formato CSV en lugar de Excel para datos masivos
+
+10.3 Errores de formato en la exportación
+- Verifique que el formato seleccionado sea compatible con los datos
+- Si exporta a Excel, algunos caracteres especiales pueden requerir acento
+- Si exporta a CSV, algunos campos con comas requieren comillas
+
+10.4 Datos incoherentes entre reportes
+- Confirme que está usando el mismo período y filtros en todos los reportes
+- Ejecute manage.py check para consistencia de la base de datos
+- Revise si hubo movimientos recientes que no fueron reflejados aún
+
+================================================================================
+11. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| KPI | Key Performance Indicator, indicador clave de desempeño |
+| DSO | Days Sales Outstanding, días de ventas pendientes |
+| CSV | Formato de archivo de valores separados por comas |
+| KPIs | Indicadores clave para medir el desempeño del negocio |
+| Rotacion de stock | Veces que el inventario se vende y se reemplaza en un período
+| DIO | Days Inventory Average, días de inventario promedio |
+| DSU | Días de ventas no cobradas, promedio de cobro
+| RFM | Recencia, Frecuencia, Monto, modelo de analisis de clientes
+| Filtro | Restriccion aplicada a una consulta para reducir el conjunto de resultados
+| Periodo | Intervalo de tiempo definido (dia, mes, trimestre, ano)
+| SLA | Service Level Agreement, nivel de servicio acordado
+| Dashboard | Panel visual con indicadores clave a simple vista
+
+================================================================================
+12. COMANDOS ADICIONALES
+================================================================================
+
+12.1 Reportes Ad-hoc en Shell
+$ manage.py shell
+- python manage.py shell
+- from django.db import connection
+- Ejecutar SQL puro para reportes personalizados
+
+12.2 Programacion de Reportes
+- Configurar en settings.py o archivos de tarea programada
+- Frecuencia: diario a las 00:00, semanal los lunes, mensual primer dia
+
+12.3 Integraciones externas
+- Exportar a sistemas BI (Power BI, Tableau) mediante archivos CSV/Excel
+- API REST para consumir datos de reportes en aplicaciones externas
+
+================================================================================
+13. CONSULTAS RÁPIDAS Y CIERRE DE REPORTES
+================================================================================
+
+Procedimiento de cierre de generación de reportes:
+
+1. Validación Previa
+- Ejecute manage.py check sin errors antes de generar reportes masivos
+- Verifique que los períodos selected tengan datos registrados
+- Confirme que no haya procesos colgados que bloqueen la generacion
+
+2. Generación y Validación
+- Genere el reporte y revise una muestra de los datos antes de cerrar
+- Compare con reportes previos para detectar variaciones anómalas
+- Valide que los totales sumen correctamente (ingresos, egresos, stock)
+
+3. Archivado y Follow-up
+- Almacene el reporte generado en la ubicación definida (sistema, drive, físico)
+- Programa follow-up según el tipo de reporte (semanal, mensual, trimestral)
+- Solicite retroalimentación a los responsables si el reporte es para decisiones gerenciales

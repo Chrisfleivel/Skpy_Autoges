@@ -447,8 +447,19 @@ class TallerForm(forms.ModelForm):
 class DepositoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
+        for nombre, field in self.fields.items():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.update({'class': 'form-check-input'})
+            elif isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({'class': 'form-select'})
+            else:
+                field.widget.attrs.update({'class': 'form-control'})
+        self.fields['sucursal'].queryset = self.fields['sucursal'].queryset.order_by('nombre')
+        self.fields['sucursal'].empty_label = 'Central (sin sucursal)'
+        self.fields['codigo'].widget.attrs.update({
+            'placeholder': 'Ej: DEP-01',
+            'style': 'text-transform: uppercase;',
+        })
 
     class Meta:
         model = Deposito
@@ -456,6 +467,63 @@ class DepositoForm(forms.ModelForm):
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3}),
         }
+
+
+class TransferenciaStockForm(forms.Form):
+    """Formulario para mover stock entre depósitos (origen visible → destino propio)."""
+
+    repuesto = forms.ModelChoiceField(
+        queryset=Repuesto.objects.none(),
+        label='Repuesto',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    deposito_origen = forms.ModelChoiceField(
+        queryset=Deposito.objects.none(),
+        label='Depósito de origen',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    deposito_destino = forms.ModelChoiceField(
+        queryset=Deposito.objects.none(),
+        label='Depósito de destino',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    cantidad = forms.IntegerField(
+        min_value=1,
+        label='Cantidad',
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+    )
+    motivo = forms.CharField(
+        required=False,
+        max_length=255,
+        label='Motivo',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej: reposición para la sucursal',
+        }),
+    )
+
+    def __init__(self, *args, usuario=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from inventario.services import depositos_visibles, sucursal_de_usuario
+
+        self.fields['repuesto'].queryset = Repuesto.objects.order_by('nombre')
+        self.fields['deposito_origen'].queryset = (
+            depositos_visibles(usuario=usuario).order_by('nombre')
+        )
+
+        sucursal = sucursal_de_usuario(usuario)
+        destinos = Deposito.objects.filter(activo=True)
+        if sucursal is not None:
+            destinos = destinos.filter(sucursal=sucursal)
+        self.fields['deposito_destino'].queryset = destinos.order_by('nombre')
+
+    def clean(self):
+        datos = super().clean()
+        origen = datos.get('deposito_origen')
+        destino = datos.get('deposito_destino')
+        if origen and destino and origen.pk == destino.pk:
+            raise forms.ValidationError('El depósito de origen y el de destino deben ser distintos.')
+        return datos
 
 class UnidadMedidaForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):

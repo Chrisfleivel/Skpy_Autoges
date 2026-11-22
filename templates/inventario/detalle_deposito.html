@@ -1,17 +1,202 @@
-# # 
-# detalle_deposito.html
-# # Template para mostrar los detalles de un depósito específico.
-# # Incluye un enlace para eliminar el depósito con confirmación.  
-
 {% extends 'base.html' %}
 
+{% block title %}Depósito {{ deposito.nombre }}{% endblock %}
+
 {% block content %}
-  <h1>Detalle del Depósito</h1>
-  <p><strong>ID:</strong> {{ deposito.id }}</p>
-  <p><strong>Nombre:</strong> {{ deposito.nombre }}</p>
-  <p><strong>Ubicación:</strong> {{ deposito.ubicacion }}</p>
-  <p><strong>Capacidad:</strong> {{ deposito.capacidad }}</p>
+<div class="container-fluid py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-3 mb-4">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-primary bg-opacity-10 rounded-4 p-3">
+                <i class="bi bi-building text-primary fs-3"></i>
+            </div>
+            <div>
+                <h1 class="h3 fw-bold mb-1">{{ deposito.nombre }}</h1>
+                <p class="text-muted mb-1">
+                    {% if deposito.codigo %}<span class="fw-semibold">{{ deposito.codigo }}</span> · {% endif %}
+                    {{ deposito.ubicacion }}
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if deposito.sucursal %}
+                        <span class="badge bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-diagram-3 me-1"></i>{{ deposito.sucursal.nombre }}
+                        </span>
+                    {% else %}
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary">
+                            <i class="bi bi-houses me-1"></i>Depósito central
+                        </span>
+                    {% endif %}
+                    {% if deposito.es_principal %}
+                        <span class="badge bg-info bg-opacity-10 text-info">Depósito principal</span>
+                    {% endif %}
+                    {% if deposito.activo %}
+                        <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                    {% else %}
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'lista_depositos' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Volver
+            </a>
+            <a href="{% url 'editar_deposito' deposito.id %}" class="btn btn-primary btn-sm">
+                <i class="bi bi-pencil me-1"></i>Editar
+            </a>
+            <a href="{% url 'eliminar_deposito' deposito.id %}" class="btn btn-outline-danger btn-sm"
+               onclick="return confirm('¿Está seguro de que desea eliminar este depósito?');">
+                <i class="bi bi-trash me-1"></i>Eliminar
+            </a>
+        </div>
+    </div>
 
-  <a href="{% url 'eliminar_deposito' deposito.id %}" onclick="return confirm('¿Está seguro de que desea eliminar este depósito?');">Eliminar Depósito</a>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1">Unidades físicas</div>
+                    <div class="h4 fw-bold mb-0">{{ fisico }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1">Reservadas</div>
+                    <div class="h4 fw-bold mb-0">{{ reservado }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1">Disponibles</div>
+                    <div class="h4 fw-bold mb-0 text-success">{{ disponible }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1">Repuestos distintos</div>
+                    <div class="h4 fw-bold mb-0">{{ total_repuestos }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-bold">Datos del depósito</h6>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5 text-muted">Sucursal</dt>
+                        <dd class="col-7">{{ deposito.sucursal.nombre|default:"Central" }}</dd>
+                        <dt class="col-5 text-muted">Código</dt>
+                        <dd class="col-7">{{ deposito.codigo|default:"—" }}</dd>
+                        <dt class="col-5 text-muted">Dirección</dt>
+                        <dd class="col-7">{{ deposito.direccion|default:"—" }}</dd>
+                        <dt class="col-5 text-muted">Capacidad máxima</dt>
+                        <dd class="col-7">{{ deposito.capacidad_maxima|floatformat:0 }} unidades</dd>
+                        <dt class="col-5 text-muted">Creado</dt>
+                        <dd class="col-7">{{ deposito.fecha_creacion|date:"d/m/Y H:i"|default:"—" }}</dd>
+                    </dl>
+                    {% if deposito.descripcion %}
+                    <hr>
+                    <p class="text-muted mb-0">{{ deposito.descripcion }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-bold">Ocupación</h6>
+                </div>
+                <div class="card-body">
+                    {% if deposito.capacidad_maxima %}
+                        {% widthratio fisico deposito.capacidad_maxima 100 as porcentaje %}
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted small">{{ fisico }} de {{ deposito.capacidad_maxima }} unidades</span>
+                            <span class="fw-semibold small">{{ porcentaje }}%</span>
+                        </div>
+                        <div class="progress" style="height: 10px;">
+                            <div class="progress-bar {% if porcentaje|add:0 >= 90 %}bg-danger{% elif porcentaje|add:0 >= 70 %}bg-warning{% else %}bg-success{% endif %}"
+                                 role="progressbar" style="width: {{ porcentaje }}%;"
+                                 aria-valuenow="{{ porcentaje }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    {% else %}
+                        <p class="text-muted mb-0">Sin capacidad máxima definida.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-box-seam text-primary me-2"></i>Inventario del depósito</h6>
+            <span class="badge bg-light text-dark border">{{ total_repuestos }} repuestos</span>
+        </div>
+        <div class="card-body p-0">
+            {% if stocks %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Repuesto</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Físico</th>
+                            <th class="text-center">Reservado</th>
+                            <th class="text-center">Disponible</th>
+                            <th class="text-center">Ubicación</th>
+                            <th class="text-end pe-4">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stock in stocks %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-primary">{{ stock.repuesto.nombre }}</div>
+                                <small class="text-muted">{{ stock.repuesto.codigo_repuesto }}</small>
+                            </td>
+                            <td class="text-muted">{{ stock.repuesto.categoria|default:"—" }}</td>
+                            <td class="text-center fw-semibold">{{ stock.cantidad }}</td>
+                            <td class="text-center text-muted">{{ stock.reservado }}</td>
+                            <td class="text-center">
+                                {% if stock.disponible > 0 %}
+                                    <span class="badge bg-success bg-opacity-10 text-success">{{ stock.disponible }}</span>
+                                {% else %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger">0</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center text-muted small">{{ stock.ubicacion|default:"—" }}</td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'detalle_repuesto' stock.repuesto.id %}" class="btn btn-sm btn-outline-primary" title="Ver repuesto">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                {% if stock.disponible > 0 %}
+                                <a href="{% url 'transferir_stock' %}?repuesto={{ stock.repuesto.id }}&origen={{ deposito.id }}"
+                                   class="btn btn-sm btn-outline-info" title="Transferir desde este depósito">
+                                    <i class="bi bi-arrow-left-right"></i>
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                Este depósito todavía no tiene stock registrado.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}
-

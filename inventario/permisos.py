@@ -74,6 +74,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.transferir_stock',
+        'nombre': 'Transferir Stock',
+        'descripcion': 'Permite mover stock de repuestos entre depósitos y sucursales.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.agregar_categoria_repuesto',
         'nombre': 'Agregar Categoría de Repuesto',
         'descripcion': 'Permite agregar una categoría de repuestos al inventario.',

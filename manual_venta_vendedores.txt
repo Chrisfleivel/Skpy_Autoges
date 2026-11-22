@@ -1,0 +1,303 @@
+# MANUAL DE VENTA PARA VENDEDORES - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# LENGUAJE: Español (es-py)
+# ACCESO SISTEMA: http://127.0.0.1:8000/ (admin en /admin/)
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. PASO 1: BUSQUEDA Y SELECCION DEL CLIENTE
+3. PASO 2: SELECCION DE PRODUCTO (VEHICULO O REPUESTO)
+4. PASO 3: CREACION DE COTIZACION/PEDEIDO
+5. PASO 4: VALIDACION Y STOCK
+6. PASO 5: EMISSION DE FACTURA FISCAL (DNIT/SIFEN)
+7. PASO 6: COBRANZA Y CIERRE DE CAJA
+8. PASO 7: ANULACION DE FACTURA (SI ES NECESARIO)
+9. PASO 8: CONSULTAS Y reportes
+10. CONSEJOS Y MEJORES PRACTICAS
+11. SOLUCION DE PROBLEMAS COMPAR
+12. GLOSARIO RÁPIDO
+13. ??? DUDAS ???
+
+================================================================================
+1. INTRODUCCION
+================================================================================
+
+Este manual le guiara paso a paso para elaborar una venta completa en el sistema
+ERP SKPY AutoGest. El proceso incluye la atencion al cliente, seleccion de
+vehiculos/repuestos, cotizacion, emision de factura y cierre de caja.
+
+> CONVENCION: Todo el texto, campos y mensajes del sistema estan en espanol (es-py).
+> UBICACION: El sistema se accede en http://127.0.0.1:8000/ (admin en /admin/).
+
+
+================================================================================
+2. PASO 1: BUSQUEDA Y SELECCION DEL CLIENTE
+================================================================================
+
+2.1 Iniciar Sesion
+- Acceda al sistema en http://127.0.0.1:8000/
+- Ingrese usuario y contraseña
+- Si es su primera vez, su perfil tendra contraseña temporal 12345678 (cambiar al ingresar)
+
+2.2 Buscar Cliente
+- En el menu principal, seleccione "Clientes > Listar Clientes"
+- Use el buscador para encontrar el cliente por:
+  * Nombre o razon social
+  * RUC/documento de identidad
+  * Telefono
+- Haga clic en el nombre del cliente para abrir su ficha
+
+2.3 Verificar Datos del Cliente
+- Verifique la direccion y datos de contacto
+- Revise el historial de compras (pestana de facturas/pedidos)
+- Anote el cliente si es nuevo (debe registrarse antes)
+
+================================================================================
+3. PASO 2: SELECCION DE PRODUCTO (VEHICULO O REPUESTO)
+================================================================================
+
+3.1 Vehiculo (Auto/Nuevo)
+- En el menu principal, seleccione "Inventario > Vehiculos"
+- Busque el vehiculo por:
+  * Marca (Hyundai, Kia, KG Mobility)
+  * Modelo
+  * Ano
+  * Precio
+- Haga clic en el vehiculo para ver detalles
+
+3.2 Repuestos
+- En el menu principal, seleccione "Inventario > Repuestos"
+- Busque por:
+  * Categoria (con jerarquiza padre/hijo)
+  * Nombre del repuesto
+  * Modelos compatibles
+- Verifique stock disponible en los depositos
+
+3.3 Verificar Disponibilidad
+- El sistema muestra stock_actual y stock_reservado
+- Los repuestos son el espejo de StockRepuesto
+- Si no hay stock, puede reservar o gestionar entrada
+
+================================================================================
+4. PASO 3: CREACION DE LA COTIZACION/PEDEIDO
+================================================================================
+
+4.1 Nuevo Pedido de Venta
+- Desde la ficha del cliente, haga clic en "Nuevo Pedido" / "Crear Cotizacion"
+- Complete los datos:
+
+| Campo | Descripcion |
+|-------|-------------|
+| Vehiculo/Repuesto | Seleccione el item vendido |
+| Cantidad | Unidades (siempre positivas) |
+| Precio | Precio unitario acordado |
+| Fecha de Entrega | Fecha tentativa de entrega |
+| Forma de Pago | Contado, Credito, AFE |
+
+4.2 Agregar Lineas de Venta
+- Para cada vehiculo o repuesto, agregue una linea
+- El sistema calcula automáticamente:
+  * Subtotal
+  * IVA (21% por defecto en Paraguay)
+  * Total
+  * Saldo pendiente
+
+4.3 Observaciones
+- Agregue observaciones si es necesario
+- El vendedor puede agregar descuentos o recargos
+
+================================================================================
+5. PASO 4: VALIDACION Y STOCK
+================================================================================
+
+4.1 Reservar Stock
+- Al confirmar el pedido, el sistema reserva el stock automaticamente
+- stock_reservado aumenta en StockRepuesto
+- El stock_actual se mantiene como espejo
+
+4.2 Confirmar Venta
+- Revise que todo sea correcto:
+  - Datos del cliente ✓
+  - Articulos y cantidades ✓
+  - Precios y totales ✓
+- Haga clic en "Confirmar Venta" / "Emitir Factura"
+
+4.2.1 Flujo de Estado
+El pedido atraviesa estos estados:
+PENDIENTE -> EN_PROCESO -> FINALIZADO
+                 ↘
+                   CANCELADO
+
+- Cambie el estado mediante cambiar_estado(), NUNCA asignando .estado directamente
+- El sistema valida automaticamente si pasa a COBRADA o PARCIAL
+
+================================================================================
+6. PASO 5: EMISSION DE FACTURA FISCAL (DNIT/SIFEN)
+================================================================================
+
+5.1 Seleccion de Punto de Expedicion
+- Al emitir factura, seleccione el punto de expedicion:
+- Matriz: 001-001-0000001
+- Central: 002-002-0000001
+- Limpio: 003-003-0000001
+
+5.2 Datos Fiscales Automaticos
+El sistema genera automaticamente:
+| Campo | Generado Automaticamente |
+|-------|-------------------------|
+| Numero de Factura | AAA-BBB-CCC-DDDDDDDDD (formato SIFEN) |
+| CDC | Código de Control de 14 dígitos |
+| Código de Seguridad | 9 dígitos aleatorios |
+| Timbrado/Establecimiento/Punto | Según punto de expedición seleccionado |
+
+5.3 Tipo de Factura
+Seleccione el tipo appropriate:
+| Tipo | Uso |
+|------|-----|
+| CONTADO | Venta al contado inmediata |
+| CREDITO | Venta a crédito (parcial o full) |
+| AFE | Autofactura Electrónica (SIFEN) |
+
+5.4 Generación de CDC y Código de Seguridad
+- Al guardar la factura, el sistema genera automáticamente:
+  * generar_cdc(): Código de 14 dígitos con verificador módulo 11
+  * generar_cod_seguridad(): 9 dígitos aleatorios
+- Estos campos se llenan solos, no requiere ingreso manual
+
+5.5 Registro de la Factura
+- La factura se registra en configuraciones_maestras.Factura
+- **Es la fuente de verdad**: el PDF es derivado
+- El número fiscal nunca se libera, ni al anular
+
+================================================================================
+7. PASO 6: COBRANZA Y CIERRE DE CAJA
+================================================================================
+
+6.1 Registrar Cobro
+- Desde la factura emitida, seleccione "Registrar Cobro"
+- Ingrese:
+  - Medio de pago (Efectivo, Banco, Mixto)
+  - Monto recibido
+  - Referencia (opcional)
+- El sistema actualiza:
+  * saldo_pendiente
+  * Estado de la factura (COBRADA/PARCIAL)
+  * Historial de cobros
+
+6.2 Cierre de Caja
+- Al final del día, vaya a "Caja > Cerrar Caja"
+- El sistema muestra:
+  * Apertura de caja
+  * Ingresos por tipo de pago
+  * Egresos/Devoluciones
+  * Saldo final
+- Genera el reporte de movimientos
+
+================================================================================
+8. PASO 7: ANULACION DE FACTURA (SI ES NECESARIO)
+================================================================================
+
+7.1 Cuándo Anular
+- Error en datos fiscales
+- Cancelación por cliente
+- Factura duplicada
+
+7.2 Procedimiento
+- Abra la factura emitida
+- Seleccione "Anular Factura"
+- Ingrese el motivo de anulación
+- El sistema:
+  * Cambia el estado a ANULADA (comportamiento terminal)
+  * **No libera el correlativo** (nunca se reutiliza)
+  * Registra en historial de anulaciones
+  * Genera motivo de anulación para DNIT
+
+7.3 Importante
+- **La anulación es irreversible**
+- El número fiscal se conserva en el sistema
+- Para reemitir, use un nuevo número secuencial
+
+================================================================================
+9. PASO 8: CONSULTAS Y REPORTES
+================================================================================
+
+9.1 Historial de Ventas del Cliente
+- En ficha del cliente: ver todas sus facturas/pedidos
+- Filtro por fecha, tipo de factura, estado
+- Ver detalle de cada transacción
+
+9.2 Reportes Disponibles
+- **Ventas por vendedor**: rendimiento individual
+- **Ventas por período**: día, mes, año
+- **Stock actual**: niveles de inventario
+- **Cobranzas**: cobros por tipo de pago
+- **Facturación fiscal**: emisión y anulaciones
+
+9.3 Exportación
+- Los reportes se pueden exportar a CSV/Excel
+- Facturas a PDF (generado del registro)
+
+================================================================================
+10. CONSEJOS Y MEJORES PRÁCTICAS
+================================================================================
+
+✅ HACER:
+1. Siempre emitir factura inmediatamente después de confirmar la venta
+2. Seleccionar el punto de expedición correspondiente a su sucursal
+3. Verificar stock antes de confirmar la venta
+4. Cambiar estados mediante los métodos cambiar_estado(), no por asignación directa
+5. Registrar cobros el mismo día de la venta
+6. Anular con motivo si es necesario (para DNIT)
+
+❌ EVITAR:
+1. Asignar .estado directamente en el pedido
+2. Emitir factura sin punto de expedición configurado
+3. Anular facturas sin motivo válido
+4. Liberar manualmente correlativos (el sistema no lo permite)
+5. Usar select_for_update() en la reserva de números (no funciona en SQLite)
+
+================================================================================
+11. SOLUCIÓN DE PROBLEMAS COMPAR
+================================================================================
+
+| Problema | Causa | Solución |
+|----------|-------|----------|
+| "No se puede guardar: stock insuficiente" | Stock real menor al reservado | Verificar StockRepuesto o registrar entrada |
+| "Formato de número fiscal inválido" | Punto de expedición no configurado | Seleccionar Matriz/Central/Limpio |
+| "No puedo cambiar el estado del pedido" | Asignación directa de .estado | Usar pedido.cambiar_estado('en_proceso') |
+| "El CDC no se genera" | Falta tipo_factura o datos incompletos | Verificar que tipo_factura sea CONTADO/CREDITO/AFE |
+| "Error al anular: correlativo en uso" | Intento de reutilizar número | El sistema nunca libera correlativos |
+
+================================================================================
+12. GLOSARIO RÁPIDO
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| **Punto Expedición** | Ubicación fiscal (Matriz/Central/Limpio) |
+| **CDC** | Código de Control SIFEN (14 dígitos) |
+| **AFE** | Autofactura Electrónica |
+| **Correlativo** | Número secuencial de la factura |
+| **StockRepuesto** | Tabla física de Stock (mirror) |
+| **TasaCambio** | Tipo de cambio USD/PYG del día |
+| **Estado Mixto** | Pedido parcialmente cobrado |
+
+================================================================================
+13. ??? DUDAS ???
+================================================================================
+
+- **Soporte técnico**: Consultar con el área de sistemas
+- **Dudas fiscales**: Revisar con el contador/área contable
+- **Nuevos puntos de expedición**: Cuando tenga datos DNIT reales, informar al admin
+
+================================================================================
+FIN DEL MANUAL DE VENTA
+================================================================================
+
+***Fecha de actualización:** Nov 2026 - SKPY AutoGest v6.0***
+
+***Para soporte o dudas: Consultar documentación interna o área de sistemas***

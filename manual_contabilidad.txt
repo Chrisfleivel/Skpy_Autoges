@@ -1,0 +1,267 @@
+# MANUAL DE CONTABILIDAD - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Contadores, Personal de Finanzas, Responsable Fiscal
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal o /admin/ con permisos de admin/finanzas
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. ESTructura CONTABLE
+3. PROCESO DE EMISION DE FACTURAS
+4. GESTION DE COBRANZAS
+5. CONCILIACION BANCARIA
+6. REPORTES FISCALES
+7. ANULACIONES Y CORRECCIONES
+8. PARAMETROS DEL SISTEMA CONTABLE
+9. COMANDOS UTILES
+9. SALIDA DEL SISTEMA
+
+================================================================================
+2. ESTructura CONTABLE
+================================================================================
+
+El sistema contable del ERP SKPY AutoGest se integra con los siguientes modulos:
+
+- configuraciones_maestras.Factura: Registro de facturas fiscales (SIFEN/DNIT)
+- cobranzas.cobros: Movimientos de cobro por tipo de pago
+- configuraciones_maestras.PuntoExpedicion: Numeracion fiscal (correlativo)
+- inventario.StockRepuesto: Mirror de stock para costo de ventas
+- configuraciones_maestras.TasaCambio: Tipo de cambio USD/PYG aplicado
+
+Cuenta General (plan de cuentas principal):
+  - 1000 - ACTIVO: Bienes, caja, banco
+  - 2000 - PASIVO: Deudas, compromisos
+  - 3000 - PATRIMONIO: Capital, utilidades
+  - 4000 - INGRESOS/Ventas: Facturas emitidas
+  - 5000 - COSTO VENTA: Articulos vendidos (vehiculos/repuestos)
+  - 6000 - EXPENSAS: Gastos operativos, sueldos, alquiler
+  - 7000 - IMPUESTOS: IVA (21%), Impuesto al renta
+
+Cada factura emitida registra automaticamente:
+  - Neto (exento de IVA si es AFE o contado no)
+  - IVA 21%
+  - Total
+  - Centro de costo (sucursal/punto expedicion)
+  - Fecha de corte contable
+
+================================================================================
+3. PROCESO DE EMISION DE FACTURAS
+================================================================================
+
+3.1 Flujo Completo de Facturacion
+
+ETAPA 1: Cotizacion/Venta
+- Se crea el pedido/cotizacion en el modulo de ventas
+- Se valida stock y datos del cliente
+- Se selecciona punto de expedicion (Matriz/Central/Limpio)
+
+ETAPA 2: Emision de Factura
+- emitir_factura() en cobranzas/facturacion.py
+- Reserva atomatica del correlativo (AAA-BBB-CCC-DDDDDDDDD)
+- Generacion automatica de CDC (14 digitos modulo 11)
+- Generacion automatica de cod_seguridad (9 digitos)
+- Registro en configuraciones_maestras.Factura
+- Emision de PDF como derivado (no source of truth)
+
+ETAPA 3: Tipos de Factura
+- CONTADO: Venta inmediata, registro al momento
+- CREDITO: Venta a plazo, saldo_pendiente tracking
+- AFE: Autofactura Electronica, campos adiccionales (tipo_factura, cdc, cod_seguridad)
+
+3.2 Datos Fiscales Automticos
+- Numero_completo: Formato AAA-BBB-CCC-DDDDDDDDD
+- Timbrado/Establecimiento/Punto: Segun punto expedicion
+- CDC: Generado por algoritmo modulo 11
+- Codigo de Seguridad: 9 digitos aleatorios
+- Tipo_cambio: Tasa USD/PYG del dia aplicada
+- Moneda base: USD (settings.MONEDA_BASE)
+
+================================================================================
+4. GESTION DE COBRANZAS
+================================================================================
+
+4.1 Tipos de Medio de Pago
+- Efectivo: Dinero en efectivo
+- Banco: Transferencia, deposito, cheque
+- Mixto: Combinacion de efectivo y banco
+
+4.2 Registro de Cobro
+- Desde la factura emitida: "Registrar Cobro"
+- Ingresar: medio_pago, monto, referencia (opcional)
+- El sistema actualiza: saldo_pendiente, estado factura (COBRADA/PARCIAL)
+- Historial de cobros asociado a la factura
+
+4.3 Conciliacion Bancaria
+- Reporte de cobros por tipo de pago
+- Matching con estados de cuenta bancarios
+- Diferencias: cheques en proceso, depósitos en tránsito
+- Ajustes contables con motivo justificado
+
+4.3 Tipos de Operacion de Caja
+- Apertura de caja al inicio del dia
+- Movimientos de entrada: ventas, otros ingresos
+- Movimientos de salida: egresos, devoluciones
+- Cierre de caja al final del dia
+- Reporte de flujo de efectivo diario
+
+================================================================================
+5. REPORTES FISCALES
+================================================================================
+
+5.1 Reportes Disponibles
+- Emision de facturas por período (dia/mes/año)
+- Facturas emitidas por punto de expedicion
+- Estado de numeracion fiscal (secuencia actual, correlativos usados)
+- Relacion de facturas ANULADAS (con motivos DNIT)
+- Repote de cobros: por tipo de pago, por vendedor, por cliente
+- Envecinos por cliente (con saldos pendientes)
+- Balance de verificación (suma y conciliación de cuentas)
+
+5.2 Cumplimiento DNIT/SIFEN
+- Reporte de facturas emitidas por mes/año
+- Estado de correlativos (disponibles vs utilizados vs libres)
+- Facturas por tipo (CONTADO/CREDITO/AFE)
+- Generacion de reporte para declaraciones juradas
+- Verificacion de numeracion: manage.py verificar_numeracion
+- Regularizacion de facturas previas: manage.py regularizar_facturas_previas
+
+5.3 Integración Contable
+- Cada factura genera asientos contables automaticos
+- Cuentas afectadas: Ingresos, IVA, Stock, Costo de Venta
+- Tasa de cambio aplicada segun fecha de emision
+- Historial de cambios de tasa para auditoría DNIT
+
+================================================================================
+6. ANULACIONES Y CORRECCIONES
+================================================================================
+
+6.1 Cuándo Anular una Factura
+- Error en datos fiscales (timbrado, establecimiento, punto incorrectos)
+- Cancelación por voluntad del cliente
+- Factura duplicada emitida por error
+- Datos incorrectos del cliente o producto
+
+6.2 Procedimiento de Anulación
+- Abrir la factura emitida en el sistema
+- Seleccionar "Anular Factura"
+- Ingresar motivo de anulación (texto libre para DNIT)
+- El sistema cambia el estado a ANULADA (terminal)
+- El correlativo NUNCA se libera (nunca se reutiliza)
+- Se registra en historial de anulaciones
+- Genera reporte para declaración jurada DNIT
+
+6.3 Correcciones Menores
+- Si el error es solo de observaciones o formato
+- Se puede emitir nota de crédito/ débito
+- Consultar con contador antes de anular
+- Documentar el cambio en el historial
+
+================================================================================
+8. PARAMETROS DEL SISTEMA CONTABLE
+================================================================================
+
+8.1 Configuracion Fiscal Base
+- settings.MONEDA_BASE = USD (hardcoded en settings.py)
+- Ejecutar migracion 0023_seed_monedas_iniciales para monedas iniciales
+- Tasa de cambio diaria: configuraciones_maestras.TasaCambio
+- El sistema almacena tasa_aplicada + fecha en cada factura
+- Nunca mutar tasas historicas (necesario para auditar DNIT)
+
+8.2 Numeracion Fiscal
+- PuntoExpedicion: Matriz(001), Central(002), Limpio(003) + adicionales
+- secuencia_actual: Correlativo actual del punto de expedición
+- secuencia_inicial: Desde donde comienza la numeracion
+- longitud_secuencial: 7 digitos (formato DDDDDDD)
+- El timbrado es POR PUNTO DE EXPEDICION, no por empresa
+- Empresa ya no tiene campo timbrado (eliminado migracion 0027)
+
+8.3 Plan de Cuentas
+- Cuentas activas en el sistema (ver glosario)
+- Centro de costo: sucursal/punto expedicion asociado a cada factura
+- IVA por defecto: 21% (Paraguay)
+- Costos: Almacenados en StockRepuesto, snapshot en Repuesto.stock_actual
+
+8.3 Uso de Tasa de Cambio
+- Los costos USD de Vehiculo/Repuesto se convierten a PYG al capturar
+- La tasa del dia de emision se guarda en factura (tasa_aplicada)
+- Para DNIT: historial de tasas por fecha es obligatorio
+- No se convierte al leer, se usa el valor guardado al emitir
+
+================================================================================
+9. COMANDOS UTILES
+================================================================================
+
+Para ejecutar todos estos comandos usar:
+$ venv64/Scripts/python manage.py
+
+9.1 Validacion y Chequeo
+$ manage.py check
+- Verifica que no haya issues del sistema
+- Revisa integridad de modelos y configuraciones
+
+$ manage.py test configuraciones_maestras.test_numeracion
+- Tests de numeracion fiscal (59 tests OK)
+
+$ manage.py audit_stock
+- Audita el stock contra el ledger
+- Con --strict falla en warnings tambien
+
+9.2 Numeracion Fiscal
+$ manage.py verificar_numeracion
+- Muestra estado actual de la numeracion
+- Cuantos correlativos disponibles, usados, libres
+
+$ manage.py regularizar_facturas_previas
+- Rellena el correlativo en facturas preexistentes
+- Orden cronologico automatico
+
+$ manage.py limpiar_catalogo --dry-run
+- Verifica tablas huérfanas antes de borrar
+- No borra si algo las referencia
+
+9.3 Reportes y Datos
+$ manage.py shell
+- Para consultas personalizadas de base de datos
+- Ejemplos: Factura.objects.filter(estado=ANULADA)
+
+9.4 Mantenimiento
+$ manage.py makemigrations && manage.py migrate
+- Aplicar nuevos cambios de modelo a la BD
+
+$ manage.py createsuperuser
+- Crear usuario admin con permisos completos
+
+================================================================================
+10. SALIDA DEL SISTEMA
+================================================================================
+
+Procedimientos contables al cerrar periodo o sistema:
+
+1. Conciliacion Final de Periodo
+- Ejecutar manage.py verificar_numeracion
+- Conciliar saldos de cobros con banco
+- Revisar facturas ANULADAS vs EMITIDAS
+- Generar balance de verificación
+
+2. Reporte de Cierre de Periodo
+- Ventas totales del período
+- Total de facturas emitidas por tipo (CONTADO/CREDITO/AFE)
+- Total de anulaciones con motivo DNIT
+- Resumen de cobros por medio de pago
+- Stock final y valuación
+
+3. Backup de Datos Contables
+- Copiar db.sqlite3 a ubicacion segura
+- Exportar reportes a CSV/PDF para archivado
+- Documentar fecha de cierre y responsables
+
+4. Levantamiento de Nuevo Periodo
+- Verificar que backup sea valido
+- Ejecutar manage.py check sin errors
+- Confirmar que no haya procesos colgados
+- Iniciar sistema y validar funcionalidades basicas
+- Revisar que secuencia fiscal continúe correctamente

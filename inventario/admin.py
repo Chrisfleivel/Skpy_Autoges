@@ -27,8 +27,15 @@ class VehiculoAdmin(admin.ModelAdmin):
 
 admin.site.register(Repuesto)
 admin.site.register(MantenimientoVehiculo)
-admin.site.register(Deposito)
 admin.site.register(UnidadMedida)
+
+
+@admin.register(Deposito)
+class DepositoAdmin(admin.ModelAdmin):
+    list_display = ['nombre', 'codigo', 'sucursal', 'ubicacion', 'activo', 'es_principal']
+    list_filter = ['activo', 'es_principal', 'sucursal']
+    search_fields = ['nombre', 'codigo', 'ubicacion', 'sucursal__nombre']
+    ordering = ['sucursal__nombre', 'nombre']
 
 
 @admin.register(Taller)

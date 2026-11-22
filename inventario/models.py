@@ -89,6 +89,14 @@ class Deposito(models.Model):
     fecha_creacion = models.DateTimeField(auto_now_add=True, null=True, blank=True,verbose_name="Fecha de Creación")
     activo = models.BooleanField(default=True, verbose_name='Activo')
     es_principal = models.BooleanField(default=False, verbose_name='Depósito principal')
+    sucursal = models.ForeignKey(
+        'configuraciones_maestras.Sucursal',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        verbose_name="Sucursal",
+        help_text="Sucursal a la que pertenece este depósito (nulo si es central)",
+    )
 
     class Meta:
         verbose_name = "Depósito"
@@ -99,7 +107,9 @@ class Deposito(models.Model):
         ]
 
     def eliminarable(self):
-        return not self.vehiculos.exists() and not self.repuesto_set.exists()  # Solo se puede eliminar si no tiene vehículos ni repuestos asociados
+        # El stock vive en `StockRepuesto` (una fila por repuesto + depósito) y
+        # la FK es PROTECT: si hay existencias, el depósito no se puede borrar.
+        return not self.stocks.exists()
 
     @classmethod
     def principal(cls):

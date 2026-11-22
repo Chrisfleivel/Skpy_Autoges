@@ -1,4 +1,15 @@
+import unicodedata
+
+
 from django.core.management.base import BaseCommand
+
+
+def normalizar_correo(valor):
+    """Convierte texto a minúsculas y elimina tildes y separa palabras."""
+    texto = unicodedata.normalize('NFKD', valor)
+    texto = ''.join(caracter for caracter in texto if not unicodedata.combining(caracter))
+    return texto.replace(' ', '').lower()
+
 
 from configuraciones_maestras.models import Cargo, Departamento
 from seguridad_usuarios.models import Empleado, ContactoEmpleado
@@ -6,7 +17,7 @@ from seguridad_usuarios.models import Empleado, ContactoEmpleado
 
 EMPLEADOS_DE_PRUEBA = [
     {"nombre": "Juan Carlos", "apellidos": "Benítez", "direccion": "Av. Mariscal López 1234, Asunción"},
-    {"nombre": "María Elena", "apellidos": "González", "direccion": "Calle Palma 567, Asunción"},
+    {"nombre": "Maria Elena", "apellidos": "González", "direccion": "Calle Palma 567, Asunción"},
     {"nombre": "Pedro Antonio", "apellidos": "Duarte", "direccion": "Av. España 987, Asunción"},
     {"nombre": "Laura Beatriz", "apellidos": "Rojas", "direccion": "Calle Cerro Corá 432, Asunción"},
     {"nombre": "Carlos Alberto", "apellidos": "Silva", "direccion": "Calle Antequera 789, Luque"},
@@ -46,11 +57,6 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         count = min(options.get('count', 30) or 30, len(EMPLEADOS_DE_PRUEBA))
-        empleados_a_crear = []
-        contactos_a_crear = []
-        documentos = []
-
-        Empleado.objects.filter(email__endswith='@example.com').delete()
 
         departamentos_disponibles = list(Departamento.objects.filter(estado=True).order_by('id'))
         if not departamentos_disponibles:
@@ -63,12 +69,13 @@ class Command(BaseCommand):
                 cargos = list(Cargo.objects.filter(departamento=departamento).order_by('id'))
             cargos_por_departamento[departamento.id] = cargos
 
-        datos_empleados = []
+        empleados_creados = 0
 
         for index, data in enumerate(EMPLEADOS_DE_PRUEBA[:count], start=1):
             documento = str(50000000 + index)
-            email = f"{data['nombre'].replace(' ', '').lower()}.{data['apellidos'].replace(' ', '').lower()}@example.com"
-            documentos.append(documento)
+            nombre_correo = normalizar_correo(data['nombre'])
+            apellidos_correo = normalizar_correo(data['apellidos'])
+            email = f'{nombre_correo}.{apellidos_correo}@example.com'
 
             departamento_asignado = None
             cargo_asignado = None
@@ -78,38 +85,36 @@ class Command(BaseCommand):
                 if cargos_departamento:
                     cargo_asignado = cargos_departamento[(index - 1) % len(cargos_departamento)]
 
-            empleado = Empleado(
-                tipo_persona='FISICA',
-                nombre=data['nombre'],
-                apellidos=data['apellidos'],
+            empleado, creado = Empleado.objects.update_or_create(
                 documento_identidad=documento,
-                ruc=f"{documento}-0",
-                email=email,
-                cargo=cargo_asignado,
-                departamento=departamento_asignado,
-            )
-            empleados_a_crear.append(empleado)
-            datos_empleados.append(data)
-
-        Empleado.objects.bulk_create(empleados_a_crear)
-        empleados_creados = list(Empleado.objects.filter(documento_identidad__in=documentos))
-
-        for index, empleado in enumerate(empleados_creados):
-            datos = datos_empleados[index]
-            contactos_a_crear.append(
-                ContactoEmpleado(
-                    empleado=empleado,
-                    categoria='PERSONAL',
-                    tipo_persona='FISICA',
-                    nombre=empleado.nombre,
-                    apellidos=empleado.apellidos,
-                    telefono=f'09{index + 1:08d}',
-                    direccion=datos['direccion'],
-                    email=empleado.email,
-                    es_principal=True,
-                )
+                defaults={
+                    'tipo_persona': 'FISICA',
+                    'nombre': data['nombre'],
+                    'apellidos': data['apellidos'],
+                    'ruc': f'{documento}-0',
+                    'email': email,
+                    'cargo': cargo_asignado,
+                    'departamento': departamento_asignado,
+                },
             )
 
-        ContactoEmpleado.objects.bulk_create(contactos_a_crear)
+            contacto, _ = ContactoEmpleado.objects.update_or_create(
+                empleado=empleado,
+                es_principal=True,
+                defaults={
+                    'categoria': 'PERSONAL',
+                    'tipo_persona': 'FISICA',
+                    'nombre': empleado.nombre,
+                    'apellidos': empleado.apellidos,
+                    'telefono': f'09{index:08d}',
+                    'direccion': data['direccion'],
+                    'email': empleado.email,
+                },
+            )
 
-        self.stdout.write(self.style.SUCCESS(f'Creados {len(empleados_creados)} empleados con sus contactos.'))
+            if creado:
+                empleados_creados += 1
+
+        self.stdout.write(self.style.SUCCESS(
+            f'Procesados {count} empleados: {empleados_creados} creados y el resto actualizados.'
+        ))

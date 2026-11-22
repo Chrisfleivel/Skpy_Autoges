@@ -1,0 +1,282 @@
+# MANUAL DE ADMINISTRADOR - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Gerentes, Supervisores, Personal de TI
+# LENGUAJE: Español (es-py)
+# ACCESO: /admin/ o menú principal con permisos de admin
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. GESTION DE USUARIOS Y ROLES
+3. PARAMETROS DEL SISTEMA
+4. MANTENIMIENTO DE CATALOGOS
+5. COPIAS DE SEGURIDAD Y RESTAURO
+6. REPORTES GERENCIALES
+7. SOLUCION DE PROBLEMAS COMUNES
+8. GLOSARIO Y TERMINOLOGIA
+9. CONSULTAS RAPIDAS
+10. SALIDA DEL SISTEMA
+
+================================================================================
+1. INTRODUCCION
+================================================================================
+
+Este manual esta destinado a administradores del sistema ERP SKPY AutoGest.
+Proporciona las herramientas y conocimientos necesarios para:
+- Gestionar usuarios y sus permisos
+- Configurar parametros del sistema
+- Mantener catlogos y catlogos maestros
+- Realizar copias de seguridad y restauraciones
+- Generar reportes para la toma de decisiones
+
+> ACCESO: El sistema se accede principalemente en http://127.0.0.1:8000/admin/
+> Requiere permisos de usuario con rol "Administrador".
+
+================================================================================
+2. GESTION DE USUARIOS Y ROLES
+================================================================================
+
+2.1 Listado de Usuarios
+- En el menu principal, acceda a "Usuarios > Listar Usuarios"
+- Visualice: nombre de usuario, nombre completo, email, estado activo/inactivo
+- Roles asignados a cada usuario
+- Ultimo ingreso al sistema
+
+2.2 Crear Nuevo Usuario
+- Haga clic en "Nuevo Usuario"
+- Complete los datos:
+  * Username: identificador unico
+  * Password: contraseña inicial (se sugiere contraseña temporal 12345678)
+  * Nombre completo: nombre y apellido del empleado
+  * Email: correo electronico institucional
+  * Empleado: vincular a registro de empleado existente
+  * Estado: activo/inactivo
+  * Roles: asignar uno o varios roles del sistema
+
+2.3 Editar Usuario
+- Seleccione el usuario de la lista
+- Modifique los campos necesarios
+- Cambio de password: solo si es necesario, preferiblemente desde login
+- Activacion/Desactivacion: cambiar estado activo/inactivo
+- Actualizacion de roles: agregar o quitar permisos
+
+2.5 Permisos y Roles
+- El sistema utiliza RBAC (Role-Based Access Control)
+- Roles disponibles: Administrador, Compras, Configuraciones, Importaciones,
+  Inventario, Seguridad, Ventas
+- Cada rol tiene permisos especificos por modulo (ventas, cobranzas, inventario, etc.)
+- Nunca quite el rol "Administrador" a menos que haya otro con permisos equivalentes
+
+================================================================================
+3. PARAMETROS DEL SISTEMA
+================================================================================
+
+3.1 Empresas y Sucursales
+- Acceda a "Configuraciones > Empresas y Sucursales"
+- Verifique datos principales: nombre, RUC, direccion, telefono
+- Gestione sucursales: alta, modificacion, desactivacion
+- Configure horarios de atencion si corresponde
+- Asocie puntos de expedicion a cada sucursal
+
+3.2 Usuarios y Permisos
+- Defina roles y permisos por perfil de trabajo
+- Asocie empleados a usuarios del sistema
+- Configure contraseñas temporales para nuevos usuarios
+- Establezca politicas de cambio de contraseña
+- Revise logs de ingreso de usuarios
+
+3.3 Numeracion Fiscal (DNIT/SIFEN)
+- Configure puntos de expedicion (Matriz, Central, Limpio, adicionales)
+- Verifique timbrados, establecimientos y puntos otorgados por DNIT
+- Consulte secuencia actual y correlativos utilizados
+- Actualice datos fiscales cuando reciba nuevos de la DNIT
+- Genere y verifique numeracion: manage.py verificar_numeracion
+- Regularice facturas previas: manage.py regularizar_facturas_previas
+
+3.4 Catalogos y Catalogos Maestros
+- Mantenimiento de marcas: Hyundai, Kia, KG Mobility (fusionar duplicados)
+- Actualice modelos de vehiculo segun lineas nuevas
+- Gestione categorias de repuestos (jerarquiza padre/hijo)
+- Actualice tipos de cambio USD/PYG con frecuencia
+- Revise y repare FKs huérfanas (ej. catalogo_repuesto -> inventario_repuesto)
+- Ejecute: manage.py limpiar_catalogo --dry-run
+
+3.5 Tasa de Cambio
+- Actualice la tasa de cambio USD/PYG cuando corresponda
+- El sistema usa la tasa del día para costo de vehículos y repuestos
+- Guarde historial de cambios para auditoría DNIT
+- El campo MONEDA_BASE es USD en settings.py
+
+================================================================================
+4. MANTENIMIENTO DE CATALOGOS
+================================================================================
+
+4.1 Mantenimiento de Marcas y Modelos
+- Verifique que no haya marcas duplicadas por diferencia de mayúsculas
+- Fusione marcas: HYUNDAI -> Hyundai, KIA -> Kia, SSANGYONG -> KG Mobility
+- Ejecute migración de datos: inventario/0042_unificar_marcas_modelos.py
+- Valide idempotencia de la fusión
+
+4.2 Reparación de FKs Huérfanas
+- Detecte tablas huérfanas que referencian catálogos eliminados
+- Ejecute migraciones de reparación:
+  * inventario/0046_reparar_fk_reservastock.py
+  * ventas/0005_reparar_fk_ventaitem.py
+- Use manage.py limpiar_catalogo --dry-run para verificar antes de borrar
+
+4.3 Validación de Integridad
+- Execute manage.py check sin errores
+- Revise que no queden procesos colgados
+- Verifique puertos libres si el runserver no levanta
+
+================================================================================
+5. COPIAS DE SEGURIDAD Y RESTAURO
+================================================================================
+
+5.1 Procedimiento de Backup
+- Realice backup de la base de datos: db.sqlite3
+- Guarde copia en ubicación segura (diferente servidor o disco)
+- Verifique integridad: sqlite3 db.sqlite3 "PRAGMA integrity_check;"
+- Fechaineme el backup con fecha y descripción
+- Mantenga al menos 3 backups recientes
+
+5.2 Restauración de Base de Datos
+- Detenga el sistema (Ctrl+C en el proceso python)
+- Reemplace db.sqlite3 por la copia de seguridad
+- Ejecute migraciones pendientes: venv64/Scripts/python manage.py migrate
+- Verifique manage.py check sin issues
+- Inicie el sistema y pruebe funcionalidades críticas
+
+5.3 Backup de Archivos Adicionales
+- Copie medios (fotos de vehículos, firmas, documentos)
+- Respalde configuraciones exportadas si las hay
+- Genere reporte de datos críticos antes de cambios mayores
+
+================================================================================
+6. REPORTES GERENCIALES
+================================================================================
+
+6.1 Reportes Disponibles
+- Ventas por vendedor: rendimiento individual y comparativo
+- Ventas por períod: día, mes, año (con comparativas año actual vs anterior)
+- Rentabilidad por producto: márgenes, rotación de stock
+- Inventario actual: niveles, puntos de reorden, stock valuado
+- Cobranzas: cobros por tipo de pago, días de venta pendientes
+- Facturación fiscal: emisión, anulaciones, estado de numeración
+- Usuarios y actividad: quién hizo qué y cuándo
+
+6.2 Indicadores Clave (KPIs)
+- Ticket promedio de venta
+- Total de ventas por período
+- Tasa de conversación (cotización -> venta)
+- Rotación de stock por categoría
+- Clientes recurrentes (top 10)
+- Eficiencia por sucursal
+
+6.3 Exportación de Datos
+- CSV/Excel para análisis en herramientas externas
+- PDF para presentación en reuniones
+- Filtros por fecha, sucursal, vendedor, producto
+- Programación automática de reportes (si está configurado)
+
+================================================================================
+7. SOLUCION DE PROBLEMAS COMUNES
+================================================================================
+
+7.1 El sistema no levanta (port already in use)
+- Detenga todos los procesos python.exe
+- Verifique el puerto 8000 con netstat
+-Mate el proceso y vuelva a iniciar
+
+7.2 Mensaje "stock insuficiente"
+- Verifique StockRepuesto table
+- Registre entrada si corresponde
+- Revise ajustes de stock con motivo válido
+
+7.3 Error al emitir factura
+- Verifique punto de expedición configurado
+- Revise que tipo_factura sea CONTADO/CREDITO/AFE
+- Ejecute manage.py check
+- Verifique correlativo no esté agotado
+
+7.4 Usuario sin permisos
+- Revise asignación de roles en usuario perfil
+- Verifique que el empleado esté vinculado
+- Asegúrese de que el rol tenga los permisos necesarios
+
+7.5 Backup corrupto
+- Use el backup anterior en el tiempo
+- Recontacte al proveedor de TI si persiste el problema
+- Verifique procedimientos de backup en el futuro
+
+================================================================================
+8. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| RBAC | Control de acceso basado en roles |
+| CDC | Código de Control SIFEN (14 dígitos) |
+| AFE | Autofactura Electrónica |
+| DNIT | Dirección Nacional de Impuestos y Aduanas (Paraguay) |
+| SIFEN | Sistema de Facturación Electrónica |
+| FK | Llave Foránea |
+| PK | Llave Primaria |
+| M2M | Mucho a Mucho (relación Many-to-Many) |
+| USD/PYG | Tipo de cambio Dólar Guaraní |
+| BN | Base de Datos SQLite |
+| DRY-RUN | Ejecutar sin efectos, solo validación |
+
+================================================================================
+9. CONSULTAS RAPIDAS
+================================================================================
+
+Comandos útiles en la consola:
+
+$ venv64/Scripts/python manage.py check
+- Verifica que el sistema esté en buen estado
+
+$ venv64/Scripts/python manage.py test -v 1
+- Ejecuta tests y verifica que sean 59 OK
+
+$ venv64/Scripts/python manage.py audit_stock
+- Audita el stock contra el ledger
+
+$ venv64/Scripts/python manage.py verificar_numeracion
+- Muestra estado de la numeración fiscal
+
+$ venv64/Scripts/python manage.py regularizar_facturas_previas
+- Rellena correlativos en facturas preexistentes
+
+$ venv64/Scripts/python manage.py limpiar_catalogo --dry-run
+- Verifica tablas huérfanas antes de borrar
+
+================================================================================
+10. SALIDA DEL SISTEMA
+================================================================================
+
+Procedimiento de cierre del sistema:
+
+1. Detener el servidor:
+- Presione Ctrl+C en la terminal donde corre runserver
+- O identifique el PID y mate el proceso: taskkill /PID <pid> /F
+
+2. Verificar que no haya procesos activos:
+- netstat -ano | findstr :8000
+- No debería retornar resultados
+
+3. Realizar backup antes de apagado:
+- Copie db.sqlite3 a ubicación de seguridad
+- Documente la fecha y motivo
+
+4. Apagar equipos si corresponde:
+- Servidor, estaciones de trabajo
+- Impresoras fiscales si están conectadas
+
+5. Próximo levantamiento:
+- Verifique que el backup sea válido
+- Confirme que no haya procesos colgados
+- Inicie el sistema y valide funcionalidades básicas

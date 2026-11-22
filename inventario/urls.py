@@ -24,6 +24,7 @@ urlpatterns = [
     path('repuestos/<int:repuesto_id>/editar_costos/', views.editar_costos_repuesto, name='editar_costos_repuesto'),
     path('repuestos/<int:repuesto_id>/editar_precio/', views.editar_precio_repuesto, name='editar_precio_repuesto'),
     path('repuestos/<int:repuesto_id>/eliminar/', views.eliminar_repuesto, name='eliminar_repuesto'),
+    path('repuestos/transferir/', views.transferir_stock, name='transferir_stock'),
 
     # Vistas para la gestión de Categorías de Repuestos
     path('categorias_repuestos/', views.lista_categorias_repuestos, name='lista_categorias_repuestos'),

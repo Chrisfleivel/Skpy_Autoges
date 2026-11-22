@@ -1,10 +1,12 @@
 {% extends 'base.html' %}
 
+{% block title %}Nuevo Depósito{% endblock %}
+
 {% block content %}
 <div class="form-page-wrapper">
     <div class="container">
         <div class="row justify-content-center">
-            <div class="col-lg-8">
+            <div class="col-lg-9">
                 <div class="custom-card">
                     <div class="custom-card-header">
                         <div class="d-flex align-items-center">
@@ -22,31 +24,72 @@
 
                             {% if form.non_field_errors %}
                                 <div class="alert alert-danger">
-                                    {{ form.non_field_errors }}
+                                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
                                 </div>
                             {% endif %}
 
-                            <div class="row g-3 mb-4">
+                            <div class="row g-3 mb-3">
                                 <div class="col-md-6">
-                                    <label class="form-label">Nombre del Depósito</label>
+                                    <label class="form-label">Nombre del Depósito *</label>
                                     {{ form.nombre }}
-                                    {% if form.nombre.errors %}<div class="text-danger small">{{ form.nombre.errors }}</div>{% endif %}
+                                    {% for error in form.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Ubicación</label>
+                                    <label class="form-label">Código</label>
+                                    {{ form.codigo }}
+                                    {% for error in form.codigo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Sucursal</label>
+                                    {{ form.sucursal }}
+                                    <div class="form-text">Dejalo vacío si el depósito es central y abastece a todas las sucursales.</div>
+                                    {% for error in form.sucursal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Ubicación *</label>
                                     {{ form.ubicacion }}
-                                    {% if form.ubicacion.errors %}<div class="text-danger small">{{ form.ubicacion.errors }}</div>{% endif %}
+                                    {% for error in form.ubicacion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Dirección</label>
+                                    {{ form.direccion }}
+                                    {% for error in form.direccion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Capacidad Máxima (unidades)</label>
+                                    {{ form.capacidad_maxima }}
+                                    {% for error in form.capacidad_maxima.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-12">
+                                    <label class="form-label">Descripción</label>
+                                    {{ form.descripcion }}
+                                    {% for error in form.descripcion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                                 </div>
                             </div>
 
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6">
-                                    <label class="form-label">Capacidad Máxima (unidades)</label>
-                                    {{ form.capacidad_maxima }}
+                                    <div class="form-check form-switch">
+                                        {{ form.activo }}
+                                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">Depósito activo</label>
+                                    </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Descripción</label>
-                                    {{ form.descripcion }}
+                                    <div class="form-check form-switch">
+                                        {{ form.es_principal }}
+                                        <label class="form-check-label" for="{{ form.es_principal.id_for_label }}">Depósito principal</label>
+                                    </div>
+                                    <div class="form-text">Solo puede existir un depósito principal en el sistema.</div>
+                                    {% for error in form.es_principal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                                 </div>
                             </div>
 

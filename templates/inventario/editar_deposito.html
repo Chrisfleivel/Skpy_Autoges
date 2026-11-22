@@ -1,12 +1,128 @@
-# editar_deposito.html
 {% extends 'base.html' %}
 
+{% block title %}Editar Depósito{% endblock %}
+
 {% block content %}
-  <h2>Editar Depósito</h2>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Guardar Cambios</button>
-  </form>
-  <a href="{% url 'detalle_deposito' deposito.id %}">Cancelar</a>
+<div class="form-page-wrapper">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <div class="custom-card">
+                    <div class="custom-card-header">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-pencil-square fs-3 me-3"></i>
+                            <div>
+                                <h2 class="h4 mb-0">Editar Depósito</h2>
+                                <small class="opacity-75">{{ deposito.nombre }}</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5">
+                        <form method="post" class="needs-validation" novalidate>
+                            {% csrf_token %}
+
+                            {% if form.non_field_errors %}
+                                <div class="alert alert-danger">
+                                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                                </div>
+                            {% endif %}
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Nombre del Depósito *</label>
+                                    {{ form.nombre }}
+                                    {% for error in form.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Código</label>
+                                    {{ form.codigo }}
+                                    {% for error in form.codigo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Sucursal</label>
+                                    {{ form.sucursal }}
+                                    <div class="form-text">Dejalo vacío si el depósito es central.</div>
+                                    {% for error in form.sucursal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Ubicación *</label>
+                                    {{ form.ubicacion }}
+                                    {% for error in form.ubicacion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Dirección</label>
+                                    {{ form.direccion }}
+                                    {% for error in form.direccion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Capacidad Máxima (unidades)</label>
+                                    {{ form.capacidad_maxima }}
+                                    {% for error in form.capacidad_maxima.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-12">
+                                    <label class="form-label">Descripción</label>
+                                    {{ form.descripcion }}
+                                    {% for error in form.descripcion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        {{ form.activo }}
+                                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">Depósito activo</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        {{ form.es_principal }}
+                                        <label class="form-check-label" for="{{ form.es_principal.id_for_label }}">Depósito principal</label>
+                                    </div>
+                                    <div class="form-text">Solo puede existir un depósito principal en el sistema.</div>
+                                    {% for error in form.es_principal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-column flex-md-row gap-3 pt-3 border-top">
+                                <button type="submit" class="btn btn-primary btn-save shadow-sm">
+                                    <i class="bi bi-check-lg me-2"></i>Guardar Cambios
+                                </button>
+                                <a href="{% url 'detalle_deposito' deposito.id %}" class="btn btn-outline-secondary px-4 d-flex align-items-center justify-content-center">
+                                    Cancelar
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+      'use strict'
+      var forms = document.querySelectorAll('.needs-validation')
+      Array.prototype.slice.call(forms)
+        .forEach(function (form) {
+          form.addEventListener('submit', function (event) {
+            if (!form.checkValidity()) {
+              event.preventDefault()
+              event.stopPropagation()
+            }
+            form.classList.add('was-validated')
+          }, false)
+        })
+    })()
+</script>
 {% endblock %}

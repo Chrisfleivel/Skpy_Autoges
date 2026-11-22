@@ -2,10 +2,7 @@ import sys
 
 from django.core.management.base import BaseCommand
 from seguridad_usuarios.models import Permiso
-#from clientes_pedidos.views import permisos_iniciales_clientes_pedidos
-#from configuraciones_maestras.views import permisos_iniciales_configuraciones_maestras
-#from seguridad_usuarios.views import permisos_iniciales_seguridad_usuarios
-#from inventario.views import permisos_iniciales_inventario
+
 from configuraciones_maestras.permisos import generar_permisos_iniciales_configuraciones_maestras
 from seguridad_usuarios.permisos import generar_permisos_iniciales_seguridad_usuarios
 from inventario.permisos import generar_permisos_iniciales_inventario

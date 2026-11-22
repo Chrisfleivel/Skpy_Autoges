@@ -5,7 +5,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, IntegerField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 
 from inventario.calculos import DECIMALES_COSTO, asignar_reserva, costo_promedio_ponderado, unidades_a_reponer
 from inventario.models import Deposito, MovimientoStock, ReservaStock, Repuesto, StockRepuesto
@@ -604,3 +605,148 @@ def verificar_consistencia(repuesto=None):
         if ultimo and ultimo.saldo_posterior is not None and ultimo.saldo_posterior != stock.cantidad:
             problemas.append(f'Último saldo posterior inconsistente para {stock.repuesto.codigo_repuesto} @ {stock.deposito.codigo}: {ultimo.saldo_posterior} vs {stock.cantidad}.')
     return problemas
+
+
+# --------------------------------------------------------------------------
+# Visibilidad de existencias por sucursal
+# --------------------------------------------------------------------------
+#
+# Reglas:
+# - Un usuario con empleado y sucursal asignada ve el stock de los depósitos
+#   de su sucursal **más** los depósitos centrales (`sucursal = NULL`), que
+#   abastecen a todas.
+# - Un usuario sin sucursal (por ejemplo el administrador del sistema) no
+#   tiene restricción y ve todas las sucursales.
+# - El filtrado es de lectura: no modifica stock ni movimientos. Para mover
+#   unidades entre depósitos se usa `transferir()`.
+
+
+def sucursal_de_usuario(usuario):
+    """
+    Sucursal asignada al usuario, o ``None`` si no tiene restricción.
+
+    ``None`` significa "ve todas las sucursales": superusuarios y usuarios sin
+    empleado/sucursal asignada. Esto evita que una instalación a medio
+    configurar deje a todo el mundo sin inventario visible.
+    """
+    if usuario is None or not getattr(usuario, 'is_authenticated', False):
+        return None
+    if getattr(usuario, 'is_superuser', False):
+        return None
+    perfil = getattr(usuario, 'perfil', None)
+    empleado = getattr(perfil, 'empleado', None) if perfil is not None else None
+    return getattr(empleado, 'sucursal', None)
+
+
+def depositos_visibles(usuario=None, sucursal_id=None, incluir_central=True):
+    """
+    Depósitos que el usuario puede consultar.
+
+    Si `sucursal_id` se informa explícitamente se usa esa sucursal (consulta
+    puntual, por ejemplo desde el detalle de un repuesto). Si no, se resuelve
+    la sucursal del usuario. Sin sucursal resuelta devuelve todos.
+    """
+    depositos = Deposito.objects.all()
+    if sucursal_id is None:
+        sucursal = sucursal_de_usuario(usuario)
+        sucursal_id = sucursal.pk if sucursal else None
+    if sucursal_id:
+        condicion = Q(sucursal_id=sucursal_id)
+        if incluir_central:
+            condicion |= Q(sucursal__isnull=True)
+        depositos = depositos.filter(condicion)
+    return depositos
+
+
+def obtener_stock_por_sucursal(sucursal_id=None, usuario=None, incluir_central=True):
+    """
+    Filas de `StockRepuesto` visibles para el usuario, ya filtradas por sucursal.
+
+    Devuelve un QuerySet (no una lista) para que las vistas puedan seguir
+    filtrando u ordenando sin materializar todo el inventario.
+    """
+    depositos = depositos_visibles(
+        usuario=usuario,
+        sucursal_id=sucursal_id,
+        incluir_central=incluir_central,
+    )
+    return (
+        StockRepuesto.objects
+        .filter(deposito__in=depositos)
+        .select_related('repuesto', 'deposito', 'deposito__sucursal')
+        .order_by('deposito__sucursal__nombre', 'repuesto__nombre')
+    )
+
+
+def anotar_stock_visible(queryset, usuario=None, sucursal_id=None, incluir_central=True):
+    """
+    Agrega `stock_sucursal` y `reservado_sucursal` a un QuerySet de `Repuesto`.
+
+    Sirve para listar el catálogo mostrando las existencias que el usuario
+    puede ver, sin perder la posibilidad de filtrar en la base de datos.
+    """
+    depositos = depositos_visibles(
+        usuario=usuario,
+        sucursal_id=sucursal_id,
+        incluir_central=incluir_central,
+    )
+    subconsulta = (
+        StockRepuesto.objects
+        .filter(repuesto=OuterRef('pk'), deposito__in=depositos)
+        .values('repuesto')
+        .annotate(total=Sum('cantidad'), total_reservado=Sum('reservado'))
+    )
+    return queryset.annotate(
+        stock_sucursal=Coalesce(
+            Subquery(subconsulta.values('total')[:1]),
+            Value(0),
+            output_field=IntegerField(),
+        ),
+        reservado_sucursal=Coalesce(
+            Subquery(subconsulta.values('total_reservado')[:1]),
+            Value(0),
+            output_field=IntegerField(),
+        ),
+    ).annotate(
+        disponible_sucursal=F('stock_sucursal') - F('reservado_sucursal'),
+    )
+
+
+def existencias_por_sucursal(repuesto, sucursal_actual=None):
+    """
+    Detalle de existencias de un repuesto, depósito por depósito.
+
+    Se usa en el detalle del repuesto para que el usuario vea si el artículo
+    está en otra sucursal y pueda pedir una transferencia. Es solo lectura.
+    """
+    filas = (
+        StockRepuesto.objects
+        .filter(repuesto=repuesto)
+        .select_related('deposito', 'deposito__sucursal')
+        .order_by('deposito__sucursal__nombre', 'deposito__nombre')
+    )
+    resultado = []
+    for fila in filas:
+        sucursal = fila.deposito.sucursal
+        resultado.append({
+            'sucursal': sucursal,
+            'sucursal_nombre': sucursal.nombre if sucursal else 'Central',
+            'es_mi_sucursal': bool(
+                sucursal_actual and sucursal and sucursal.pk == sucursal_actual.pk
+            ),
+            'deposito': fila.deposito,
+            'cantidad': fila.cantidad,
+            'reservado': fila.reservado,
+            'disponible': fila.disponible,
+        })
+    return resultado
+
+
+def deposito_de_sucursal(sucursal, excluir=None):
+    """Primer depósito activo de la sucursal (destino natural de una transferencia)."""
+    if sucursal is None:
+        return None
+    depositos = Deposito.objects.filter(sucursal=sucursal, activo=True).order_by('-es_principal', 'nombre')
+    if excluir is not None:
+        depositos = depositos.exclude(pk=excluir.pk)
+    return depositos.first()

@@ -1,0 +1,415 @@
+# MANUAL DE INVENTARIO - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Encargados de bodega, Personal de Almacén, Vendedores
+# LENGUAJE: Español (es-py)
+# ACCESO: Menú principal Inventario o /admin/ con permisos correspondientes
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. GESTION DE VEHICULOS
+3. GESTION DE REPUESTOS
+4. CONTROL DE STOCK Y STOCKREPUESTO
+5. MOVIMIENTOS DE STOCK
+6. TRANSFERENCIAS ENTRE SUCURSALES
+7. STOCK MINIMO Y REORDEN
+8. INTEGRACION CON VENTAS
+8. REPORTES DE INVENTARIO
+9. MANTENIMIENTO DE CATALOGOS
+9. COMANDOS UTILES
+10. SOLUCION DE PROBLEMAS COMUNES
+11. GLOSARIO Y TERMINOLOGIA
+12. COMANDOS UTILES ADICIONALES
+
+================================================================================
+2. GESTION DE VEHICULOS
+================================================================================
+
+2.1 Listado de Vehiculos
+- En el menu principal, acceda a "Inventario > Vehiculos"
+- Visualice: marca, modelo, año, precio, stock_actual
+- Filtre por: marca (Hyundai, Kia, KG Mobility), estado, precio
+
+2.2 Ficha del Vehiculo
+- Haga clic en el vehiculo para ver detalles completos
+- Observe: precio USD, costo unitario, moneda_del_costo_unitario
+- Vea: fecha_emision, fecha_vencimiento, subtotal, iva, total
+- Revise: saldo_pendiente, estado (PENDIENTE/COBRADA/PARCIAL/ANULADA)
+- Note: imagen principal (portada) y galeria en VehiculoFoto
+
+2.3 Busqueda y Filtros
+- Busque por: nombre del modelo, año, precio rango
+- Use categorias jerarquicas si aplica
+- Verifique modelos_compatibles (M2M a ModeloVehiculo)
+
+2.4 Estadios de Vehiculo
+- Los vehiculos fluyen por estado mediante cambiar_estado()
+- Estados: PENDIENTE -> EN_PROCESO -> FINALIZADO
+- Flecha: PENDIENTE -> CANCELADO
+- Nunca asigne .estado directamente, siempre usar metodo cambiar_estado()
+
+================================================================================
+3. GESTION DE REPUESTOS
+================================================================================
+
+3.1 Listado de Repuestos
+- Acceda a "Inventario > Repuestos"
+- Busque por: nombre, categoria (con jerarquia padre/hijo)
+- Vea: stock_actual, stock_reservado, costo_unitario, moneda_del_costo_unitario
+- Modelos_compatibles: M2M que arranca vacio, se carga a mano
+- Compatibilidad: texto libre heredado, exporta clientes_pedidos
+
+3.2 Ficha del Repuesto
+- Haga clic para ver datos completos
+- stock_actual: espejo de StockRepuesto (actualizado por sincronizar_espejo())
+- stock_reservado: unidades reservadas para pedidos pending
+- costo_unitario: costo por unidad
+- moneda_del_costo_unitario: USD o PYG
+- modelos_compatibles: lista de vehiculos compatibles
+- categoria: FK Padre (PROTECT), nombre unico por nivel
+
+3.3 Categorias de Repuestos
+- padre: FK a otra categoria (PROTECT)
+- nombre unico por nivel (roots no repetidos, subcategorias SI)
+- uniq_categoria_por_padre + uniq_categoria_raiz (condicional)
+- clean(): impide autopadre y ciclos, muestra ruta_completa
+- CRUD con permisos propios (inventario.*_categoria_repuesto)
+
+3.3 Busqueda Avanzada
+- Filtrar por categoria padre o raiz
+- Listar solo categorias root (las que no tienen padre)
+- Las subcategorias pueden repetir nombre bajo distinta raiz
+
+================================================================================
+4. CONTROL DE STOCK Y STOCKREPUESTO
+================================================================================
+
+4.1 StockRepuesto vs Repuesto.stock_actual
+- StockRepuesto: tabla principal, una fila por repuesto + deposito
+- Repuesto.stock_actual: espejo actualizado por sincronizar_espejo()
+- Repuesto.stock_reservado: unidades reservadas para pedidos pending
+- Movimiento de stock siempre positivo: direction por deposito_destino (entrada)
+  y deposito_origen (salida)
+- Check constraint: movimiento_signo_coherente_con_tipo
+
+4.2 Sincronizacion de Stock
+- sincronizar_espejo() actualiza stock_actual desde StockRepuesto
+- Siempre dentro de una transaccion
+- Los campos del modelo Repuesto son solo mirror (reflejo)
+- No modificar stock_actual/stock_reservado directamente
+- Usar siempre los servicios en inventario/services.py
+
+4.3 Servicios de Stock Recomendados
+- registrar_entrada(repuesto, cantidad, deposito_destino)
+- registrar_salida(repuesto, cantidad, deposito_origen, motivo)
+- confirmar_venta(repuesto, cantidad, pedido)
+- transferir(repuesto, cantidad, deposito_origen, deposito_destino)
+- ajustar_stock(repuesto, cantidad, tipo_ajuste, motivo)
+- reservar_unidades(repuesto, cantidad, pedido)
+- liberar_unidades(repuesto, cantidad, pedido)
+
+================================================================================
+5. MOVIMIENTOS DE STOCK
+================================================================================
+
+5.1 Tipos de Movimiento
+- ENTRADA: stock entrando al deposito (deposito_destino)
+- SALIDA: stock saliendo del deposito (deposito_origen)
+- AJUSTE: correccion de stock con motivo justificado
+- TRANSFERENCIA: movimiento entre depositos
+- RESERVA: unidades reservadas para un pedido
+- LIBERACION: se libera una reserva anterior
+
+5.2 Direccion del Movimiento
+- Siempre valores positivos
+- Direccion: deposito_destino (entrada) / deposito_origen (salida)
+- Constraint: movimiento_signo_coherente_con_tipo asegura coherencia
+
+5.3 Immutabilidad del MovimientoStock
+- MovimientoStock es immutable: save() y delete() lanzan ValidationError
+- Test data debe limpiarse con SQL raw si es necesario
+- Nunca crear MovimientoStock.desde codigo de app directamente
+- Use siempre los servicios inventario/services.py
+
+5.4 Ejemplos de Movimientos
+- Entrada: nuevo stock recibido de proveedor
+- Salida: venta concretada, stock descontado
+- Ajuste: inventario fisico real vs sistema
+- Transferencia: mover stock de Matriz a Central
+- Reserva: para un pedido que aun no fue cobrado
+
+================================================================================
+6. TRANSFERENCIAS ENTRE SUCURSALES
+================================================================================
+
+6.1 Proceso de Transferencia
+- Use inventario/services.py: transferir(repuesto, cantidad,
+  deposito_origen, deposito_destino)
+- El stock disminuye en origen y aumenta en destino
+- Queda registrado en MovimientoStock (inmutable)
+
+6.2 Reglas de Negocio
+- El stock siempre debe permanecer >= 0 en ambos depositos
+- Las transferencias quedan registradas para auditoria
+- Consultar historial de transferencias en MovimientoStock
+
+6.3 Solicitud Interna
+- Vendedor puede solicitar stock de otra sucursal
+- Admin autoriza y ejecuta la transferencia
+- El sistema actualiza stock_reservado/disponible en ambos lados
+
+================================================================================
+7. STOCK MINIMO Y REORDEN
+================================================================================
+
+7.1 Stock Minimo y Stock Maximo
+- Cada repuesto puede tener stock_minimo configurado
+- Cuando stock_actual <= stock_minimo, se dispara alerta
+- stock_actual siempre es el espejo de StockRepuesto
+
+7.2 Reorden de Stock
+- Identificar repuestos con stock bajo
+- Generar orden de compra al proveedor
+- Registrar entrada cuando llegada
+- Actualiza stock_actual automatico via sincronizar_espejo()
+
+7.3 Alertas del Sistema
+- manage.py audit_stock con --strict muestra alertas
+- Ver en listado de repuestos: color rojo cuando stock bajo
+- Reporte de repuestos por categoria con stock minimo
+
+================================================================================
+8. INTEGRACION CON VENTAS
+================================================================================
+
+8.1 Confirmar Venta y Stock
+- Al confirmar una venta, el sistema reserva stock automaticamente
+- stock_reservado aumenta en StockRepuesto
+- stock_actual se mantiene como espejo
+- Si no hay stock suficiente, falla la venta y avisa
+
+8.2 Flujo cuandovende un vehiculo
+- Vehiculo: stock_control no aplica directamente, pero afecta al vehiculo
+- Al finalizar mantenimiento, se descuentan repuestos mediante registrar_salida()
+- MantenimientoVehiculo usa EstadoMixin con estados: pendiente -> en_proceso -> finalizado
+- Al finalizar, si hay repuestos descontados, se registra salida de stock
+
+8.3 Flujo cuandovende un repuesto
+- Al cotizar: el sistema valida stock disponible
+- Al confirmar: stock_reservado se incrementa
+- Al emitir factura: el movimiento se registra automatico
+- Post-venta: si el pago es contado, se confirma la salida definitiva
+
+8.4 Devoluciones y Devoluciones Parciales
+- Si el cliente devuelve un repuesto, se registra entrada de stock
+- Si parte del vehiculo se devuelve, se reintegra al stock
+- Siempre con motivo justificado y registro en MovimientoStock
+
+================================================================================
+9. REPORTES DE INVENTARIO
+================================================================================
+
+9.1 Reportes Disponibles
+- Listado de repuestos con stock actual y reservado
+- Repuestos con stock por debajo de minimo
+- Movimientos de entrada/salida por período
+- Transferencias entre depositos
+- Valoracion de inventario (stock * costo_unitario)
+- Rotacion de stock por categoria
+- Vehiulos por marca/estado (disponibles, en proceso, finalizados)
+
+9.2 Valoracion de Inventario
+- stock_actual * costo_unitario = valor en PYG o USD
+- El costo_unitario es snapshot al momento de la entrada
+- Las variaciones de tasa de cambio afectan el valor en PYG
+- Reporte de valoracion por proveedor o tipo de repuesto
+
+9.3 Alertas y Acciones
+- Repuestos sin movimiento hace X meses
+- Stock que supera stock_maximo (overstock)
+- Movimientos sin justificar (sin motivo en ajuste)
+
+================================================================================
+10. MANTENIMIENTO DE CATALOGOS
+================================================================================
+
+10.1 Mantenimiento de Marcas y Modelos
+- Verifique que no haya marcas duplicadas por diferencia de mayusculas
+- Fusione marcas: HYUNDAI -> Hyundai, KIA -> Kia, SSANGYONG -> KG Mobility
+- Ejecute migracion de datos: inventario/0042_unificar_marcas_modelos.py
+- Valide idempotencia de la fusion (es idempotente)
+
+10.2 Reparacion de FKs Huérfanas
+- Detecte tablas huérfanas que referencian catálogos eliminados
+- Ejecute migraciones de reparacion:
+  * inventario/0046_reparar_fk_reservastock.py
+- Use manage.py limpiar_catalogo --dry-run para verificar antes de borrar
+- Las tablas huérfanas catalogo_* se borran con manage.py limpiar_catalogo
+- El sistema niega borrar si algo las referencia
+
+10.3 Integridad de la Base de Datos
+- Execute manage.py check sin errors
+- Revise que no queden procesos colgados
+- Verifique puertos libres si el runserver no levanta
+
+================================================================================
+11. COMANDOS UTILES
+================================================================================
+
+Para ejecutar estos comandos usar:
+$ venv64/Scripts/python manage.py
+
+11.1 Chequeo y Validacion
+$ manage.py check
+- Verifica que no haya issues del sistema
+- Revisa integridad de modelos y configuraciones
+
+$ manage.py test inventario.test_fase1
+- Tests del modulo inventario (fase 1)
+- Igual para test_fase2...test_fase5
+
+$ manage.py audit_stock
+- Audita el stock contra el ledger
+- Con --strict falla en warnings tambien
+
+11.2 Numeracion y Catalogos
+$ manage.py limpiar_catalogo --dry-run
+- Verifica tablas huérfanas antes de borrar
+
+$ manage.py verificar_numeracion
+- Aunque es de configuraciones_maestras, sirve para inventario tb
+
+11.3 Mantenimiento
+$ manage.py makemigrations inventario && manage.py migrate
+- Aplicar nuevos cambios de modelo a la BD
+
+11.3 Comandos Avanzados
+$ manage.py shell
+- Para consultas personalizadas de base de datos
+- Ejemplos: Repuesto.objects.filter(stock_actual__lte=F('stock_minimo'))
+- Ver repuestos con stock_reservado vs stock_actual
+
+11.4 Problemas Conocidos
+- En SQLite, select_for_update() es un no-op silencioso
+- Al reservar stock, el sistema usa atomic UPDATE ... SET n = n + 1
+- Nunca use select_for_update() para reservacion de numeros fiscales
+
+================================================================================
+12. SOLUCION DE PROBLEMAS COMUNES
+================================================================================
+
+12.1 Stock Insuficiente
+- Verifique StockRepuesto table directamente
+- Registre entrada si stock realmente bajo
+- Revise si hay reservas pending que bloquean
+
+12.2 No puedo confirmar la venta
+- Valide que stock_actual alcance para la cantidad
+- Revise stock_reservado no consuma todo el stock
+- Use inventario/services.py: confirmar_venta()
+
+12.3 El stock no se actualiza
+- Los campos stock_actual/stock_reservado son mirror
+- Debe producirse la senal sincronizar_espejo() en transaccion
+- Verifique que no haya error en el servicio de stock
+
+12.4 FKs Huérfanas en catálogo
+- Ejecute manage.py limpiar_catalogo --dry-run primero
+- Si algo las referencia, no se borraran automatico
+- Revise migraciones 0046 y 0005 para reparar FKs
+
+12.5 Marcas duplicadas
+- Use la migracion 0042_unificar_marcas_modelos.py
+- Es idempotente, se puede ejecutar las veces que sea necesario
+- Fusion por nombre canonical (Hyundai, Kia, KG Mobility)
+
+================================================================================
+13. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| StockRepuesto | Tabla principal de stock, una fila por repuesto+deposito |
+| stock_actual | Campo mirror en Repuesto, actualizado por sincronizar_espejo() |
+| stock_reservado | Unidades reservadas para pedidos pending |
+| MovimientoStock | Registro immutavel de movimientos de stock |
+| ENTRADA/ SALIDA | Direccion del movimiento (deposito_destino/origen) |
+| deposito_destino | Donde entra el stock (entrada) |
+| deposito_origen | Donde sale el stock (salida) |
+| sincronizar_espejo() | Funcion que actualiza stock_actual desde StockRepuesto |
+| MovimientoSigno | Check constraint que asegura movimiento coherente |
+| MantenimientoVehiculo | EstadoMixin: pendiente -> en_proceso -> finalizado |
+| MantenimientoRepuesto | Con cantidad y costo_unitario snapshot |
+| reservar_unidades | Servicio que reserva stock para un pedido |
+| liberar_unidades | Servicio que libera una reserva anterior |
+| unificar_marcas_modelos | Migracion que fusiona marcas duplicadas |
+| reparar_fk_reservastock | Migracion que repara FKs huérfanas en reservastock |
+
+================================================================================
+14. COMANDOS ADICIONALES
+================================================================================
+
+Para ejecutar estos comandos usar:
+$ venv64/Scripts/python manage.py
+
+14.1 Reportes de Inventario
+$ manage.py shell
+- Consultas personalizadas de base de datos
+- Ejemplos:
+  Repuesto.objects.filter(stock_actual=0)
+  StockRepuesto.objects.filter(deposito_origen="Matriz")
+- Ver repuestos con stock_reservado > 0
+
+14.2 Mantenimiento de Base de Datos
+$ manage.py makemigrations inventario
+- Crear nuevas migraciones para el modulo inventario
+
+$ manage.py migrate inventario
+- Aplicar migraciones pendientes del modulo inventario
+
+14.3 Usuarios y Permisos
+$ manage.py createsuperuser
+- Crear usuario admin con permisos completos
+
+14.3 Comandos Especiales de Stock
+$ manage.py audit_stock --strict
+- Audita stock con fallo en warnings tambien
+
+$ manage.py limpiar_catalogo --dry-run
+- Verificar tablas huérfanas antes de borrar
+- No borra si algo las referencia
+
+================================================================================
+15. SALIDA DEL SISTEMA
+================================================================================
+
+Procedimientos de inventario al cerrar periodo o sistema:
+
+1. Conciliacion de Stock Final
+- Ejecutar manage.py audit_stock
+- Conciliar stock_actual vs StockRepuesto fisico
+- Revisar movimientos sin justificar (sin motivo)
+- Generar reporte de perdidas o ganancias de stock
+
+2. Reporte de Cierre de Inventario
+- Repuestos por debajo de stock minimo
+- Repuestos con stock acumulado (overstock)
+- Valor total del inventario (stock * costo)
+- Movimientos del período (entradas, salidas, ajustes)
+- Transferencias realizadas entre depositos
+
+3. Backup de Datos de Inventario
+- Copie db.sqlite3 a ubicacion de seguridad
+- Genere reporte de inventario a CSV/PDF para archivado
+- Documente fecha de cierre y responsables
+
+4. Levantamiento de Nuevo Periodo
+- Verifique que backup sea valido
+- Ejecute manage.py check sin errors
+- Confirme que no haya procesos colgados
+- Inicie el sistema y valide funcionalidades basicas de stock
+- Revise que la secuencia de numeracion fiscal continue correcta
+- Verifique que no haya repuestos con datos catastricos

@@ -1,0 +1,141 @@
+# MANUAL DE TECLAS ATALHO - SKPY AUTOGAST
+# Proyecto: SKPY AutoGest ERP 6.0
+# Fecha: Nov 2026
+# PARA: Vendedores, Personal de Mostrador, Usuarios Frecuentes
+# LENGUAJE: Español (es-py)
+# ACCESO: Funciona en cualquier modulo del sistema cuando este activo
+
+================================================================================
+INDICE GENERAL
+================================================================================
+
+1. INTRODUCCION
+2. TECLAS BASICAS DE NAVEGACION
+3. TECLAS PARA BUSQUEDA RAPIDA
+4. TECLAS PARA VENTAS Y COBRANZA
+5. TECLAS PARA INVENTARIO Y STOCK
+6. TECLAS PARA CONFIGURACIÓN Y ADMINISTRACIÓN
+7. TECLAS PARA REPORTES
+8. CONSEJOS Y MEJORES PRÁCTICAS
+9. SOLUCIÓN DE PROBLEMAS
+9. GLOSARIO Y TERMINOLOGIA
+10. COMANDOS ADICIONALES
+
+================================================================================
+2. TECLAS BASICAS DE NAVEGACION
+================================================================================
+
+F1: Ayuda - Abre la ventana de ayuda/contextual
+F2: Buscar Cliente - Foco inmediato en el buscador de clientes
+F3: Buscar Vehículo/Repuesto - Foco en el buscador de inventario
+F5: Actualizar - Recarga la pagina o vista actual
+F11: Modo Pantalla Completa - Alterna entre modo ventana y pantalla completa
+Esc: Cancelar/Foco - Sale del campo activo o cierra modales abiertos
+Tab: Siguiente Campo - Avanza entre campos focables en el formulario
+Shift+Tab: Campo Anterior - Retrocede entre campos focables
+Enter: Confirmar - Guarda o ejecuta la accion en el campo/btn activo
+
+3. TECLAS PARA BUSQUEDA RAPIDA
+Ctrl+K: Busqueda Rápida - Abre el selector universal para buscar cliente, vehiculo, repuesto
+Ctrl+Shift+K: Búsqueda Avanzada - Filtros adicionales de fecha, monto, categoría
+Alt+F: Filtro Rápido - Aplica el filtro por defecto segun el modulo actual
+Ctrl+Mayús+C: Limpiar Filtros - Quita todos los filtros activos en la vista actual
+
+4. TECLAS PARA VENTAS Y COBRANZA
+Ctrl+N: Nueva Venta/Cotización - Crea un nuevo pedido desde cero
+Ctrl+S: Guardar - Guarda el formulario actual (cotización, factura, cliente)
+Ctrl+P: Imprimir - Imprime la vista actual (factura, reporte, listado)
+Ctrl+M: Modificar Precio - Abre dialogo para modificar el precio del item seleccionado
+Ctrl+Q: Cotizar - Convierte el pedido actual en cotización formateada para enviar
+Ctrl+E: Emitar Factura - Emite la factura fiscal del pedido actual (SIFEN/DNIT)
+Ctrl+R: Registrar Cobro - Abre el formulario para registrar un cobro a la factura seleccionada
+Ctrl+A: Anular Factura - Anula la factura seleccionada (motivo obligatorio)
+Ctrl+F: Ver Factura - Muestra la vista previa/lectura de la factura emitida
+
+5. TECLAS PARA INVENTARIO Y STOCK
+Ctrl+I: Inventario - Navega directo al modulo de inventario
+Ctrl+Shift+S: Stock Salida - Registra salida de stock (requiere validacion)
+Ctrl+Shift+E: Stock Entrada - Registra entrada de stock (proveedor)
+F8: Actualizar Stock - Forza actualizacion del espejo stock_actual desde StockRepuesto
+Alt+R: Reservar Stock - Reserva unidades para un pedido pending
+Alt+L: Liberar Reserva - Libera una reserva anterior
+
+================================================================================
+5. TECLAS PARA INVENTARIO Y STOCK (continuación)
+================================================================================
+
+Ctrl+M: Mantenimiento - Navega al modulo de mantenimiento vehicular
+Ctrl+D: Duplicar Item - Duplica la fila de item seleccionado en cotización/pedido
+Del: Eliminar Fila - Elimina la fila de item en cotización/pedido (si no está confirmada)
+Ctrl+Z: Deshacer - Deshace la última acción (si el sistema tiene historial guardado)
+Ctrl+Y: rehacer - Rehace la acción deshecha
+
+6. TECLAS PARA CONFIGURACIÓN Y ADMINISTRACIÓN
+Ctrl+U: Usuarios - Navega al modulo de gestión de usuarios y roles
+Ctrl+P: Parámetros - Navega al modulo de configuración del sistema
+Ctrl+R: Reportes - Navega al modulo de reportes y KPIs
+Ctrl+C: Catálogos - Navega al modulo de mantenimiento de catálogos (marcas, modelos)
+Ctrl+B: Backup - Ejecuta o abre el asistente de respaldo de base de datos
+
+7. TECLAS PARA REPORTES
+Ctrl+Shift+R: Reporte Rápido - Genera un reporte con filtros por defecto del mes actual
+F9: Exportar a CSV - Exporta la vista actual a formato CSV
+F10: Exportar a Excel - Exporta la vista actual a formato Excel (.xlsx)
+Alt+Shift+P: Imprimir Reporte - Envía el reporte actual a la impresora configurada
+
+8. CONSEJOS Y MEJORES PRÁCTICAS
+Memorizar las 5 teclas que usa más seguido y practicararlas una semana
+Combinar Ctrl con la tecla inicial de la funcion (Ctrl+B, Ctrl+V, Ctrl+S, etc.)
+Usar F1 o ? siempre que dude - el sistema muestra atajos contextualmente
+Practicar las combinaciones una vez por día durante una semana para internalizarlas
+Anote las que más usa en un post-it cerca del monitor al comenzar
+
+================================================================================
+8. SOLUCIÓN DE PROBLEMAS
+================================================================================
+
+10.1 El atajo no funciona
+- Verifique que el modulo correspondiente este activo en su perfil de usuario
+- Algunos atajos solo funcionan en modulos donde tienen permisos
+- Intente recargar la pagina (F5) si el sistema parecia lento
+
+10.2 El foco no se mueve como se espera
+- Use Tab y Shift+Tab para navegar entre campos
+- Si algun campo esta deshabilitado (disabled), no se puede tabular hacia el
+- Use Tab+Enter para activar campos especiales some veces
+
+10.3 Confliclos con el navegador
+- Algunos atajos del navegador (Ctrl+T, Ctrl+W) pueden interferir
+- Si ocurre, intente la combinacion Alt+F en lugar de Ctrl
+
+================================================================================
+11. GLOSARIO Y TERMINOLOGIA
+================================================================================
+
+| Termino | Significado |
+|---------|-------------|
+| Atajo de Tecla | Combinacion de teclas que ejecuta una accion rapida en el sistema |
+| Foco | El campo o elemento activo que esta recibiendo la entrada del teclado |
+| Modal | Ventana emergente que requiere interaccion antes de volver al sistema principal |
+| Atalho | Terminologia alternativa para teclas atalho (común en Brasil)
+| Acceso Rapido | Nombre descriptivo para el atalho (ej. "Ctrl+N: Nueva Venta") |
+| Permiso de Modulo | El atalho solo funciona si el usuario tiene permiso para ese modulo |
+
+================================================================================
+12. COMANDOS ADICIONALES
+================================================================================
+
+12.1 Combinaciones Avanzadas
+- Ctrl+Shift+Alt combinadas funcionan para acciones de administrador
+- Estas combinaciones raras suelen estar reservadas para perfiles de admin
+
+12.2 Atalones por Modulo
+- Modulo Venta: Ctrl+N, Ctrl+E, Ctrl+R (venta, emitir, cobrar)
+- Modulo Inventario: Ctrl+I, Ctrl+Shift+S, Ctrl+Shift+E
+- Modulo Administracion: Ctrl+U, Ctrl+P, Ctrl+R
+- Modulo Reportes: Ctrl+Shift+R, F9, F10
+
+12.3 Consejos de Memorizacion
+- Agrupe las teclas por modulo: todas las de Venta empiezan con Ctrl+, las de Inventario con Ctrl+
+- Practique las mismas 3-5 teclas durante una semana
+- Use la funcion de ayuda (F1) para recordar cualquier atajo olvidad
