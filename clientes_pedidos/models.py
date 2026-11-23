@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django_fsm import FSMField, transition
 from django.db.models import Sum
 from django.utils import timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from seguridad_usuarios.models import Persona, Empleado
 from configuraciones_maestras.models import Moneda
 
@@ -342,8 +342,48 @@ class Pedido(models.Model):
     def es_pedido_venta(self):
         return self.tipo == 'venta'
 
+    def desglose_iva(self, total=None):
+        """Separa un total con IVA incluido en ``(neto, iva)``.
+
+        Cada ítem declara su tasa (``ItemPedido.tasa_iva``): las gravadas al
+        5% se liquidan dividiendo por 21 y las del 10% por 11. Las exentas no
+        aportan. El redondeo se aplica una sola vez, al final.
+
+        ``total`` permite desglosar otro importe con la misma mezcla de tasas
+        (lo usa ``recalcular_iva_facturas`` para respetar el total impreso en
+        una factura ya emitida). Por defecto se usa la suma de los subtotales.
+        """
+        items = list(self.items.all())
+        base = sum((item.subtotal for item in items), Decimal('0.00'))
+        if total is None:
+            total = base
+        total = Decimal(total)
+
+        if not items or base <= 0:
+            return total, Decimal('0.00')
+
+        # Si la suma de los ítems no coincide con el total (diferencias de
+        # redondeo o ajustes posteriores), la mezcla de tasas se aplica en
+        # proporción: el IVA siempre se extrae del total recibido.
+        factor = total / base
+        gravadas_5 = sum(
+            (item.subtotal for item in items if item.tasa_iva == 5),
+            Decimal('0.00'),
+        )
+        gravadas_10 = sum(
+            (item.subtotal for item in items if item.tasa_iva == 10),
+            Decimal('0.00'),
+        )
+        iva = (
+            gravadas_5 * factor / Decimal('21')
+            + gravadas_10 * factor / Decimal('11')
+        )
+        iva = iva.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        return total - iva, iva
+
     def calcular_iva(self):
-        return (self.calcular_monto_total() * Decimal('0.10')).quantize(Decimal('0.01'))
+        """IVA contenido en los precios (los precios incluyen IVA)."""
+        return self.desglose_iva()[1]
 
     @property
     def tipo_descripcion(self):
@@ -693,6 +733,12 @@ class ItemPedido(models.Model):
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=2)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     moneda = models.ForeignKey(Moneda, on_delete=models.SET_NULL, null=True, blank=True)
+    tasa_iva = models.PositiveSmallIntegerField(
+        default=10,
+        choices=((0, 'Exenta'), (5, 'IVA 5%'), (10, 'IVA 10%')),
+        verbose_name='Tasa de IVA',
+        help_text='Los precios unitarios incluyen IVA.',
+    )
 
     @property
     def producto(self):

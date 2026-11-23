@@ -2,7 +2,6 @@ import csv
 from datetime import datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
-from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse
@@ -708,30 +707,20 @@ def _generar_factura_pdf_para_pedido(pedido):
             return factura.pdf.name
         return generar_pdf_factura(factura)
 
-    # Pedidos facturados antes de la numeración fiscal: el PDF vive en el pedido.
-    from .utils import render_to_pdf_xhtml2pdf
+    # Pedidos facturados antes de la numeración fiscal: el PDF vive en el
+    # pedido y es un **borrador** (sin número ni CDC): no hay registro en
+    # el libro, así que el documento no es un comprobante aceptado.
+    if pedido.factura_pdf:
+        return pedido.factura_pdf.name
+
+    from configuraciones_maestras.kude_factura import documento_borrador_desde_pedido
+    from configuraciones_maestras.kude_pdf import KudePDF
     from django.core.files.base import ContentFile
     from django.core.files.storage import default_storage
 
-    empresa = Empresa.get_empresa_activa()
-    logo_path = None
-    if empresa and empresa.logo and empresa.logo.path:
-        logo_path = Path(empresa.logo.path).as_uri()
-    else:
-        default_logo = Path(settings.BASE_DIR) / 'static' / 'img' / 'skpy_logo.png'
-        if default_logo.exists():
-            logo_path = default_logo.as_uri()
-
-    context = {
-        'pedido': pedido,
-        'cliente': pedido.cliente,
-        'items': pedido.obtener_items(),
-        'empresa': empresa,
-        'logo_path': logo_path,
-        'fecha_emision': pedido.fecha_pedido,
-        'subtotal_neto': pedido.monto_total - pedido.iva,
-    }
-    pdf_bytes = render_to_pdf_xhtml2pdf('cobranzas/factura_contado.html', context)
+    pdf_bytes = KudePDF(
+        documento_borrador_desde_pedido(pedido), modo_borrador=True
+    ).render()
     if not pdf_bytes:
         return None
     filename = f'facturas/pedido_{pedido.id}.pdf'

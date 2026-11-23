@@ -98,12 +98,13 @@ class PuntoExpedicionForm(forms.ModelForm):
         model = PuntoExpedicion
         fields = [
             'sucursal', 'nombre',
-            'timbrado', 'establecimiento', 'punto_expedicion',
+            'timbrado', 'inicio_vigencia', 'establecimiento', 'punto_expedicion',
             'secuencia_inicial', 'longitud_secuencial', 'activo',
         ]
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Punto Matriz'}),
-            'timbrado': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
+            'timbrado': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001 o 16012519', 'maxlength': 8}),
+            'inicio_vigencia': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'establecimiento': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
             'punto_expedicion': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '001', 'maxlength': 3}),
             'secuencia_inicial': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
@@ -126,7 +127,7 @@ class PuntoExpedicionForm(forms.ModelForm):
 class EmpresaForm(forms.ModelForm):
     class Meta:
         model = Empresa
-        fields = ['nombre', 'direccion', 'telefono', 'email', 'ruc', 'logo', 'sucursales']
+        fields = ['nombre', 'direccion', 'telefono', 'email', 'ruc', 'logo', 'sucursales', 'actividades_economicas']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la empresa'}),
             'direccion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Dirección fiscal o principal'}),
@@ -135,6 +136,11 @@ class EmpresaForm(forms.ModelForm):
             'ruc': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 80012345-6'}),
             'logo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
             'sucursales': forms.SelectMultiple(attrs={'class': 'form-control', 'size': 6}),
+            'actividades_economicas': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 4,
+                'placeholder': 'Una actividad económica por línea, como figura en el RUC.',
+            }),
         }
 
 

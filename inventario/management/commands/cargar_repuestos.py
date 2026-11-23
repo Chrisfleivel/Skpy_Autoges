@@ -1,7 +1,9 @@
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from configuraciones_maestras.models import Moneda, Proveedor
 from inventario.models import Repuesto, UnidadMedida, CategoriaRepuesto
+from inventario.services import ajustar_stock, deposito_principal, registrar_entrada
 import random
 
 class Command(BaseCommand):
@@ -377,7 +379,7 @@ class Command(BaseCommand):
                         proveedor=proveedor,
                         compatibilidad=repuesto_data['compatibilidad'],
                         unidad_medida=unidad,
-                        stock_actual=stock_actual,
+                        stock_actual=0,
                         stock_minimo=5,
                         costo_compra=costo_compra,
                         precio_venta=precio_venta,
@@ -386,6 +388,15 @@ class Command(BaseCommand):
                         estado='disponible',
                         moneda_venta=moneda_venta,
                     )
+                    # El stock entra por los servicios del inventario: se
+                    # escribe el físico y el espejo queda sincronizado.
+                    registrar_entrada(
+                        repuesto,
+                        deposito=deposito_principal(),
+                        cantidad=stock_actual,
+                        costo_unitario=costo_compra,
+                        motivo='Carga inicial de repuestos',
+                    )
                     self.stdout.write(self.style.SUCCESS(f'Repuesto {repuesto} creado correctamente.'))
                 else:
                     repuesto_existente.nombre = repuesto_data['nombre']
@@ -393,7 +404,6 @@ class Command(BaseCommand):
                     repuesto_existente.proveedor = proveedor
                     repuesto_existente.compatibilidad = repuesto_data['compatibilidad']
                     repuesto_existente.unidad_medida = unidad
-                    repuesto_existente.stock_actual = stock_actual
                     repuesto_existente.stock_minimo = 5
                     repuesto_existente.costo_compra = costo_compra
                     repuesto_existente.precio_venta = precio_venta
@@ -402,6 +412,19 @@ class Command(BaseCommand):
                     repuesto_existente.estado = 'disponible'
                     repuesto_existente.moneda_venta = moneda_venta
                     repuesto_existente.save()
+                    # El stock también por los servicios: el ajuste registra
+                    # el movimiento y sincroniza el espejo.
+                    try:
+                        ajustar_stock(
+                            repuesto_existente,
+                            deposito=deposito_principal(),
+                            cantidad_real=stock_actual,
+                            motivo='Carga de repuestos: ajuste del stock',
+                        )
+                    except ValidationError as exc:
+                        self.stdout.write(self.style.WARNING(
+                            f'{codigo_repuesto}: no se pudo ajustar el stock ({exc}).'
+                        ))
                     self.stdout.write(self.style.SUCCESS(f'Repuesto {repuesto_existente} actualizado correctamente.'))
 
         self.stdout.write(self.style.SUCCESS('Carga de repuestos completada.'))

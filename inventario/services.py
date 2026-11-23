@@ -83,6 +83,15 @@ def fila_stock(repuesto, deposito):
     return StockRepuesto.objects.create(repuesto=repuesto, deposito=deposito, cantidad=0)
 
 
+def sumatoria_stock(repuesto):
+    """Devuelve la tupla ``(físico, reservado)`` sumando todos los depósitos."""
+    stocks = StockRepuesto.objects.filter(repuesto=repuesto)
+    return (
+        sum(stock.cantidad for stock in stocks),
+        sum(stock.reservado for stock in stocks),
+    )
+
+
 def sincronizar_espejo(repuesto):
     """
     Refleja el stock multi-depósito en los campos heredados del repuesto.
@@ -91,9 +100,7 @@ def sincronizar_espejo(repuesto):
     por `clientes_pedidos` y por los reportes, así que se mantienen como
     espejo de `StockRepuesto` (siempre dentro de la misma transacción).
     """
-    stocks = StockRepuesto.objects.filter(repuesto=repuesto)
-    total = sum(stock.cantidad for stock in stocks)
-    reservado = sum(stock.reservado for stock in stocks)
+    total, reservado = sumatoria_stock(repuesto)
     Repuesto.objects.filter(pk=repuesto.pk).update(
         stock_actual=total,
         stock_reservado=reservado,

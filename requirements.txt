@@ -5,4 +5,8 @@ sqlparse==0.5.5
 tzdata==2025.3
 django-colorfield==0.14.0
 xhtml2pdf==0.2.17
+pypdf==6.14.2
 django-fsm==3.0.0
+# KuDE / factura fiscal en PDF (configuraciones_maestras/kude_pdf.py)
+reportlab==4.5.1
+qrcode==8.2

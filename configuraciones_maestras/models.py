@@ -1398,6 +1398,13 @@ class Empresa(models.Model):
 
     ruc = models.CharField(max_length=20, blank=True, null=True, verbose_name="RUC de la Empresa")
 
+    actividades_economicas = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name="Actividades Económicas",
+        help_text="Una actividad por línea, tal como figura en el RUC. Se imprimen en el KuDE.",
+    )
+
 
 
     @classmethod
@@ -1743,7 +1750,7 @@ class Factura(models.Model):
         verbose_name="Punto de Expedicion",
     )
     timbrado = models.CharField(
-        max_length=3,
+        max_length=8,
         verbose_name="Timbrado",
     )
     establecimiento = models.CharField(
@@ -1787,10 +1794,10 @@ class Factura(models.Model):
         help_text="Código de 9 dígitos aleatorios para el SIFEN",
     )
     cdc = models.CharField(
-        max_length=14,
+        max_length=44,
         blank=True,
         verbose_name='CDC',
-        help_text='Código de Control (CDC) de 14 dígitos para SIFEN',
+        help_text='Código de Control (CDC) de 44 dígitos del SIFEN',
     )
     pdf = models.FileField(
         upload_to='facturas/',
@@ -1829,19 +1836,87 @@ class Factura(models.Model):
             f"{str(self.secuencia).zfill(10)}"
         )
 
-    def generar_cdc(self):
-        import random
-        """Genera el Codigo de Control (CDC) de 14 digitos para SIFEN."""
-        base = ''.join(str(random.randint(0, 9)) for _ in range(13))
-        pesos = [2, 3, 4, 5, 6, 7, 2, 3, 4, 5, 6, 7]
-        suma = sum(int(base[i]) * pesos[i] for i in range(12))
+    #: Tipo de documento del SIFEN que corresponde a cada tipo de factura.
+    TIPO_DOCUMENTO_SIFEN = {
+        'CONTADO': '01',
+        'CREDITO': '01',
+        'AFE': '04',
+        'NOTA_CREDITO': '05',
+    }
+
+    #: Tipo de contribuyente del emisor (2 = persona jurídica).
+    TIPO_CONTRIBUYENTE = '2'
+
+    #: Tipo de emisión (1 = normal).
+    TIPO_EMISION = '1'
+
+    @staticmethod
+    def _digito_verificador(cadena):
+        """Dígito verificador módulo 11 del SIFEN."""
+        pesos = (2, 3, 4, 5, 6, 7)
+        suma = sum(int(ch) * pesos[i % 6] for i, ch in enumerate(reversed(cadena)))
         resto = suma % 11
         dv = 11 - resto
-        if dv == 10 or dv == 11:
-            dv = 0
-        cdc = base + str(dv)
-        self.cdc = cdc
-        return cdc
+        return 0 if dv >= 10 else dv
+
+    def _ruc_emisor(self):
+        """RUC (8 dígitos) y DV del emisor, tomados de la empresa del punto."""
+        punto = self.punto_expedicion
+        empresa = getattr(punto, 'empresa', None) if punto else None
+        ruc = (getattr(empresa, 'ruc', '') or '').strip()
+        if not ruc:
+            raise ValidationError(
+                'La empresa emisora no tiene RUC: no se puede generar el CDC.'
+            )
+        base, _, dv = ruc.partition('-')
+        base = ''.join(ch for ch in base if ch.isdigit())
+        dv = ''.join(ch for ch in dv if ch.isdigit())
+        if not base or not dv:
+            raise ValidationError(
+                f'El RUC "{ruc}" no tiene el formato esperado (NNNNNNNN-D).'
+            )
+        return base.zfill(8)[-8:], dv[0]
+
+    def generar_cdc(self):
+        """Compone el CDC de 44 dígitos con la estructura del SIFEN.
+
+        Es determinista: usa el ``cod_seguridad`` ya guardado (lo genera si
+        falta), así que regenerar el PDF no cambia el CDC.
+
+        .. warning::
+           El CDC se compone localmente: todavía no lo asigna el SIFEN. Es un
+           identificador estable para imprimir y auditar, no un CDC aprobado
+           por la DNIT.
+        """
+        if not self.cod_seguridad:
+            self.generar_cod_seguridad()
+
+        ruc, dv_ruc = self._ruc_emisor()
+        tipo_doc = self.TIPO_DOCUMENTO_SIFEN.get(
+            self.tipo_factura, self.TIPO_DOCUMENTO_SIFEN['CONTADO'])
+
+        fecha_emision = self.fecha_emision or timezone.now()
+        if timezone.is_aware(fecha_emision):
+            fecha_emision = timezone.localtime(fecha_emision)
+
+        base = ''.join((
+            tipo_doc,
+            ruc,
+            dv_ruc,
+            str(self.establecimiento or '').zfill(3)[-3:],
+            str(self.punto or '').zfill(3)[-3:],
+            str(self.secuencia or 0).zfill(7)[-7:],
+            self.TIPO_CONTRIBUYENTE,
+            fecha_emision.strftime('%Y%m%d'),
+            self.TIPO_EMISION,
+            str(self.cod_seguridad).zfill(9)[-9:],
+        ))
+        if len(base) != 43:
+            raise ValidationError(
+                f'No se pudo componer el CDC: se esperaban 43 dígitos y hay {len(base)}.'
+            )
+        self.cdc = base + str(self._digito_verificador(base))
+        return self.cdc
 
     def generar_cod_seguridad(self):
         import random
@@ -2004,23 +2079,14 @@ class PuntoExpedicion(models.Model):
 
 
     timbrado = models.CharField(
-
-        max_length=3,
-
+        max_length=8,
         validators=[django.core.validators.RegexValidator(
-
-            regex=r'^\d{3}$',
-
-            message='Debe tener exactamente 3 dÃ­gitos (ej. 001).',
-
+            regex=r'^\d{3,8}$',
+            message='Debe tener entre 3 y 8 dígitos (ej. 001 o 16012519).',
             code='codigo_3_digitos',
-
         )],
-
         verbose_name="Timbrado",
-
-        help_text="NÃºmero de timbrado (3 dÃ­gitos) otorgado por la DNIT.",
-
+        help_text="Número de timbrado de la DNIT: 8 dígitos (3 en registros históricos).",
     )
 
     establecimiento = models.CharField(
@@ -2096,6 +2162,13 @@ class PuntoExpedicion(models.Model):
     )
 
     activo = models.BooleanField(default=True, verbose_name="Activo")
+
+    inicio_vigencia = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name="Inicio de vigencia del timbrado",
+        help_text="Fecha desde la que rige el timbrado. Se imprime en el KuDE.",
+    )
 
 
 

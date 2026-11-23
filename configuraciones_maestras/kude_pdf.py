@@ -138,6 +138,11 @@ class DocumentoKude:
         "comprobante.",
     )
     decimales: int | None = None  # None = 0 para Guaraní, 2 para otras monedas
+    #: Totales ya calculados por el emisor (p. ej. el registro de la factura).
+    #: Si se indica, ``totales()`` lo devuelve tal cual: el documento impreso
+    #: respeta el importe registrado aunque la suma de los ítems difiera en
+    #: centavos por redondeos.
+    totales_override: Totales | None = None
 
     def __post_init__(self) -> None:
         if self.decimales is None:
@@ -147,6 +152,8 @@ class DocumentoKude:
             self.tipo_cambio = _dec(self.tipo_cambio)
 
     def totales(self) -> Totales:
+        if self.totales_override is not None:
+            return self.totales_override
         d = self.decimales
         exentas = sum((i.total for i in self.items if i.tasa_iva == 0), Decimal(0))
         g5 = sum((i.total for i in self.items if i.tasa_iva == 5), Decimal(0))
@@ -170,7 +177,8 @@ REG, BOLD = "Helvetica", "Helvetica-Bold"
 
 
 class KudePDF:
-    COL_W = (50, 215, 65, 55, 55, 55, 60)
+    # Columna de código más ancha: el VIN de los vehículos tiene 17 caracteres.
+    COL_W = (78, 215, 65, 55, 55, 55, 60)
     COL_TITULOS = ("Código", "Descripción", "Precio unitario", "Cantidad",
                    "Exentas", "5%", "10%")
     FS, LH = 7, 8.6
@@ -182,8 +190,12 @@ class KudePDF:
     TOTALES = (632, 52)
     PIE = (688, 126)
 
-    def __init__(self, documento: DocumentoKude) -> None:
+    def __init__(self, documento: DocumentoKude, *, modo_borrador: bool = False) -> None:
         self.doc = documento
+        # Modo borrador: sin CDC ni QR. Se usa para pedidos que ya se
+        # facturaron antes de la numeración fiscal: no hay registro en el
+        # libro, así que el documento no es un comprobante válido.
+        self.modo_borrador = modo_borrador
         self.W = sum(self.COL_W)
         self.M = (PAGE_W - self.W) / 2
         self.col_x = [self.M]
@@ -241,8 +253,11 @@ class KudePDF:
         ancho = stringWidth(etiqueta + " ", BOLD, size)
         valor = str(valor)
         if max_w:
-            while valor and stringWidth(valor, REG, size) > max_w - ancho:
+            limite = max_w - ancho
+            while valor and stringWidth(valor + "...", REG, size) > limite:
                 valor = valor[:-1]
+            if valor:
+                valor += "..."
         c.setFont(REG, size)
         c.drawString(x + ancho, y, valor)
 
@@ -359,7 +374,9 @@ class KudePDF:
         for it, lineas, alto in filas:
             base = y - self.FS - 1
             c.setFont(REG, self.FS)
-            c.drawString(cx[0] + 4, base, str(it.codigo)[:12])
+            # El código admite el VIN (17 caracteres) en la columna ancha.
+            codigo = str(it.codigo)
+            c.drawString(cx[0] + 4, base, codigo[:self.COL_W[0] - 4])
             for k, ln in enumerate(lineas):
                 c.drawString(cx[1] + 4, base - k * self.LH, ln)
             c.drawRightString(cx[3] - 4, base, formato_numero(it.precio_unitario, d))
@@ -418,23 +435,38 @@ class KudePDF:
         d = self.doc
         top, alto = self.PIE
         self._caja(c, top, alto)
-        c.drawImage(self._qr(), self.M + 14, self._y(top) - 10 - 90, 90, 90)
         x = self.M + 130
-        y = self._y(top) - 24
-        c.setFont(REG, 9.5)
-        c.drawString(x, y, f"Consulte la validez de esta {d.tipo} con el número "
-                           "de CDC impreso abajo en:")
-        c.drawString(x, y - 14, d.url_consulta)
-        cdc = " ".join(d.cdc[i:i + 4] for i in range(0, len(d.cdc), 4))
-        c.setFont(REG, 12.5)
-        c.drawString(x, y - 38, cdc)
+        if not self.modo_borrador and d.cdc:
+            c.drawImage(self._qr(), self.M + 14, self._y(top) - 10 - 90, 90, 90)
+            y = self._y(top) - 24
+            c.setFont(REG, 9.5)
+            c.drawString(x, y, f"Consulte la validez de esta {d.tipo} con el número "
+                               "de CDC impreso abajo en:")
+            c.drawString(x, y - 14, d.url_consulta)
+            cdc = " ".join(d.cdc[i:i + 4] for i in range(0, len(d.cdc), 4))
+            c.setFont(REG, 12.5)
+            c.drawString(x, y - 38, cdc)
+        else:
+            # Borrador (pedido sin numeración fiscal): sin QR ni CDC.
+            cdc = " ".join(d.cdc[i:i + 4] for i in range(0, len(d.cdc), 4))
+            if not cdc:
+                cdc = "N° de CDC: sin asignar" + (
+                    " (borrador)" if self.modo_borrador else "")
+            c.setFont(REG, 12.5)
+            c.drawString(x, self._y(top) - 38, cdc)
         c.setFont(REG, 6.5)
-        c.drawString(x, y - 52, "ESTE DOCUMENTO ES UNA REPRESENTACIÓN GRÁFICA "
-                                "DE UN DOCUMENTO ELECTRÓNICO (XML)")
+        c.drawString(x, self._y(top) - 52, "ESTE DOCUMENTO ES UNA REPRESENTACIÓN GRÁFICA "
+                                           "DE UN DOCUMENTO ELECTRÓNICO (XML)")
         c.setFont(REG, 6)
-        yy = self._y(top) - alto + 8 + 8 * (len(d.leyendas) - 1)
+        # Las leyendas se dividen en varias líneas: el recuadro es fijo y
+        # la descarga debe leerse bien aunque lleve texto largo.
+        ancho_max = self.W - 16
+        leyendas = []
         for ley in d.leyendas:
-            c.drawString(self.M + 8, yy, ley)
+            leyendas += simpleSplit(ley, REG, 6, ancho_max) or [ley]
+        yy = self._y(top) - alto + 8 + 8 * (len(leyendas) - 1)
+        for ln in leyendas:
+            c.drawString(self.M + 8, yy, ln)
             yy -= 8
 
 

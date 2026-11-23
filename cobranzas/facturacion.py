@@ -16,6 +16,8 @@ Reglas:
 """
 from __future__ import annotations
 
+import logging
+
 from decimal import Decimal
 from pathlib import Path
 
@@ -36,7 +38,7 @@ from configuraciones_maestras.numeracion import (
     resolver_punto_expedicion,
 )
 
-from .utils import render_to_pdf_xhtml2pdf
+logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------
@@ -172,8 +174,9 @@ def _registrar_factura(pedido, *, usuario=None, sucursal=None, tipo='CONTADO'):
         tipo_cambio=_tasa_de(fecha_emision.date()),
         tipo_factura=tipo if tipo in ('CONTADO','CREDITO','AFE') else 'CONTADO',
     )
-    factura.cdc = factura.generar_cdc()
-    factura.cod_seguridad = factura.generar_cod_seguridad()
+    # El código de seguridad se genera primero: forma parte del CDC.
+    factura.generar_cod_seguridad()
+    factura.generar_cdc()
     factura.save()
 
     HistorialEstado.objects.create(
@@ -239,8 +242,22 @@ def _guardar_pdf(factura, pdf_bytes):
 
 
 def generar_pdf_factura(factura):
-    """Renderiza el PDF de la factura y lo guarda. Devuelve la ruta o None."""
-    pdf_bytes = render_to_pdf_xhtml2pdf('cobranzas/factura_contado.html', contexto_factura(factura))
+    """Renderiza el KuDE de la factura registrada y lo guarda.
+
+    Devuelve la ruta o ``None`` si el render falló: la factura queda
+    registrada sin PDF (el registro es la fuente de verdad y el PDF es
+    derivado).
+    """
+    from configuraciones_maestras.kude_factura import documento_desde_factura
+    from configuraciones_maestras.kude_pdf import KudePDF
+
+    try:
+        pdf_bytes = KudePDF(documento_desde_factura(factura)).render()
+    except Exception as exc:
+        logger.warning(
+            'No se pudo renderizar el KuDE de la factura %s: %s',
+            factura.numero_factura, exc)
+        return None
     if not pdf_bytes:
         return None
     return _guardar_pdf(factura, pdf_bytes)
@@ -346,8 +363,9 @@ def registrar_factura_previa(pedido, *, punto=None, usuario=None):
         tipo_cambio=_tasa_de(fecha_emision.date()),
         tipo_factura='CONTADO',
     )
-    factura.cdc = factura.generar_cdc()
-    factura.cod_seguridad = factura.generar_cod_seguridad()
+    # El código de seguridad se genera primero: forma parte del CDC.
+    factura.generar_cod_seguridad()
+    factura.generar_cdc()
     factura.save()
 
     HistorialEstado.objects.create(
