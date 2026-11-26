@@ -17,16 +17,16 @@
               <br>
               Esta acción no se puede deshacer.
             </div>
-            {% if rol.usuarios.exists %}
+            {% if en_uso %}
               <div class="alert alert-warning">
                 <i class="bi bi-info-circle-fill me-2"></i>
-                Este rol ya ha sido asignado a usuarios y no puede ser eliminado.
+                Este rol ya está asignado a {{ rol.cargos.count }} cargo(s) o {{ rol.usuarios.count }} usuario(s) y no puede ser eliminado. Solo puede inactivarlo.
               </div>
             {% endif %}
             <form method="POST">
               {% csrf_token %}
               <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-danger" {% if rol.usuarios.exists %}disabled{% endif %}>
+                <button type="submit" class="btn btn-danger" {% if en_uso %}disabled{% endif %}>
                   <i class="bi bi-trash me-1"></i> Eliminar Rol
                 </button>
                 <a href="{% url 'detalle_rol' rol.id %}" class="btn btn-secondary">

@@ -6,6 +6,7 @@ urlpatterns = [
     path('', views.lista_pedidos_cobranzas, name='lista_pedidos_cobranzas'),
     path('dashboard/', views.dashboard_caja, name='dashboard_caja'),
     path('reporte-caja/', views.reporte_caja, name='reporte_caja'),
+    path('reporte-caja/exportar_pdf/', views.exportar_reporte_caja_pdf, name='exportar_reporte_caja_pdf'),
     path('reporte-caja/exportar/', views.exportar_reporte_caja_csv, name='exportar_reporte_caja_csv'),
     path('reporte-comparativo/', views.reporte_comparativo, name='reporte_comparativo'),
     path('reporte-comparativo/pdf/', views.reporte_comparativo_pdf, name='reporte_comparativo_pdf'),
@@ -31,4 +32,6 @@ urlpatterns = [
     path('facturas/', views.lista_facturas, name='lista_facturas'),
     path('facturas/<int:factura_id>/', views.detalle_factura, name='detalle_factura'),
     path('facturas/<int:factura_id>/anular/', views.anular_factura_cobranzas, name='anular_factura'),
+    path('reporte-flujo-mensual/', views.reporte_flujo_caja_mensual, name='reporte_flujo_caja_mensual'),
+    path('reporte-flujo-mensual/exportar_pdf/', views.exportar_reporte_flujo_caja_mensual_pdf, name='exportar_reporte_flujo_caja_mensual_pdf'),
 ]

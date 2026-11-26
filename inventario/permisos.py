@@ -367,4 +367,29 @@ def generar_permisos_iniciales_inventario():
         'descripcion': 'Permite eliminar un tipo de transmisión del inventario.',
         'sector': 'Inventario'
     },
+    # Reportes
+    {
+        'codename': 'inventario.reporte_inventario_general',
+        'nombre': 'Reporte de Inventario General',
+        'descripcion': 'Permite ver el reporte general de inventario (stock por depósito, repuestos críticos y resumen de vehículos).',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_repuestos',
+        'nombre': 'Reporte de Repuestos',
+        'descripcion': 'Permite ver el reporte de repuestos (código, nombre, stock, mínimo y diferencia).',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_vehiculos',
+        'nombre': 'Reporte de Vehículos',
+        'descripcion': 'Permite ver el reporte de vehículos del inventario con filtros de estado y fechas.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_movimientos_stock',
+        'nombre': 'Reporte de Movimientos de Stock',
+        'descripcion': 'Permite ver el reporte de movimientos de stock (entradas y salidas) por periodo y depósito.',
+        'sector': 'Inventario'
+    },
 ]

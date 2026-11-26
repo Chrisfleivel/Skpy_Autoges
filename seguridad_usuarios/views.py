@@ -2,15 +2,17 @@
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from .models import Rol, Permiso, Auditoria, Empleado, UsuarioPerfil
 from django.http import HttpResponse
 import csv
+import itertools
 from datetime import datetime
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
 from .forms import UserRegisterForm, PermisoForm, RolForm, PasswordChangeForm, EmpleadoForm, PerfilUsuarioForm, ContactoEmpleadoFormSet
 from configuraciones_maestras.models import Empresa
+from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 # User
 from django.contrib.auth.models import User, Group, Permission, PermissionManager
 from .decorators import revisar_permiso
@@ -681,10 +683,14 @@ def agregar_rol(request):
 @revisar_permiso('seguridad_usuarios.editar_rol')
 def editar_rol(request, pk):
     """
-    Vista para editar un rol existente.
+    Vista para editar un rol existente. Un rol en uso NO se puede editar:
+    solo se puede inactivar.
     """
     try:
         rol = get_object_or_404(Rol, id=pk)
+        if rol.esta_en_uso:
+            messages.error(request, 'No se puede editar un rol que está en uso. Solo puede inactivarlo.')
+            return redirect('detalle_rol', pk=pk)
         if request.method == 'POST':
 
             form = RolForm(request.POST, instance=rol)
@@ -700,42 +706,88 @@ def editar_rol(request, pk):
         messages.error(request, "Ocurrió un error al editar el rol.")
         return redirect('lista_roles')
 
-@revisar_permiso('seguridad_usuarios.listar_rol')
-def lista_roles(request):
-    """
-    Vista optimizada para listar roles con filtros.
-    Se recomienda usar GET para búsquedas.
-    """
-    # 1. Base del QuerySet
+def _obtener_roles_filtrados(request):
+    """Devuelve el queryset filtrado y los filtros aplicados."""
     roles = Rol.objects.all()
-    # roles = Rol.objects.all().order_by('nombre') ORDENA ALFABETICAMENTE, SI SE DESEA ORDENAR POR FECHA DE CREACION: .order_by('-created_at')
-
-    # 2. Captura de parámetros 
     nombre = request.GET.get('nombre', '').strip()
     estado = request.GET.get('estado', '').strip()
 
-    # 3. Aplicación de filtros secuenciales
     if nombre:
         roles = roles.filter(nombre__icontains=nombre)
-
     if estado == 'ACTIVO':
         roles = roles.filter(estado=True)
     elif estado == 'INACTIVO':
         roles = roles.filter(estado=False)
 
-    # 4. Contexto para mantener los valores en los inputs del HTML
-    context = {
+    return roles.order_by('nombre'), {'nombre': nombre, 'estado': estado}
+
+
+@revisar_permiso('seguridad_usuarios.listar_rol')
+def lista_roles(request):
+    """Lista de roles con filtros y resumen de estado/uso."""
+    roles, filtros = _obtener_roles_filtrados(request)
+    roles = roles.annotate(
+        total_permisos=Count('permisos', distinct=True),
+        total_cargos=Count('cargos', distinct=True),
+        total_usuarios=Count('usuarios', distinct=True),
+    )
+
+    return render(request, 'seguridad_usuarios/lista_roles.html', {
         'roles': roles,
-        'nombre': nombre,
-        'estado': estado
-    }
-              
-    return render(request, 'seguridad_usuarios/lista_roles.html', context)             
+        'total_roles': roles.count(),
+        'total_activos': roles.filter(estado=True).count(),
+        'total_inactivos': roles.filter(estado=False).count(),
+        'total_en_uso': roles.filter(Q(total_cargos__gt=0) | Q(total_usuarios__gt=0)).count(),
+        'total_sin_uso': roles.filter(total_cargos=0, total_usuarios=0).count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('seguridad_usuarios.exportar_roles_csv')
+def exportar_roles_csv(request):
+    """Exporta el resumen de roles (con los filtros actuales) a CSV."""
+    roles, _ = _obtener_roles_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="roles.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['ID', 'Nombre', 'Descripción', 'Estado', 'En uso', '# Permisos', '# Cargos', '# Usuarios'])
+    for rol in roles:
+        en_uso = rol.usuarios.exists() or rol.cargos.exists()
+        writer.writerow([
+            rol.id,
+            rol.nombre,
+            rol.descripcion or '',
+            'Activo' if rol.estado else 'Inactivo',
+            'Sí' if en_uso else 'No',
+            rol.permisos.count(),
+            rol.cargos.count(),
+            rol.usuarios.count(),
+        ])
+    return response
+
+
+@revisar_permiso('seguridad_usuarios.exportar_roles_pdf')
+def exportar_roles_pdf(request):
+    """Exporta el resumen de roles (con los filtros actuales) a PDF."""
+    roles, filtros = _obtener_roles_filtrados(request)
+    html = render_to_string('seguridad_usuarios/roles_pdf.html', {'roles': roles, **filtros})
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="reporte_roles.pdf"'
+    status = pisa.CreatePDF(html, dest=response)
+    if status.err:
+        return HttpResponse('Error generando PDF', status=500)
+    return response
 
 @revisar_permiso('seguridad_usuarios.detallar_rol')
 def detalle_rol(request, pk):
     rol = get_object_or_404(Rol, id=pk)
-    return render(request, 'seguridad_usuarios/detalle_rol.html', {'rol': rol})
+    return render(request, 'seguridad_usuarios/detalle_rol.html', {
+        'rol': rol,
+        'en_uso': rol.esta_en_uso,
+        'total_cargos': rol.cargos.count(),
+        'total_usuarios': rol.usuarios.count(),
+    })
 
 @revisar_permiso('seguridad_usuarios.inactivar_rol')
 def inactivar_rol(request, pk):
@@ -758,14 +810,18 @@ def activar_rol(request, pk):
 @revisar_permiso('seguridad_usuarios.eliminar_rol')
 def eliminar_rol(request, pk):
     rol = get_object_or_404(Rol, id=pk)
+    en_uso = rol.esta_en_uso
     if request.method == 'POST':
-        if rol.usuarios.exists():
-            messages.error(request, 'No se puede eliminar un rol que ya ha sido asignado a usuarios.')
+        if en_uso:
+            messages.error(
+                request,
+                'No se puede eliminar un rol asignado a cargos o usuarios. Solo puede inactivarlo.',
+            )
             return redirect('detalle_rol', pk=pk)
         rol.delete()
         messages.success(request, 'Rol eliminado correctamente.')
         return redirect('lista_roles')
-    return render(request, 'seguridad_usuarios/eliminar_rol.html', {'rol': rol})
+    return render(request, 'seguridad_usuarios/eliminar_rol.html', {'rol': rol, 'en_uso': en_uso})
 
 
 # --------------------------------------------------------------------------
@@ -914,36 +970,98 @@ def perfil_usuario(request, empleado_id):
         messages.error(request, "Ocurrió un error al cargar el perfil del usuario.")
         return redirect('home')
     
+def _obtener_perfiles_filtrados(request):
+    """Devuelve el queryset filtrado y los filtros aplicados."""
+    perfiles = (
+        UsuarioPerfil.objects
+        .select_related('user', 'empleado', 'empleado__cargo', 'empleado__sucursal')
+        .prefetch_related('roles', 'empleado__cargo__roles')
+    )
+
+    username = (request.GET.get('username') or '').strip()
+    documento_identidad = (request.GET.get('documento_identidad') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    rol_id = (request.GET.get('rol_id') or '').strip()
+
+    if username:
+        perfiles = perfiles.filter(user__username__icontains=username)
+    if documento_identidad:
+        perfiles = perfiles.filter(empleado__documento_identidad__icontains=documento_identidad)
+    if estado in ('ACTIVO', 'True'):
+        perfiles = perfiles.filter(user__is_active=True)
+    elif estado in ('INACTIVO', 'False'):
+        perfiles = perfiles.filter(user__is_active=False)
+    if rol_id:
+        perfiles = perfiles.filter(Q(roles__id=rol_id) | Q(empleado__cargo__roles__id=rol_id)).distinct()
+
+    return perfiles.order_by('user__username'), {
+        'username': username,
+        'documento_identidad': documento_identidad,
+        'estado': estado,
+        'rol_id': rol_id,
+    }
+
+
 @revisar_permiso('seguridad_usuarios.listar_perfiles')
 def lista_perfiles(request):
-    """
-    Vista para listar todos los perfiles de usuario.
-    """
-    # Empezamos con todos los perfiles
-    perfiles = UsuarioPerfil.objects.all()
+    """Lista de perfiles de usuario con filtros y resumen."""
+    perfiles, filtros = _obtener_perfiles_filtrados(request)
 
-    # Obtenemos los parámetros de búsqueda desde la URL
-    username = request.GET.get('username', '').strip()
-    documento_identidad = request.GET.get('documento_identidad', '').strip()
-    estado = request.GET.get('estado', '')
+    return render(request, 'seguridad_usuarios/lista_perfiles.html', {
+        'perfiles': perfiles,
+        'roles': Rol.objects.order_by('nombre'),
+        'total_perfiles': perfiles.count(),
+        'total_activos': perfiles.filter(user__is_active=True).count(),
+        'total_inactivos': perfiles.filter(user__is_active=False).count(),
+        'total_con_empleado': perfiles.filter(empleado__isnull=False).count(),
+        'total_sin_empleado': perfiles.filter(empleado__isnull=True).count(),
+        'total_con_roles': perfiles.filter(roles__isnull=False).distinct().count(),
+        **filtros,
+    })
 
-    if request.method == 'GET': 
 
-        # 1. Filtro por Username
-        if username:
-            perfiles = perfiles.filter(user__username__icontains=username)
+@revisar_permiso('seguridad_usuarios.exportar_perfiles_csv')
+def exportar_perfiles_csv(request):
+    """Exporta el resumen de perfiles (con los filtros actuales) a CSV."""
+    perfiles, _ = _obtener_perfiles_filtrados(request)
 
-        # 2. Filtro por Documento
-        if documento_identidad:
-            perfiles = perfiles.filter(empleado__documento_identidad__icontains=documento_identidad)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="perfiles.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'Usuario', 'Email', 'Empleado', 'Documento', 'Cargo', 'Sucursal',
+        'Estado', 'Roles directos', 'Roles del cargo', 'Tema', 'Debe cambiar contraseña',
+    ])
+    for perfil in perfiles:
+        directos = ', '.join(r.nombre for r in perfil.roles.all()) or '-'
+        heredados = ', '.join(r.nombre for r in perfil.roles_asignados() if r not in perfil.roles.all()) or '-'
+        writer.writerow([
+            perfil.user.username,
+            perfil.user.email,
+            f'{perfil.empleado.nombre} {perfil.empleado.apellidos}'.strip() if perfil.empleado else '-',
+            perfil.empleado.documento_identidad if perfil.empleado else '-',
+            perfil.empleado.cargo.nombre if perfil.empleado and perfil.empleado.cargo else '-',
+            perfil.empleado.sucursal.nombre if perfil.empleado and perfil.empleado.sucursal else '-',
+            'Activo' if perfil.user.is_active else 'Inactivo',
+            directos,
+            heredados,
+            perfil.get_tema_display(),
+            'Sí' if perfil.debe_cambiar_contrasena else 'No',
+        ])
+    return response
 
-        # 3. Filtro por Estado (Combinando tus validaciones de 'ACTIVO'/'True')
-        if estado in ['ACTIVO', 'True']:
-            perfiles = perfiles.filter(user__is_active=True)
-        elif estado in ['INACTIVO', 'False']:
-            perfiles = perfiles.filter(user__is_active=False)
 
-    return render(request, 'seguridad_usuarios/lista_perfiles.html', {'perfiles': perfiles})
+@revisar_permiso('seguridad_usuarios.exportar_perfiles_pdf')
+def exportar_perfiles_pdf(request):
+    """Exporta el informe de perfiles (con los filtros actuales) a PDF."""
+    perfiles, filtros = _obtener_perfiles_filtrados(request)
+    html = render_to_string('seguridad_usuarios/perfiles_pdf.html', {'perfiles': perfiles, **filtros})
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="reporte_perfiles.pdf"'
+    status = pisa.CreatePDF(html, dest=response)
+    if status.err:
+        return HttpResponse('Error generando PDF', status=500)
+    return response
 
 @revisar_permiso('seguridad_usuarios.activar_usuario')
 def activar_usuario(request, pk):
@@ -1334,6 +1452,16 @@ permisos_iniciales_seguridad_usuarios = [
             'sector': 'Seguridad y Usuarios'
         },
         {
+            'codename': 'seguridad_usuarios.exportar_perfiles_csv',
+            'nombre': 'Exportar Perfiles a CSV',
+            'descripcion': 'Permite descargar el resumen de perfiles en CSV.'
+        },
+        {
+            'codename': 'seguridad_usuarios.exportar_perfiles_pdf',
+            'nombre': 'Exportar Perfiles a PDF',
+            'descripcion': 'Permite descargar el informe de perfiles en PDF.'
+        },
+        {
             'codename': 'seguridad_usuarios.crear_usuario_para_empleado',
             'nombre': 'Crear usuario para empleado',
             'descripcion': 'Permite crear un usuario y perfil para un empleado.',
@@ -1348,3 +1476,90 @@ permisos_iniciales_seguridad_usuarios = [
     ]
 
     
+
+# --------------------------------------------------------------------------
+# Informes de empleados
+# --------------------------------------------------------------------------
+
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_sucursal')
+def reporte_empleados_por_sucursal(request):
+    """
+    Informe de empleados agrupados por sucursal: nombre, documento, cargo,
+    departamento, teléfono y estado, con conteos activos/inactivos.
+    """
+    return render(request, 'seguridad_usuarios/reporte_empleados_por_sucursal.html', _contexto_empleados_por_sucursal())
+
+
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_sucursal')
+def exportar_reporte_empleados_por_sucursal_pdf(request):
+    """Exporta el informe de empleados por sucursal a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'seguridad_usuarios/reporte_empleados_por_sucursal_pdf.html',
+        _contexto_empleados_por_sucursal(),
+        'reporte_empleados_por_sucursal.pdf',
+    )
+
+
+def _contexto_empleados_por_sucursal():
+    """Contexto compartido por el informe de empleados por sucursal y su PDF."""
+    empleados = (
+        Empleado.objects
+        .select_related('cargo', 'departamento', 'sucursal')
+        .order_by('sucursal__nombre', 'nombre')
+    )
+
+    grupos = []
+    for sucursal, emps in itertools.groupby(empleados, key=lambda e: e.sucursal):
+        lista = list(emps)
+        grupos.append({
+            'sucursal': sucursal,
+            'empleados': lista,
+            'activos': sum(1 for e in lista if e.estado),
+            'inactivos': sum(1 for e in lista if not e.estado),
+            'total': len(lista),
+        })
+
+    return {'grupos': grupos}
+
+
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_cargo')
+def reporte_empleados_por_cargo(request):
+    """
+    Informe de empleados agrupados por cargo y departamento, con
+    conteos activos/inactivos.
+    """
+    return render(request, 'seguridad_usuarios/reporte_empleados_por_cargo.html', _contexto_empleados_por_cargo())
+
+
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_cargo')
+def exportar_reporte_empleados_por_cargo_pdf(request):
+    """Exporta el informe de empleados por cargo a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'seguridad_usuarios/reporte_empleados_por_cargo_pdf.html',
+        _contexto_empleados_por_cargo(),
+        'reporte_empleados_por_cargo.pdf',
+    )
+
+
+def _contexto_empleados_por_cargo():
+    """Contexto compartido por el informe de empleados por cargo y su PDF."""
+    empleados = (
+        Empleado.objects
+        .select_related('cargo', 'cargo__departamento', 'sucursal')
+        .order_by('cargo__nombre', 'nombre')
+    )
+
+    grupos = []
+    for cargo, emps in itertools.groupby(empleados, key=lambda e: e.cargo):
+        lista = list(emps)
+        grupos.append({
+            'cargo': cargo,
+            'empleados': lista,
+            'activos': sum(1 for e in lista if e.estado),
+            'inactivos': sum(1 for e in lista if not e.estado),
+            'total': len(lista),
+        })
+
+    return {'grupos': grupos}

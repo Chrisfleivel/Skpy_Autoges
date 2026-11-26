@@ -48,18 +48,55 @@
                                 </div>
                             </div>
 
-                            <div class="form-section-title">Roles Asignados</div>
+                            <input type="hidden" name="empleado" value="{{ usuario_perfil.empleado.pk|default:'' }}">
+
+                            <div class="form-section-title">Preferencias</div>
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-6">
+                                    <label for="{{ form.tema.id_for_label }}" class="form-label">Tema de la interfaz</label>
+                                    <select class="form-select" id="{{ form.tema.id_for_label }}" name="{{ form.tema.name }}">
+                                        {% for value, label in form.tema.field.choices %}
+                                          <option value="{{ value }}"{% if form.tema.value == value %} selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    {% if form.tema.errors %}
+                                      <div class="text-danger small mt-1">{{ form.tema.errors|striptags }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="form-section-title">Roles directos (editables)</div>
                             <div class="row g-3 mb-4">
                                 <div class="col-12">
                                     <div class="border rounded p-3">
-                                        <div class="d-flex flex-wrap gap-2 mb-2">
-                                            {% for rol in usuario_perfil.roles_asignados %}
-                                                <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                                        <div class="row g-2">
+                                            {% for checkbox in form.roles %}
+                                            <div class="col-md-6 col-lg-4">
+                                                <div class="form-check d-flex align-items-start">
+                                                    {{ checkbox.tag }}
+                                                    <label class="form-check-label small ms-2" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+                                                </div>
+                                            </div>
                                             {% empty %}
-                                                <span class="text-muted">No hay roles asignados por cargo</span>
+                                            <div class="col-12 text-muted small">No hay roles disponibles.</div>
                                             {% endfor %}
                                         </div>
-                                        <div class="form-text text-muted">Los roles del usuario se heredan del cargo asociado al empleado.</div>
+                                        <div class="form-text text-muted mt-2">Se suman a los roles que el usuario hereda de su cargo.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-section-title">Roles del cargo (heredados, solo lectura)</div>
+                            <div class="row g-3 mb-4">
+                                <div class="col-12">
+                                    <div class="border rounded p-3">
+                                        <div class="d-flex flex-wrap gap-2">
+                                            {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                                                <span class="badge bg-info bg-opacity-10 text-info px-3 py-2">{{ rol.nombre }}</span>
+                                            {% empty %}
+                                                <span class="text-muted">El cargo del empleado no tiene roles asignados.</span>
+                                            {% endfor %}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

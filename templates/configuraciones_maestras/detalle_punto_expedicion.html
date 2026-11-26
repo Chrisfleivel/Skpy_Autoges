@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}Detalle del Punto de Expedición{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">{{ punto.nombre }}</h1>
+      <p class="text-muted mb-0">Detalle del punto de expedición y de los documentos emitidos desde él.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'lista_puntos_expedicion' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-2"></i>Volver
+      </a>
+      <a href="{% url 'editar_punto_expedicion' punto.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-pencil me-2"></i>Editar
+      </a>
+      <a href="{% url 'eliminar_punto_expedicion' punto.id %}" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash me-2"></i>Eliminar
+      </a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Datos del punto</h5>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4"><small class="text-muted">Empresa</small><div class="fw-semibold">{{ punto.empresa.nombre|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Sucursal</small><div class="fw-semibold">{{ punto.sucursal.nombre|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Timbrado</small><div class="fw-semibold font-monospace">{{ punto.timbrado }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Establecimiento</small><div class="fw-semibold font-monospace">{{ punto.establecimiento }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Punto de expedición</small><div class="fw-semibold font-monospace">{{ punto.punto_expedicion }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Prefijo fiscal</small><div class="fw-semibold font-monospace">{{ punto.prefijo }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Próximo número</small><div class="fw-semibold font-monospace">{{ punto.proximo_numero }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Últ número emitido</small><div class="fw-semibold font-monospace">{% if punto.secuencia_actual %}{{ punto.numero_secuencial_actual }}{% else %}—{% endif %}</div></div>
+        <div class="col-md-4"><small class="text-muted">Secuencia inicial / longitud</small><div class="fw-semibold font-monospace">{{ punto.secuencia_inicial }} / {{ punto.longitud_secuencial }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Inicio de vigencia</small><div class="fw-semibold">{{ punto.inicio_vigencia|date:"d/m/Y"|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Estado</small><div class="fw-semibold">
+          {% if punto.activo %}<span class="badge bg-success bg-opacity-10 text-success">Activo</span>{% else %}<span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>{% endif %}
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+      <h5 class="mb-0 fw-bold">Facturas emitidas</h5>
+      <span class="badge bg-primary bg-opacity-10 text-primary">{{ total_facturas }}</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Número</th>
+              <th class="border-0 fw-semibold">Cliente</th>
+              <th class="border-0 fw-semibold">Fecha de emisión</th>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for factura in facturas %}
+            <tr>
+              <td class="font-monospace">{{ factura.numero_factura }}</td>
+              <td>{{ factura.cliente }}</td>
+              <td>{{ factura.fecha_emision|date:"d/m/Y H:i" }}</td>
+              <td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ factura.get_estado_display }}</small></td>
+              <td class="text-end">{{ factura.total|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">Este punto no ha emitido facturas todavía.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

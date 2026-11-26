@@ -154,11 +154,17 @@ class ProveedorForm(forms.ModelForm):
             'apellidos',
             'documento_identidad',
             'ruc',
+            'pais',
+            'tax_id',
             'direccion',
             'telefono',
             'email',
             'contacto',
+            'banco',
+            'cuenta_bancaria',
+            'swift',
             'estado',
+            'activo',
         ]
         widgets = {
             'tipo_persona': forms.Select(attrs={'class': 'form-select'}),
@@ -167,11 +173,17 @@ class ProveedorForm(forms.ModelForm):
             'apellidos': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Pérez'}),
             'documento_identidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Cédula o pasaporte'}),
             'ruc': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 80012345-6'}),
+            'pais': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Corea del Sur'}),
+            'tax_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'ID fiscal del exterior'}),
             'direccion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Dirección en Corea del Sur o Paraguay'}),
             'telefono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. +595981234567'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Ej. contacto@proveedor.com'}),
             'contacto': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Contacto principal'}),
+            'banco': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Banco Nacional'}),
+            'cuenta_bancaria': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nº de cuenta / IBAN'}),
+            'swift': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. ABCDUS33'}),
             'estado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def clean(self):
@@ -201,6 +213,10 @@ class ProveedorForm(forms.ModelForm):
             if len(digits) not in (10, 11, 13):
                 self.add_error('ruc', 'El RUC debe contener entre 10 y 13 dígitos numéricos.')
             cleaned_data['ruc'] = digits
+
+        banco = (cleaned_data.get('banco') or '').strip()
+        if (cleaned_data.get('cuenta_bancaria') or cleaned_data.get('swift')) and not banco:
+            self.add_error('banco', 'Indique el banco si carga cuenta bancaria o SWIFT.')
 
         return cleaned_data
 
@@ -424,7 +440,7 @@ class OrdenPagoExteriorForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         Moneda.ensure_defaults()
         # La moneda es una FK, pero el documento maneja el código (USD, PYG...).
-        # `to_field_name` hace que el formulario_envíe y valide el código.
+        # `to_field_name` hace que el formulario envíe y valide el código.
         self.fields['moneda'].to_field_name = 'codigo'
         self.fields['moneda'].queryset = Moneda.objects.order_by('codigo')
         self.fields['moneda'].label_from_instance = lambda obj: f'{obj.codigo} - {obj.nombre}'

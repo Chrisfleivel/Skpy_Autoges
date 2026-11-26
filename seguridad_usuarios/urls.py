@@ -32,6 +32,8 @@ urlpatterns = [
 
     # Roles
     path('roles/', views.lista_roles, name='lista_roles'),
+    path('roles/exportar_csv/', views.exportar_roles_csv, name='exportar_roles_csv'),
+    path('roles/exportar_pdf/', views.exportar_roles_pdf, name='exportar_roles_pdf'),
     path('roles/crear/', views.agregar_rol, name='crear_rol'),
     path('roles/<int:pk>/', views.detalle_rol, name='detalle_rol'),
     path('roles/<int:pk>/editar/', views.editar_rol, name='editar_rol'),
@@ -52,6 +54,8 @@ urlpatterns = [
 
     # Perfiles
     path('perfil/', views.lista_perfiles, name='lista_perfiles'),
+    path('perfil/exportar_csv/', views.exportar_perfiles_csv, name='exportar_perfiles_csv'),
+    path('perfil/exportar_pdf/', views.exportar_perfiles_pdf, name='exportar_perfiles_pdf'),
     # perfil usuario para el admin
     path('perfil/e/<int:empleado_id>/', views.perfil_usuario, name='perfil_usuario'),
     path('perfil/e/<int:empleado_id>/editar/', views.editar_perfil_usuario, name='editar_perfil_usuario'),
@@ -66,4 +70,10 @@ urlpatterns = [
     path('empleados/<int:empleado_id>/crear_usuario/', views.crear_usuario_para_empleado, name='crear_usuario_para_empleado'),
 
     path('ajax/obtener_cargos/', views.obtener_cargos, name='obtener_cargos'),
+
+    # Informes de empleados
+    path('empleados/reporte/por_sucursal/', views.reporte_empleados_por_sucursal, name='reporte_empleados_por_sucursal'),
+    path('empleados/reporte/por_sucursal/exportar_pdf/', views.exportar_reporte_empleados_por_sucursal_pdf, name='exportar_reporte_empleados_por_sucursal_pdf'),
+    path('empleados/reporte/por_cargo/', views.reporte_empleados_por_cargo, name='reporte_empleados_por_cargo'),
+    path('empleados/reporte/por_cargo/exportar_pdf/', views.exportar_reporte_empleados_por_cargo_pdf, name='exportar_reporte_empleados_por_cargo_pdf'),
 ]

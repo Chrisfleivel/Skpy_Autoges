@@ -1,0 +1,102 @@
+{% if form.non_field_errors %}
+<div class="alert alert-danger" role="alert">
+  <strong>Revisá los datos:</strong>
+  {{ form.non_field_errors }}
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-12">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Remitente y documento</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'tipo_documento_remitente' or field.name == 'numero_documento_remitente' or field.name == 'remitente_nombre' or field.name == 'remitente_telefono' or field.name == 'remitente_direccion' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="col-12 mt-4">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Datos bancarios</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'forma_pago' or field.name == 'numero_cuenta' or field.name == 'banco_corresponsal' or field.name == 'banco_beneficiario' or field.name == 'pais_beneficiario' or field.name == 'cuenta_beneficiaria' or field.name == 'usuario_banco' or field.name == 'firmante' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="col-12 mt-4">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Beneficiario y operación</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'ordenante' or field.name == 'beneficiario' or field.name == 'motivo_transferencia' or field.name == 'concepto' or field.name == 'referencia_op' or field.name == 'numero_lote' or field.name == 'fecha_operacion' or field.name == 'hora_operacion' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="col-12 mt-4">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Importes</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'moneda' or field.name == 'importe_orden' or field.name == 'comision_orden' or field.name == 'cotizacion' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="col-12 mt-4">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Vínculos con la operación</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'factura' or field.name == 'embarque' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="col-12 mt-4">
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-1">Estado y documentación</h6>
+  </div>
+  {% for field in form %}
+    {% if field.name == 'estado' or field.name == 'archivo' %}
+    <div class="col-md-6">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  {% for field in form %}
+    {% if field.name == 'observaciones' %}
+    <div class="col-12">
+      <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>

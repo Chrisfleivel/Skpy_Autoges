@@ -3,39 +3,584 @@
 {% block title %}Detalle Sucursal{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">{{ sucursal.nombre }}</h4>
-            {% if sucursal.activa %}
-            <span class="badge bg-success">Activa</span>
+<div class="container-fluid py-4">
+
+  <!-- Encabezado -->
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-3">
+        <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+          <i class="bi bi-geo-alt fs-2 text-primary"></i>
+        </div>
+        <div>
+          <h1 class="h4 fw-bold mb-1">{{ sucursal.nombre }}</h1>
+          <p class="text-muted mb-0">
+            {% if sucursal.empresa %}
+              Sucursal de {{ sucursal.empresa.nombre }}
             {% else %}
-            <span class="badge bg-secondary">Inactiva</span>
+              Sucursal sin empresa asociada
             {% endif %}
+            · Fecha de creación: {{ sucursal.fecha_creacion|date:"d/m/Y H:i" }}
+            {% if sucursal.activa %}
+              · <span class="badge bg-success">Activa</span>
+            {% else %}
+              · <span class="badge bg-secondary">Inactiva</span>
+            {% endif %}
+          </p>
         </div>
-        <div class="card-body">
-            <p><strong>Dirección:</strong> {{ sucursal.direccion|default:'-' }}</p>
-            <p><strong>Teléfono:</strong> {{ sucursal.telefono|default:'-' }}</p>
-            <p><strong>Email:</strong> {{ sucursal.email|default:'-' }}</p>
-            <p><strong>Fecha de creación:</strong> {{ sucursal.fecha_creacion|date:"d/m/Y H:i" }}</p>
-            <p><strong>Empresas asociadas:</strong>
-                {% if sucursal.empresas.exists %}
-                    {% for empresa in sucursal.empresas.all %}
-                        {{ empresa.nombre }}{% if not forloop.last %}, {% endif %}
-                    {% endfor %}
-                {% else %}
-                    Sin empresas asociadas
-                {% endif %}
-            </p>
-            <p><strong>Cajas registradas:</strong>
-                {{ sucursal.cajas_operativas.count }}
-                <a href="{% url 'lista_cajas' sucursal.pk %}" class="btn btn-sm btn-outline-primary ms-2">Administrar cajas</a>
-            </p>
-        </div>
-        <div class="card-footer">
-            <a href="{% url 'editar_sucursal' sucursal.pk %}" class="btn btn-primary">Editar</a>
-            <a href="{% url 'lista_sucursales' %}" class="btn btn-secondary">Volver</a>
-        </div>
+      </div>
     </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <div class="d-flex flex-wrap gap-2 justify-content-end">
+        {% if user.is_superuser or 'lista_cajas' in permisos_simplificados %}
+        <a href="{% url 'lista_cajas' sucursal.pk %}" class="btn btn-outline-info">
+          <i class="bi bi-cash-coin me-2"></i>Administrar cajas
+        </a>
+        {% endif %}
+        <a href="{% url 'editar_sucursal' sucursal.pk %}" class="btn btn-primary">
+          <i class="bi bi-pencil me-2"></i>Editar
+        </a>
+        <a href="{% url 'lista_sucursales' %}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left me-2"></i>Volver
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarjetas KPI -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Empleados activos</div>
+            <div class="fs-4 fw-bold mb-1">{{ total_activos }}</div>
+            <div class="text-muted fs-7">de {{ total_empleados }}</div>
+          </div>
+          <i class="bi bi-people-fill text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Cajas abiertas</div>
+            <div class="fs-4 fw-bold mb-1">{{ total_abiertas }}</div>
+            <div class="text-muted fs-7">de {{ total_cajas }}</div>
+          </div>
+          <i class="bi bi-cash-coin text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Saldo en cajas</div>
+            <div class="fs-4 fw-bold mb-1">{{ saldo_cajas|default:'0' }}</div>
+            <div class="text-muted fs-7">solo abiertas</div>
+          </div>
+          <i class="bi bi-bank2 text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Puntos de expedición</div>
+            <div class="fs-4 fw-bold mb-1">{{ total_puntos }}</div>
+            <div class="text-muted fs-7">{{ total_puntos_activos }} activos</div>
+          </div>
+          <i class="bi bi-box-arrow-up text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Depósitos</div>
+            <div class="fs-4 fw-bold mb-1">{{ depositos|length }}</div>
+            <div class="text-muted fs-7">con stock</div>
+          </div>
+          <i class="bi bi-archive text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted fs-7">Talleres</div>
+            <div class="fs-4 fw-bold mb-1">{{ total_talleres }}</div>
+            <div class="text-muted fs-7">{{ total_talleres_activos }} activos</div>
+          </div>
+          <i class="bi bi-tools text-primary fs-2"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pestañas -->
+  <div class="card border-0 shadow-sm">
+    <ul class="nav nav-tabs card-header-tabs p-2 gap-1 flex-wrap align-items-center" id="sucursal-tabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-resumen" type="button" role="tab">Resumen</button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-empleados" type="button" role="tab">
+          Empleados <span class="badge bg-light ms-1 text-secondary">{{ total_empleados }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cajas" type="button" role="tab">
+          Cajas <span class="badge bg-light ms-1 text-secondary">{{ total_cajas }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-puntos" type="button" role="tab">
+          Puntos de expedición <span class="badge bg-light ms-1 text-secondary">{{ total_puntos }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-depositos" type="button" role="tab">
+          Depósitos y talleres <span class="badge bg-light ms-1 text-secondary">{{ depositos|length }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-actividad" type="button" role="tab">
+          Actividad <span class="badge bg-light ms-1 text-secondary">{{ total_pedidos }}</span>
+        </button>
+      </li>
+    </ul>
+    <div class="card-body">
+      <div class="tab-content">
+
+        <!-- Resumen -->
+        <div class="tab-pane fade show active" id="tab-resumen" role="tabpanel">
+          <div class="row g-4">
+            <div class="col-md-6">
+              <h5 class="mb-3">Datos de la sucursal</h5>
+              <div class="table-responsive">
+                <table class="table table-sm">
+                  <tbody>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Dirección</td>
+                      <td>{{ sucursal.direccion|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Teléfono</td>
+                      <td>{{ sucursal.telefono|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Email</td>
+                      <td>{{ sucursal.email|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Empresa</td>
+                      <td>{% if sucursal.empresa %}{{ sucursal.empresa.nombre }}{% else %}Sin empresa{% endif %}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Empresas asociadas</td>
+                      <td>{% if empresas %}{{ empresas|join:', ' }}{% else %}Sin empresas asociadas{% endif %}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Estado</td>
+                      <td>{% if sucursal.activa %}Activa{% else %}Inactiva{% endif %}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Empleado que modificó</td>
+                      <td>{{ usuario_modifico|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                      <td class="fw-semibold pe-3 text-nowrap">Fecha de creación</td>
+                      <td>{{ sucursal.fecha_creacion|date:"d/m/Y H:i" }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <h5 class="mb-3">Resumen</h5>
+              <div class="list-group list-group-flush border">
+                <div class="list-group-item d-flex justify-content-between align-items-center"><span>Empleados activos</span><span class="fw-bold">{{ total_activos }}</span></div>
+                <div class="list-group-item d-flex justify-content-between align-items-center"><span>Cajas</span><span class="fw-bold">{{ total_cajas }}</span></div>
+                <div class="list-group-item d-flex justify-content-between align-items-center"><span>Puntos de expedición</span><span class="fw-bold">{{ total_puntos }}</span></div>
+                <div class="list-group-item d-flex justify-content-between align-items-center"><span>Depósitos</span><span class="fw-bold">{{ depositos|length }}</span></div>
+                <div class="list-group-item d-flex justify-content-between align-items-center"><span>Talleres</span><span class="fw-bold">{{ total_talleres }}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empleados -->
+        <div class="tab-pane fade" id="tab-empleados" role="tabpanel">
+          <h5 class="mb-3">Empleados de {{ sucursal.nombre }}</h5>
+          {% if empleados %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Nombre</th>
+                  <th class="border-0 fw-semibold">Documento</th>
+                  <th class="border-0 fw-semibold">Cargo</th>
+                  <th class="border-0 fw-semibold">Departamento</th>
+                  <th class="border-0 fw-semibold">Teléfono</th>
+                  <th class="border-0 fw-semibold">Email</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for empleado in empleados %}
+                <tr>
+                  <td>{{ empleado.nombre }} {{ empleado.apellidos|default:'' }}</td>
+                  <td>{{ empleado.documento_identidad|default:'-' }}</td>
+                  <td>{{ empleado.cargo|default:'-' }}</td>
+                  <td>{{ empleado.departamento|default:'-' }}</td>
+                  <td>{{ empleado.telefono|default:'-' }}</td>
+                  <td>{{ empleado.email|default:'-' }}</td>
+                  <td>
+                    {% if empleado.estado %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                    {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    {% if user.is_superuser or 'detallar_empleado' in permisos_simplificados %}
+                    <a href="{% url 'detalle_empleado' empleado.pk %}" class="btn btn-sm btn-outline-primary" title="Ver detalles del empleado">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info mb-0">Esta sucursal no tiene empleados asignados.</div>
+          {% endif %}
+        </div>
+
+        <!-- Cajas -->
+        <div class="tab-pane fade" id="tab-cajas" role="tabpanel">
+          <h5 class="mb-3">Cajas de {{ sucursal.nombre }}</h5>
+          {% if cajas %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Nombre</th>
+                  <th class="border-0 fw-semibold">Tipo</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold">Saldo actual</th>
+                  <th class="border-0 fw-semibold">Empleado actual</th>
+                  <th class="border-0 fw-semibold">Fecha de apertura</th>
+                  <th class="border-0 fw-semibold text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for caja in cajas %}
+                <tr>
+                  <td>{{ caja.nombre }}</td>
+                  <td>{{ caja.get_tipo_display }}</td>
+                  <td>
+                    {% if caja.estado == 'abierta' %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Abierta</span>
+                    {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">Cerrada</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ caja.saldo_actual }}</td>
+                  <td>{{ caja.empleado_actual|default:'-' }}</td>
+                  <td>{{ caja.fecha_apertura|date:"d/m/Y H:i"|default:'-' }}</td>
+                  <td class="text-end">
+                    <a href="{% url 'detalle_caja' sucursal.pk caja.pk %}" class="btn btn-sm btn-outline-primary" title="Ver detalles de la caja">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay cajas registradas.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info mb-0">Esta sucursal no tiene cajas registradas.</div>
+          {% endif %}
+        </div>
+
+        <!-- Puntos de expedición -->
+        <div class="tab-pane fade" id="tab-puntos" role="tabpanel">
+          <h5 class="mb-3">Puntos de expedición de {{ sucursal.nombre }}</h5>
+          {% if puntos %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Nombre</th>
+                  <th class="border-0 fw-semibold">Timbrado</th>
+                  <th class="border-0 fw-semibold">Establecimiento</th>
+                  <th class="border-0 fw-semibold">Punto de expedición</th>
+                  <th class="border-0 fw-semibold">Próximo número</th>
+                  <th class="border-0 fw-semibold">Activo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for punto in puntos %}
+                <tr>
+                  <td>{{ punto.nombre }}</td>
+                  <td class="font-monospace">{{ punto.timbrado }}</td>
+                  <td class="font-monospace">{{ punto.establecimiento }}</td>
+                  <td class="font-monospace">{{ punto.punto_expedicion }}</td>
+                  <td class="font-monospace">{{ punto.proximo_numero }}</td>
+                  <td>
+                    {% if punto.activo %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Sí</span>
+                    {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">No</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay puntos de expedición.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info mb-0">Esta sucursal no tiene puntos de expedición.</div>
+          {% endif %}
+        </div>
+
+        <!-- Depósitos y talleres -->
+        <div class="tab-pane fade" id="tab-depositos" role="tabpanel">
+          <div class="row g-4">
+            <div class="col-md-6">
+              <h5 class="mb-3">Depósitos de {{ sucursal.nombre }}</h5>
+              {% if depositos %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="border-0 fw-semibold">Nombre</th>
+                      <th class="border-0 fw-semibold">Código</th>
+                      <th class="border-0 fw-semibold">Físico</th>
+                      <th class="border-0 fw-semibold">Repuestos</th>
+                      <th class="border-0 fw-semibold">Activo</th>
+                      <th class="border-0 fw-semibold text-end">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for deposito in depositos %}
+                    <tr>
+                      <td>{{ deposito.nombre }}</td>
+                      <td class="font-monospace">{{ deposito.codigo|default:'-' }}</td>
+                      <td>{{ deposito.total_fisico|default:'0' }}</td>
+                      <td>{{ deposito.total_repuestos }}</td>
+                      <td>
+                        {% if deposito.activo %}
+                        <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                        {% else %}
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end">
+                        <a href="{% url 'detalle_deposito' deposito.pk %}" class="btn btn-sm btn-outline-primary" title="Ver detalles del depósito">
+                          <i class="bi bi-eye"></i>
+                        </a>
+                      </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No hay depósitos.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <div class="alert alert-info mb-0">Esta sucursal no tiene depósitos.</div>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <h5 class="mb-3">Talleres de {{ sucursal.nombre }}</h5>
+              {% if talleres %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="border-0 fw-semibold">Nombre</th>
+                      <th class="border-0 fw-semibold">Encargado</th>
+                      <th class="border-0 fw-semibold">Activo</th>
+                      <th class="border-0 fw-semibold text-end">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for taller in talleres %}
+                    <tr>
+                      <td>{{ taller.nombre }}</td>
+                      <td>{{ taller.encargado|default:'-' }}</td>
+                      <td>
+                        {% if taller.activo %}
+                        <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                        {% else %}
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end">
+                        <a href="{% url 'detalle_taller' taller.pk %}" class="btn btn-sm btn-outline-primary" title="Ver detalles del taller">
+                          <i class="bi bi-eye"></i>
+                        </a>
+                      </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-4">No hay talleres.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <div class="alert alert-info mb-0">Esta sucursal no tiene talleres.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Actividad -->
+        <div class="tab-pane fade" id="tab-actividad" role="tabpanel">
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="card bg-primary bg-opacity-10 border-0">
+                <div class="card-body text-center">
+                  <div class="small text-muted">Facturado total</div>
+                  <div class="fs-4 fw-bold mb-1">{{ total_facturado }}</div>
+                  <div class="small text-muted">{% if total_facturado == 0 %}Sin facturas emitidas{% else %}(no anuladas){% endif %}</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="card bg-info bg-opacity-10 border-0">
+                <div class="card-body text-center">
+                  <div class="small text-muted">Saldo pendiente</div>
+                  <div class="fs-4 fw-bold mb-1">{{ total_saldo_pendiente }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="card bg-success bg-opacity-10 border-0">
+                <div class="card-body text-center">
+                  <div class="small text-muted">Cobrado</div>
+                  <div class="fs-4 fw-bold mb-1">{{ total_cobrado }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Últimas facturas -->
+          <h6 class="mb-3">Últimas facturas</h6>
+          {% if facturas %}
+          <div class="table-responsive mb-4">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Número</th>
+                  <th class="border-0 fw-semibold">Cliente</th>
+                  <th class="border-0 fw-semibold">Fecha de emisión</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold text-end">Saldo pendiente</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for factura in facturas %}
+                <tr>
+                  <td>{{ factura.numero_factura }}</td>
+                  <td>{{ factura.cliente }}</td>
+                  <td>{{ factura.fecha_emision|date:"d/m/Y H:i" }}</td>
+                  <td>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">{{ factura.get_estado_display }}</span>
+                  </td>
+                  <td class="text-end">{{ factura.saldo_pendiente }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No hay facturas emitidas.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info mb-4">No hay facturas emitidas.</div>
+          {% endif %}
+
+          <!-- Últimos cobros -->
+          <h6 class="mb-3">Últimos cobros</h6>
+          {% if cobros %}
+          <div class="table-responsive mb-4">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Factura</th>
+                  <th class="border-0 fw-semibold">Monto</th>
+                  <th class="border-0 fw-semibold">Fecha</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for cobro in cobros %}
+                <tr>
+                  <td>{{ cobro.factura.numero_factura }}</td>
+                  <td>{{ cobro.monto }}</td>
+                  <td>{{ cobro.fecha_hora|date:"d/m/Y H:i" }}</td>
+                  <td><span class="badge bg-success bg-opacity-10 text-success">{{ cobro.get_estado_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No hay cobros registrados.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info mb-4">No hay cobros registrados.</div>
+          {% endif %}
+
+          <!-- Últimos pedidos -->
+          <h6 class="mb-3">Últimos pedidos</h6>
+          {% if pedidos %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Cliente</th>
+                  <th class="border-0 fw-semibold">Fecha</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pedido in pedidos %}
+                <tr>
+                  <td>{{ pedido.cliente }}</td>
+                  <td>{{ pedido.fecha_pedido|date:"d/m/Y H:i" }}</td>
+                  <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ pedido.get_estado_display }}</span></td>
+                  <td class="text-end">{{ pedido.monto_total }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No hay pedidos.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info">No hay pedidos.</div>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}

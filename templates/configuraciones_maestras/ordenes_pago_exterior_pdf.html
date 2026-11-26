@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Órdenes de Pago Exterior (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    .totales { margin: 6px 0; font-size: 10px; }
+    .totales span { display: inline-block; margin-right: 10px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .num { text-align: right; }
+    .vacio { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Órdenes de Pago Exterior (PDF)</h1>
+  <p class="filtros">
+    Filtros: Buscar "{{ q|default:'-' }}" · Estado {{ estado|default:'Todos' }}
+    · Pago {{ pago|default:'Todos' }} · Moneda {{ moneda|default:'Todas' }}
+    · Desde {{ fecha_desde|default:'-' }} · Hasta {{ fecha_hasta|default:'-' }}
+  </p>
+  <div class="totales">
+    <span><strong>Total:</strong> {{ total_ordenes }}</span>
+    <span><strong>Pagadas:</strong> {{ total_registrados }}</span>
+    <span><strong>Pendientes:</strong> {{ total_pendientes }}</span>
+    {% for item in importes_por_moneda %}
+    <span><strong>{{ item.moneda__codigo }}:</strong> {{ item.total|floatformat:2 }} ({{ item.cantidad }})</span>
+    {% endfor %}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Referencia</th><th>Fecha</th><th>Beneficiario</th><th>Banco</th>
+        <th>Moneda</th><th class="num">Importe</th><th class="num">Comisión</th>
+        <th class="num">Total</th><th>Estado</th><th>Pago</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for orden in ordenes_pdf %}
+      <tr>
+        <td>{{ orden.referencia }}</td>
+        <td>{{ orden.fecha|date:'d/m/Y' }}</td>
+        <td>{{ orden.beneficiario }}</td>
+        <td>{{ orden.banco }}</td>
+        <td>{{ orden.moneda }}</td>
+        <td class="num">{{ orden.importe }}</td>
+        <td class="num">{{ orden.comision }}</td>
+        <td class="num">{{ orden.total }}</td>
+        <td>{{ orden.estado }}</td>
+        <td>{{ orden.pago }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="vacio">No se encontraron órdenes.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

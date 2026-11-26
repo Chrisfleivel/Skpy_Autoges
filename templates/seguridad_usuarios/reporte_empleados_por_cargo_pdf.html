@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Empleados por Cargo (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 13px; margin: 12px 0 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Empleados por cargo (PDF)</h1>
+  <table>
+    <thead><tr><th>Cargo</th><th>Departamento</th><th>Activos</th><th>Inactivos</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for grupo in grupos %}
+      <tr>
+        <td>{{ grupo.cargo|default:'Sin cargo' }}</td>
+        <td>{{ grupo.cargo.departamento|default:'-' }}</td>
+        <td>{{ grupo.activos }}</td><td>{{ grupo.inactivos }}</td><td>{{ grupo.total }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="vuoto">No se encontraron empleados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% for grupo in grupos %}
+  <h2>{{ grupo.cargo|default:'Sin cargo' }}</h2>
+  <table>
+    <thead><tr><th>Nombre</th><th>Apellidos</th><th>Sucursal</th><th>Documento</th><th>Estado</th></tr></thead>
+    <tbody>
+      {% for empleado in grupo.empleados %}
+      <tr>
+        <td>{{ empleado.nombre }}</td>
+        <td>{{ empleado.apellidos|default:'-' }}</td>
+        <td>{{ empleado.sucursal|default:'-' }}</td>
+        <td>{{ empleado.documento_identidad|default:'-' }}</td>
+        <td>{% if empleado.estado %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+</body>
+</html>

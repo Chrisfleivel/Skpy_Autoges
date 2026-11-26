@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Cajas (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .kpi { color: #6c757d; font-size: 11px; margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Cajas (PDF)</h1>
+  <p class="kpi">{% if sucursal %}Sucursal: {{ sucursal.nombre }} · {% endif %}Filtros: Buscar "{{ q|default:'-' }}" · Estado {{ estado|default:'Todos' }} · Total {{ total_cajas }} ({{ total_abiertas }} abiertas / {{ total_cerradas }} cerradas)</p>
+  <table>
+    <thead><tr><th>ID</th><th>Sucursal</th><th>Nombre</th><th>Tipo</th><th>Estado</th><th>Saldo inicial</th><th>Saldo actual</th><th>Empleado actual</th></tr></thead>
+    <tbody>{% for caja in cajas %}
+      <tr><td>{{ caja.id }}</td><td>{{ caja.sucursal.nombre|default:'-' }}</td><td>{{ caja.nombre }}</td><td>{{ caja.get_tipo_display }}</td><td>{{ caja.get_estado_display }}</td><td>{{ caja.saldo_inicial }}</td><td>{{ caja.saldo_actual }}</td><td>{{ caja.empleado_actual|default:'-' }}</td></tr>
+      {% empty %}
+<tr><td colspan="8" class="vuoto">Sin registros.</td></tr>
+      {% endfor %}
+</tbody>
+  </table>
+</body>
+</html>

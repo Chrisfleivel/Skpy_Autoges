@@ -3,92 +3,240 @@
 {% block title %}Órdenes de pago exterior{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h2 class="mb-1">Órdenes de pago exterior</h2>
-      <p class="text-muted mb-0">Liquidaciones y transferencias internacionales registradas.</p>
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-5">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-currency-exchange text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Órdenes de pago exterior</h1>
+          <p class="text-muted mb-0">Liquidaciones y transferencias internacionales registradas.</p>
+        </div>
+      </div>
     </div>
-    <a href="{% url 'agregar_orden_pago_exterior' %}" class="btn btn-primary shadow-sm">
-      <i class="bi bi-plus-circle-fill me-2"></i>Nueva orden
-    </a>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex flex-wrap justify-content-md-end gap-2">
+      <a href="{% url 'exportar_ordenes_pago_exterior_csv' %}?{{ request.GET.urlencode }}" class="btn btn-outline-info btn-sm shadow-sm" title="Descargar CSV">
+        <i class="bi bi-file-earmark-spreadsheet me-2"></i>CSV
+      </a>
+      <a href="{% url 'exportar_ordenes_pago_exterior_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm shadow-sm" title="Descargar PDF">
+        <i class="bi bi-file-earmark-pdf me-2"></i>PDF
+      </a>
+      <a href="{% url 'agregar_orden_pago_exterior' %}" class="btn btn-primary shadow-sm">
+        <i class="bi bi-plus-circle-fill me-2"></i>Nueva orden
+      </a>
+    </div>
   </div>
 
-  <div class="card shadow-sm border-0">
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Referencia</th>
-              <th>Beneficiario</th>
-              <th>Factura</th>
-              <th>Embarque</th>
-              <th>Moneda</th>
-              <th>Importe</th>
-              <th>Comisión</th>
-              <th>Total</th>
-              <th>Estado</th>
-              <th>Pago</th>
-              <th class="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for orden in ordenes %}
-            <tr>
-              <td>{{ orden.referencia_op|default:orden.id }}</td>
-              <td>{{ orden.beneficiario }}</td>
-              <td>
-                {% if orden.factura %}
-                  <a href="{% url 'detalle_factura_comercial' orden.factura.pk %}">{{ orden.factura.numero }}</a>
-                {% else %}
-                  <span class="text-muted">-</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if orden.embarque %}
-                  <a href="{% url 'detalle_embarque' orden.embarque.pk %}">
-                    {{ orden.embarque.referencia_interna|default:orden.embarque.pk }}
-                  </a>
-                {% else %}
-                  <span class="text-muted">-</span>
-                {% endif %}
-              </td>
-              <td>{{ orden.moneda.codigo }}</td>
-              <td>{{ orden.importe_orden }}</td>
-              <td>{{ orden.comision_orden }}</td>
-              <td>{{ orden.total_orden }}</td>
-              <td><span class="badge bg-secondary">{{ orden.get_estado_display }}</span></td>
-              <td>
-                {% if orden.pago_registrado %}
-                  <span class="badge bg-success">Registrado</span>
-                {% else %}
-                  <a href="{% url 'registrar_pago_orden_pago_exterior' orden.pk %}" class="btn btn-sm btn-outline-primary">
-                    Registrar pago
-                  </a>
-                {% endif %}
-              </td>
-              <td class="text-end">
-                <a href="{% url 'detalle_orden_pago_exterior' orden.pk %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
-                  <i class="bi bi-eye"></i>
-                </a>
-                <a href="{% url 'editar_orden_pago_exterior' orden.pk %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
-                  <i class="bi bi-pencil"></i>
-                </a>
-                <a href="{% url 'eliminar_orden_pago_exterior' orden.pk %}" class="btn btn-sm btn-outline-danger" title="Eliminar">
-                  <i class="bi bi-trash"></i>
-                </a>
-              </td>
-            </tr>
-            {% empty %}
-            <tr>
-              <td colspan="11" class="text-center py-4 text-muted">No hay órdenes de pago exterior registradas.</td>
-            </tr>
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-4">
+      <div class="d-flex align-items-center justify-content-between flex-column flex-md-row gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-funnel-fill text-primary fs-4"></i>
+          <h6 class="mb-0 fw-bold">Filtrar órdenes</h6>
+        </div>
+        <span class="text-muted small">Usa filtros para encontrar liquidaciones más rápido.</span>
+      </div>
+    </div>
+    <div class="card-body p-4">
+      <form method="get" action="{% url 'lista_ordenes_pago_exterior' %}" class="row g-3">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label fw-semibold">Buscar</label>
+          <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Referencia, beneficiario, ordenante, banco o lote">
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label fw-semibold">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in estados %}
+            <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
             {% endfor %}
-          </tbody>
-        </table>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label fw-semibold">Pago</label>
+          <select name="pago" class="form-select">
+            <option value="">Todos</option>
+            <option value="REGISTRADO" {% if pago == 'REGISTRADO' %}selected{% endif %}>Registrado</option>
+            <option value="PENDIENTE" {% if pago == 'PENDIENTE' %}selected{% endif %}>Pendiente</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label fw-semibold">Moneda</label>
+          <select name="moneda" class="form-select">
+            <option value="">Todas</option>
+            {% for item in monedas %}
+            <option value="{{ item.codigo }}" {% if moneda == item.codigo %}selected{% endif %}>{{ item.codigo }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6 d-flex align-items-end">
+          <button type="submit" class="btn btn-primary w-100">Buscar</button>
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label fw-semibold">Fecha desde</label>
+          <input type="date" name="fecha_desde" value="{{ fecha_desde }}" class="form-control">
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label fw-semibold">Fecha hasta</label>
+          <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" class="form-control">
+        </div>
+        <div class="col-lg-6 d-flex align-items-end">
+          <a href="{% url 'lista_ordenes_pago_exterior' %}" class="btn btn-outline-secondary">Limpiar filtros</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+            <div>
+              <h3 class="h5 fw-bold mb-1">Órdenes de pago exterior</h3>
+              <p class="text-muted mb-0">Resultados encontrados: <strong>{{ total_ordenes }}</strong></p>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge bg-primary bg-opacity-10 text-primary">Total: {{ total_ordenes }}</span>
+                <span class="badge bg-success bg-opacity-10 text-success">Pagadas: {{ total_registrados }}</span>
+                <span class="badge bg-warning bg-opacity-10 text-warning">Pendientes: {{ total_pendientes }}</span>
+                {% for item in importes_por_moneda %}
+                <span class="badge bg-secondary bg-opacity-10 text-secondary">
+                  {{ item.moneda__codigo }}: {{ item.total|floatformat:2 }} ({{ item.cantidad }})
+                </span>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="text-muted small">
+              {% if q or estado or pago or moneda or fecha_desde or fecha_hasta %}
+                Filtros activos
+              {% else %}
+                Sin filtros aplicados
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light text-center">
+                <tr>
+                  <th class="border-0 fw-semibold">Referencia</th>
+                  <th class="border-0 fw-semibold">Fecha</th>
+                  <th class="border-0 fw-semibold">Beneficiario</th>
+                  <th class="border-0 fw-semibold">Banco</th>
+                  <th class="border-0 fw-semibold">Moneda</th>
+                  <th class="border-0 fw-semibold text-end">Importe</th>
+                  <th class="border-0 fw-semibold text-end">Comisión</th>
+                  <th class="border-0 fw-semibold text-end">Total</th>
+                  <th class="border-0 fw-semibold">Estado</th>
+                  <th class="border-0 fw-semibold">Pago</th>
+                  <th class="border-0 fw-semibold text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for orden in ordenes %}
+                <tr>
+                  <td class="text-start">
+                    <a href="{% url 'detalle_orden_pago_exterior' orden.pk %}" class="text-decoration-none text-dark d-inline-flex align-items-center gap-2">
+                      <span class="fw-semibold">{{ orden.referencia_op|default:orden.id }}</span>
+                      <i class="bi bi-box-arrow-up-right text-primary small"></i>
+                    </a>
+                    {% if orden.numero_lote %}
+                    <div><small class="text-muted">Lote {{ orden.numero_lote }}</small></div>
+                    {% endif %}
+                  </td>
+                  <td>{{ orden.fecha_operacion|date:'d/m/Y' }}</td>
+                  <td class="text-start">
+                    {{ orden.beneficiario }}
+                    {% if orden.ordenante %}
+                    <div><small class="text-muted">{{ orden.ordenante }}</small></div>
+                    {% endif %}
+                  </td>
+                  <td class="text-start">{{ orden.banco_beneficiario.nombre|default:'-' }}</td>
+                  <td>{{ orden.moneda.codigo }}</td>
+                  <td class="text-end">{{ orden.importe_orden }}</td>
+                  <td class="text-end">{{ orden.comision_orden }}</td>
+                  <td class="text-end fw-semibold">{{ orden.total_orden }}</td>
+                  <td>
+                    {% if orden.estado == 'BORRADOR' %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'PENDIENTE' %}
+                    <span class="badge bg-warning bg-opacity-10 text-warning">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'APROBADA' %}
+                    <span class="badge bg-info bg-opacity-10 text-info">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'ENVIADA' %}
+                    <span class="badge bg-success bg-opacity-10 text-success">{{ orden.get_estado_display }}</span>
+                    {% else %}
+                    <span class="badge bg-danger bg-opacity-10 text-danger">{{ orden.get_estado_display }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if orden.pago_registrado %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Registrado</span>
+                    {% else %}
+                    <span class="badge bg-warning bg-opacity-10 text-warning">Pendiente</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="d-flex justify-content-end gap-1 flex-wrap">
+                      <a href="{% url 'detalle_orden_pago_exterior' orden.pk %}" class="btn btn-outline-primary btn-sm" title="Ver detalles">
+                        <i class="bi bi-eye"></i>
+                      </a>
+                      <a href="{% url 'editar_orden_pago_exterior' orden.pk %}" class="btn btn-outline-secondary btn-sm" title="Editar">
+                        <i class="bi bi-pencil"></i>
+                      </a>
+                      {% if not orden.pago_registrado %}
+                      <a href="{% url 'registrar_pago_orden_pago_exterior' orden.pk %}" class="btn btn-outline-success btn-sm" title="Registrar pago">
+                        <i class="bi bi-cash-coin"></i>
+                      </a>
+                      {% endif %}
+                      <a href="{% url 'eliminar_orden_pago_exterior' orden.pk %}" class="btn btn-outline-danger btn-sm" title="Eliminar">
+                        <i class="bi bi-trash"></i>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="11" class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    {% if q or estado or pago or moneda or fecha_desde or fecha_hasta %}
+                      No hay órdenes que coincidan con los filtros.
+                    {% else %}
+                      No hay órdenes de pago exterior registradas.
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </div>
+
+<style>
+.card {
+  border-radius: 1rem;
+}
+
+.table-hover tbody tr:hover {
+  background-color: rgba(13, 110, 253, 0.05);
+}
+
+.btn-outline-secondary {
+  border-color: #d1d5db;
+}
+
+@media (max-width: 767px) {
+  .card-body .row.g-3 > div {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+}
+</style>
 {% endblock %}

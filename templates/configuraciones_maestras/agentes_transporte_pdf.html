@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Agentes de Transporte (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Agentes de Transporte (PDF)</h1>
+  <p class="filtros">
+    Filtros: Nombre "{{ nombre|default:'-' }}" · País {{ pais|default:'Todos' }} ·
+    Servicio {{ tipo_servicio|default:'Todos' }} · Estado {{ estado|default:'Todos' }}
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre / Razón Social</th><th>RUC</th><th>País</th>
+        <th>Tipo Servicio</th><th>Especialidad</th><th>Registro</th><th>Lugar</th>
+        <th>Contacto</th><th>Email</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for agente in agentes %}
+      <tr>
+        <td>{{ agente.id }}</td>
+        <td>{{ agente.razon_social|default:agente.nombre }}</td>
+        <td>{{ agente.ruc|default:'-' }}</td>
+        <td>{{ agente.get_pais_operacion_display|default:'-' }}</td>
+        <td>{{ agente.get_tipo_servicio_display|default:'-' }}</td>
+        <td>{{ agente.get_tipo_carga_especialidad_display|default:'-' }}</td>
+        <td>{{ agente.registro_autoridad|default:'-' }}</td>
+        <td>{{ agente.lugar_operacion|default:'-' }}</td>
+        <td>{{ agente.contacto|default:'-' }}</td>
+        <td>{{ agente.email|default:'-' }}</td>
+        <td>{% if agente.estado %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="vuoto">No se encontraron agentes de transporte.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

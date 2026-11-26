@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block title %}Informe de Empleados por Sucursal{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-people-circle text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Empleados por sucursal</h1>
+      <p class="text-muted mb-0">Empleados registrados en cada sucursal con sus datos de contacto y estado.</p>
+          <a href="{% url 'exportar_reporte_empleados_por_sucursal_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Resumen por sucursal</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Sucursal</th>
+              <th class="border-0 fw-semibold text-end">Activos</th>
+              <th class="border-0 fw-semibold text-end">Inactivos</th>
+              <th class="border-0 fw-semibold text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for grupo in grupos %}
+            <tr>
+              <td>{{ grupo.sucursal.nombre|default:'Sin sucursal' }}</td>
+              <td class="text-end">{{ grupo.activos }}</td>
+              <td class="text-end">{{ grupo.inactivos }}</td>
+              <td class="text-end fw-bold">{{ grupo.total }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center py-4 text-muted">No se encontraron empleados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% for grupo in grupos %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold">{{ grupo.sucursal.nombre|default:'Sin sucursal' }}</h5>
+        <span class="badge bg-primary bg-opacity-10 text-primary">{{ grupo.total }} empleado(s) · {{ grupo.activos }} activos</span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Nombre</th>
+              <th class="border-0 fw-semibold">Documento</th>
+              <th class="border-0 fw-semibold">Cargo</th>
+              <th class="border-0 fw-semibold">Departamento</th>
+              <th class="border-0 fw-semibold">Sucursal</th>
+              <th class="border-0 fw-semibold">Teléfono</th>
+              <th class="border-0 fw-semibold">Email</th>
+              <th class="border-0 fw-semibold">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for empleado in grupo.empleados %}
+            <tr>
+              <td>{{ empleado.nombre }} {{ empleado.apellidos|default:'' }}</td>
+              <td>{{ empleado.documento_identidad|default:'-' }}</td>
+              <td>{{ empleado.cargo|default:'-' }}</td>
+              <td>{{ empleado.departamento|default:'-' }}</td>
+              <td>{{ empleado.sucursal|default:'-' }}</td>
+              <td>{{ empleado.telefono|default:'-' }}</td>
+              <td>{{ empleado.email|default:'-' }}</td>
+              <td>
+                {% if empleado.estado %}
+                <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                {% else %}
+                <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-3">No hay empleados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-4 text-muted">No se encontraron empleados en ninguna sucursal.</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

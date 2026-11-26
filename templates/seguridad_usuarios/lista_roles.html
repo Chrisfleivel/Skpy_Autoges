@@ -1,165 +1,214 @@
 {% extends 'base.html' %}
-
 {% load static %}
 
+{% block title %}Lista de Roles{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-4 {{ theme_class }}">
-  <div class="row">
-    <!-- SIDEBAR - FILTROS IZQUIERDA -->
-    <div class="col-lg-3 mb-4">
-      <div class="card shadow-sm filter-box {% if theme_class == 'theme-dark' %}bg-dark text-light border-secondary{% elif theme_class == 'theme-light' %}bg-white{% else %}bg-light{% endif %}">
-        <div class="card-body">
-          <h5 class="card-title mb-4 {% if theme_class == 'theme-dark' %}text-light{% else %}text-primary{% endif %} border-bottom border-2 pb-2">
-            <i class="bi bi-funnel"></i> Filtros
-          </h5>
-
-          <form method="get" id="filterForm">
-            <div class="mb-3">
-              <label class="form-label fw-bold {% if theme_class == 'theme-dark' %}text-light{% else %}text-dark{% endif %}" style="font-size: 0.9rem;">Nombre</label>
-              <div class="input-group">
-                <span class="input-group-text"><i class="bi bi-tag"></i></span>
-                <input type="text" name="nombre" class="form-control" placeholder="Nombre del rol" value="{{ request.GET.nombre }}" style="font-size: 0.9rem;">
-              </div>
-            </div>
-
-            <div class="mb-4">
-              <label class="form-label fw-bold {% if theme_class == 'theme-dark' %}text-light{% else %}text-dark{% endif %}" style="font-size: 0.9rem;">Estado</label>
-              <select name="estado" class="form-select" style="font-size: 0.9rem;">
-                <option value="">Todos</option>
-                <option value="ACTIVO" {% if request.GET.estado == 'ACTIVO' %}selected{% endif %}>Activos</option>
-                <option value="INACTIVO" {% if request.GET.estado == 'INACTIVO' %}selected{% endif %}>Inactivos</option>
-              </select>
-            </div>
-
-            <div class="d-grid gap-2">
-              <button type="submit" class="btn btn-success fw-bold" style="font-size: 0.9rem;">
-                <i class="bi bi-search"></i> Buscar
-              </button>
-              <a href="{% url 'lista_roles' %}" class="btn btn-secondary fw-bold" style="font-size: 0.9rem;">
-                <i class="bi bi-x-circle"></i> Limpiar
-              </a>
-            </div>
-          </form>
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-5">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-shield-check text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Roles</h1>
+          <p class="text-muted mb-0">Administra los roles del sistema, su estado y los permisos asignados.</p>
         </div>
       </div>
     </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex flex-wrap justify-content-md-end gap-2">
+      <a href="{% url 'exportar_roles_csv' %}?{{ request.GET.urlencode }}" class="btn btn-outline-info btn-sm shadow-sm d-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-spreadsheet"></i>CSV
+      </a>
+      <a href="{% url 'exportar_roles_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm shadow-sm d-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-pdf"></i>PDF
+      </a>
+      <a href="{% url 'crear_rol' %}" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
+        <i class="bi bi-plus-circle-fill"></i>Nuevo rol
+      </a>
+    </div>
+  </div>
 
-    <!-- CONTENIDO PRINCIPAL - RESULTADOS DERECHA -->
-    <div class="col-lg-9">
-      <div class="card shadow-sm results-card mb-4 {% if theme_class == 'theme-dark' %}bg-dark text-light border-secondary{% elif theme_class == 'theme-light' %}bg-white{% else %}bg-light{% endif %}">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 class="mb-0 {% if theme_class == 'theme-dark' %}text-light{% else %}text-dark{% endif %} border-bottom border-2 pb-2">
-              <i class="bi bi-shield-check"></i> Gestión de Roles
-            </h2>
-            <a href="{% url 'crear_rol' %}" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
-              <i class="bi bi-plus-circle-fill"></i>
-              <span class="d-none d-md-inline">Nuevo Rol</span>
-            </a>
+  <!-- Resumen -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Roles totales</div>
+            <div class="fs-4 fw-bold mb-1">{{ total_roles }}</div>
           </div>
-
-          <!-- Tabla -->
-          {% if roles %}
-            <div class="table-responsive shadow-sm rounded overflow-hidden">
-              <table class="table table-hover align-middle text-center mb-0">
-                <thead class="{% if theme_class == 'theme-dark' %}table-dark{% else %}bg-primary text-white{% endif %}">
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Descripción</th>
-                    <th>Estado</th>
-                    <th class="text-end">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for rol in roles %}
-                    <tr>
-                      <td>{{ rol.id }}</td>
-                      <td class="text-start">{{ rol.nombre }}</td>
-                      <td class="text-start">{{ rol.descripcion|truncatechars:50 }}</td>
-                      <td>
-                        {% if rol.estado %}
-                          <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
-                        {% else %}
-                          <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
-                        {% endif %}
-                      </td>
-                      <td class="text-end">
-                        <a href="{% url 'detalle_rol' rol.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
-                          <i class="bi bi-eye"></i>
-                        </a>
-                        <a href="{% url 'editar_rol' rol.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
-                          <i class="bi bi-pencil"></i>
-                        </a>
-                        {% if rol.estado %}
-                        <a href="{% url 'inactivar_rol' rol.id %}" class="btn btn-sm btn-outline-warning me-1" title="Inactivar">
-                          <i class="bi bi-slash-circle"></i>
-                        </a>
-                        {% else %}
-                        <a href="{% url 'activar_rol' rol.id %}" class="btn btn-sm btn-outline-success me-1" title="Activar">
-                          <i class="bi bi-check-circle"></i>
-                        </a>
-                        {% endif %}
-                        <a href="{% url 'eliminar_rol' rol.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar">
-                          <i class="bi bi-trash"></i>
-                        </a>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Resumen -->
-            <div class="mt-3 pt-3 border-top">
-              <p class="{% if theme_class == 'theme-dark' %}text-light{% else %}text-muted{% endif %}" style="font-size: 0.9rem; margin: 0;">
-                <strong>Total encontrados:</strong> {{ roles.count }} rol{{ roles.count|pluralize }}
-              </p>
-            </div>
-          {% else %}
-            <div class="alert alert-info {% if theme_class == 'theme-dark' %}alert-dark{% endif %}" style="margin-bottom: 0;">
-              <i class="bi bi-info-circle"></i> No se encontraron roles que coincidan con los filtros.
-            </div>
-          {% endif %}
+          <i class="bi bi-shield-check fs-2 text-primary"></i>
         </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Activos</div>
+            <div class="fs-4 fw-bold mb-1 text-success">{{ total_activos }}</div>
+          </div>
+          <i class="bi bi-check-circle fs-2 text-success"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Inactivos</div>
+            <div class="fs-4 fw-bold mb-1 text-secondary">{{ total_inactivos }}</div>
+          </div>
+          <i class="bi bi-slash-circle fs-2 text-secondary"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">En uso</div>
+            <div class="fs-4 fw-bold mb-1 text-info">{{ total_en_uso }}</div>
+            <div class="text-muted small">cargos o usuarios</div>
+          </div>
+          <i class="bi bi-person-check fs-2 text-info"></i>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Sin uso</div>
+            <div class="fs-4 fw-bold mb-1 text-warning">{{ total_sin_uso }}</div>
+            <div class="text-muted small">editables y eliminables</div>
+          </div>
+          <i class="bi bi-person-x fs-2 text-warning"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-4">
+      <div class="d-flex align-items-center justify-content-between flex-column flex-md-row gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-funnel-fill text-primary fs-4"></i>
+          <h6 class="mb-0 fw-bold">Filtrar roles</h6>
+        </div>
+        <span class="text-muted small">Usa filtros para encontrar roles más rápido.</span>
+      </div>
+    </div>
+    <div class="card-body p-4">
+      <form method="get" action="{% url 'lista_roles' %}" class="row g-3 align-items-end">
+        <div class="col-lg-5 col-md-6">
+          <label for="nombre" class="form-label fw-semibold">Buscar</label>
+          <input type="text" id="nombre" name="nombre" value="{{ nombre }}" class="form-control" placeholder="Nombre del rol">
+        </div>
+        <div class="col-lg-4 col-md-6">
+          <label for="estado" class="form-label fw-semibold">Estado</label>
+          <select id="estado" name="estado" class="form-select">
+            <option value="">Todos</option>
+            <option value="ACTIVO" {% if estado == 'ACTIVO' %}selected{% endif %}>Activos</option>
+            <option value="INACTIVO" {% if estado == 'INACTIVO' %}selected{% endif %}>Inactivos</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6 d-flex align-items-end gap-2">
+          <button type="submit" class="btn btn-primary w-100">Buscar</button>
+          <a href="{% url 'lista_roles' %}" class="btn btn-outline-secondary w-100">Limpiar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Resultados -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+        <div>
+          <h3 class="h5 fw-bold mb-1">Roles</h3>
+          <p class="text-muted mb-0">Resultados encontrados: <strong>{{ roles|length }}</strong></p>
+        </div>
+        <div class="text-muted small">
+          {% if nombre or estado %}Filtros activos{% else %}Sin filtros aplicados{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light text-center">
+            <tr>
+              <th class="border-0 fw-semibold">ID</th>
+              <th class="border-0 fw-semibold">Nombre</th>
+              <th class="border-0 fw-semibold">Descripción</th>
+              <th class="border-0 fw-semibold">Permisos</th>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold">En uso</th>
+              <th class="border-0 fw-semibold text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rol in roles %}
+            <tr>
+              <td class="text-center">{{ rol.id }}</td>
+              <td>
+                <a href="{% url 'detalle_rol' rol.id %}" class="text-decoration-none text-dark fw-semibold d-inline-flex align-items-center gap-2">
+                  {{ rol.nombre }}
+                  <i class="bi bi-box-arrow-up-right text-primary small"></i>
+                </a>
+              </td>
+              <td>{{ rol.descripcion|truncatechars:60|default:'-' }}</td>
+              <td class="text-center"><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ rol.total_permisos }}</span></td>
+              <td class="text-center">
+                {% if rol.estado %}
+                <span class="badge bg-success bg-opacity-10 text-success">Activo</span>
+                {% else %}
+                <span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if rol.total_cargos or rol.total_usuarios %}
+                  <span class="badge bg-info bg-opacity-10 text-info" title="{{ rol.total_cargos }} cargo(s) · {{ rol.total_usuarios }} usuario(s)">Sí</span>
+                  <small class="text-muted d-block">{{ rol.total_cargos }} cargo(s) · {{ rol.total_usuarios }} usuario(s)</small>
+                {% else %}
+                  <span class="badge bg-warning bg-opacity-10 text-warning">No</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex justify-content-end gap-1 flex-wrap">
+                  <a href="{% url 'detalle_rol' rol.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles"><i class="bi bi-eye"></i></a>
+                  {% if not rol.total_cargos and not rol.total_usuarios %}
+                    <a href="{% url 'editar_rol' rol.id %}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
+                    <a href="{% url 'eliminar_rol' rol.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></a>
+                  {% else %}
+                    <span class="text-muted small align-self-center" title="Un rol en uso no se puede editar ni eliminar; solo inactivar">Bloqueado</span>
+                  {% endif %}
+                  {% if rol.estado %}
+                    <a href="{% url 'inactivar_rol' rol.id %}" class="btn btn-sm btn-outline-warning" title="Inactivar"><i class="bi bi-slash-circle"></i></a>
+                  {% else %}
+                    <a href="{% url 'activar_rol' rol.id %}" class="btn btn-sm btn-outline-success" title="Activar"><i class="bi bi-check-circle"></i></a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">No se encontraron roles que coincidan con los filtros.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
 </div>
 
 <style>
-  .filter-box .form-control,
-  .filter-box .form-select {
-    border-radius: 0.75rem;
-  }
-
-  .filter-box .input-group-text {
-    background-color: rgba(0, 0, 0, 0.04);
-    border-color: var(--border-color);
-  }
-
-  .filter-box .form-label {
-    letter-spacing: 0.5px;
-  }
-
-  .results-card .table {
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-
-  .results-card .table thead th {
-    border-bottom-width: 2px;
-  }
-
-  .results-card .btn-info {
-    min-width: 2.5rem;
-  }
-
-  @media (max-width: 992px) {
-    .filter-box,
-    .results-card {
-      margin-bottom: 1rem;
-    }
-  }
+.card { border-radius: 1rem; }
+.table-hover tbody tr:hover { background-color: rgba(13, 110, 253, 0.05); }
 </style>
 {% endblock %}

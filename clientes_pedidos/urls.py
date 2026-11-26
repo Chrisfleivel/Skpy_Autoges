@@ -54,4 +54,8 @@ urlpatterns = [
     path('api/repuesto/<int:repuesto_id>/precio/', views.obtener_precio_repuesto, name='obtener_precio_repuesto'),
     path('api/vehiculo/<int:vehiculo_id>/precio/', views.obtener_precio_vehiculo, name='obtener_precio_vehiculo'),
     path('api/productos/buscar/', views.buscar_productos_api, name='buscar_productos_api'),
+
+    # Informes de pedidos
+    path('reportes/pedidos_pendientes/', views.reporte_pedidos_pendientes, name='reporte_pedidos_pendientes'),
+    path('reportes/pedidos_pendientes/exportar_pdf/', views.exportar_reporte_pedidos_pendientes_pdf, name='exportar_reporte_pedidos_pendientes_pdf'),
 ]

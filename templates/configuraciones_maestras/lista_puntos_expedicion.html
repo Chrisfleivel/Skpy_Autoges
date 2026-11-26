@@ -21,6 +21,12 @@
       </div>
     </div>
     <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <a href="{% url 'exportar_puntos_expedicion_csv' %}?{{ request.GET.urlencode }}" class="btn btn-outline-info btn-sm shadow-sm d-flex align-items-center gap-2" title="Descargar CSV">
+        <i class="bi bi-file-earmark-spreadsheet"></i>CSV
+      </a>
+      <a href="{% url 'exportar_puntos_expedicion_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm shadow-sm d-flex align-items-center gap-2" title="Descargar PDF">
+        <i class="bi bi-file-earmark-pdf"></i>PDF
+      </a>
       <a href="{% url 'agregar_punto_expedicion' %}" class="btn btn-primary">
         <i class="bi bi-plus-circle me-1"></i>Nuevo punto
       </a>
@@ -45,6 +51,35 @@
     </div>
   {% endif %}
 
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-4">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-funnel-fill text-primary fs-4"></i>
+        <h6 class="mb-0 fw-bold">Filtrar puntos de expedición</h6>
+      </div>
+    </div>
+    <div class="card-body p-4">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-7">
+          <label class="form-label fw-semibold">Buscar</label>
+          <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Nombre, timbrado, establecimiento, punto o sucursal">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="">Todos</option>
+            <option value="ACTIVO" {% if estado == 'ACTIVO' %}selected{% endif %}>Activos</option>
+            <option value="INACTIVO" {% if estado == 'INACTIVO' %}selected{% endif %}>Inactivos</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end gap-2">
+          <button type="submit" class="btn btn-primary w-100">Buscar</button>
+          <a href="{% url 'lista_puntos_expedicion' %}" class="btn btn-outline-secondary w-100">Limpiar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="card shadow-sm border-0">
     <div class="card-body p-0">
       <div class="table-responsive">
@@ -63,7 +98,7 @@
           <tbody>
             {% for punto in puntos %}
               <tr>
-                <td class="fw-semibold">{{ punto.nombre }}</td>
+                <td class="fw-semibold"><a href="{% url 'detalle_punto_expedicion' punto.id %}" class="text-decoration-none text-dark d-inline-flex align-items-center gap-2">{{ punto.nombre }}<i class="bi bi-box-arrow-up-right text-primary small"></i></a></td>
                 <td>{{ punto.sucursal.nombre|default:'—' }}</td>
                 <td class="font-monospace">{{ punto.prefijo }}</td>
                 <td class="font-monospace">{{ punto.proximo_numero }}</td>

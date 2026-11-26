@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+
+{% block title %}Informe de Pedidos Pendientes{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-clipboard2-check text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Pedidos pendientes</h1>
+      <p class="text-muted mb-0">Informe de los pedidos por estado en un periodo seleccionado.</p>
+          <a href="{% url 'exportar_reporte_pedidos_pendientes_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-3">
+      <label for="fecha_inicio" class="form-label fw-semibold">Fecha desde</label>
+      <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label for="fecha_hasta" class="form-label fw-semibold">Fecha hasta</label>
+      <input type="date" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label for="sucursal_id" class="form-label fw-semibold">Sucursal</label>
+      <select id="sucursal_id" name="sucursal_id" class="form-select">
+        <option value="">Todas las sucursales</option>
+        {% for sucursal in sucursales %}
+        <option value="{{ sucursal.pk }}"{% if sucursal_id == sucursal.pk|stringformat:"s" %} selected{% endif %}>{{ sucursal.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Pedidos totales</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_pedidos }}</div>
+            </div>
+            <i class="bi bi-receipt fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Pendientes (estados)</div>
+              <div class="fs-4 fw-bold mb-1 text-warning">{{ total_pendientes }}</div>
+            </div>
+            <i class="bi bi-hourglass-split fs-2 text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Resumen por estado</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold text-end">Cantidad</th>
+              <th class="border-0 fw-semibold text-end">Total estimado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pedidos_por_estado %}
+            <tr>
+              <td>{{ item.estado }}</td>
+              <td class="text-end">{{ item.cantidad }}</td>
+              <td class="text-end">{{ item.total|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center py-4 text-muted">No se encontraron pedidos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Pedidos pendientes</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">#</th>
+              <th class="border-0 fw-semibold">Cliente</th>
+              <th class="border-0 fw-semibold">Fecha</th>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold">Total estimado</th>
+              <th class="border-0 fw-semibold">Sucursal</th>
+              <th class="border-0 fw-semibold">Vendedor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pedido in pedidos_pendientes %}
+            <tr>
+              <td>{{ pedido.id }}</td>
+              <td>{{ pedido.cliente }}</td>
+              <td>{{ pedido.fecha_pedido|date:"d/m/Y"|default:'-' }}</td>
+              <td><small class="badge bg-warning bg-opacity-10 text-warning">{{ pedido.get_estado_display }}</small></td>
+              <td>{{ pedido.monto_total|default:'0' }}</td>
+              <td>{{ pedido.sucursal.nombre|default:'-' }}</td>
+              <td>{{ pedido.vendedor.nombre|default:'-' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center py-4 text-muted">No hay pedidos pendientes en el periodo.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

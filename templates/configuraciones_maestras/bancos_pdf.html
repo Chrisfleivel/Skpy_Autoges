@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Bancos (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Bancos (PDF)</h1>
+  <p class="filtros">
+    Filtros: Buscar "{{ q|default:'-' }}" · País {{ pais|default:'Todos' }} · Estado {{ estado|default:'Todos' }}
+    · Total {{ total_bancos }} ({{ total_activos }} activos / {{ total_inactivos }} inactivos)
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Código</th><th>Nombre</th><th>País</th>
+        <th>Dirección</th><th>SWIFT / BIC</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for banco in bancos_pdf %}
+      <tr>
+        <td>{{ banco.id }}</td>
+        <td>{{ banco.codigo }}</td>
+        <td>{{ banco.nombre }}</td>
+        <td>{{ banco.pais }}</td>
+        <td>{{ banco.direccion }}</td>
+        <td>{{ banco.swift }}</td>
+        <td>{% if banco.activo %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="vuoto">No se encontraron bancos.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

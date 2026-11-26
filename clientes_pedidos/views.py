@@ -6,19 +6,23 @@ from django.utils import timezone
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.db import OperationalError
-from django.db.models import Q, Sum
+from django.db.models import Q, Count, Sum
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from io import BytesIO
+from datetime import datetime, timedelta
 
 from .models import Cliente, Pedido, ItemPedido, ProductoBuscado, SeleccionProductoBuscado
-from configuraciones_maestras.models import Empresa, Moneda
+from configuraciones_maestras.models import Empresa, Moneda, Sucursal
 from django.db import OperationalError
 from inventario.models import Vehiculo, Repuesto
 from .forms import ClienteForm, ContactoClienteFormSet, PedidoForm, PedidoCreateForm, ItemPedidoFormSet, ProductoBuscadoFormSet, FacturaPedidoForm
 from seguridad_usuarios.decorators import revisar_permiso
+from seguridad_usuarios.models import Empleado
+from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_date, parse_datetime
 import unicodedata
 
 try:
@@ -512,11 +516,18 @@ def agregar_pedido(request):
 
 @revisar_permiso('clientes_pedidos.listar_pedidos') # Permiso 20
 def lista_pedidos(request):
-    pedidos = Pedido.objects.all()
-    search_query = request.GET.get('search_query')
-    fecha = request.GET.get('fecha')
-    estado = request.GET.get('estado')
-    tipo = request.GET.get('tipo')
+    """
+    Lista de pedidos: ordenados por fecha, paginados (50 por página) y
+    filtrables por sucursal, vendedor, fechas, estado y tipo.
+    """
+    pedidos = Pedido.objects.select_related('cliente', 'sucursal', 'vendedor')
+    search_query = (request.GET.get('search_query') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    tipo = (request.GET.get('tipo') or '').strip()
+    sucursal_id = (request.GET.get('sucursal_id') or '').strip()
+    vendedor_id = (request.GET.get('vendedor_id') or '').strip()
+    fecha_desde = (request.GET.get('fecha_desde') or '').strip()
+    fecha_hasta = (request.GET.get('fecha_hasta') or '').strip()
 
     if search_query:
         pedidos = pedidos.filter(
@@ -524,15 +535,30 @@ def lista_pedidos(request):
             | Q(cliente__nombre__icontains=search_query)
             | Q(cliente__apellidos__icontains=search_query)
             | Q(cliente__razon_social__icontains=search_query)
+            | Q(vendedor__nombre__icontains=search_query)
             | Q(items__vehiculo__nombre__icontains=search_query)
             | Q(items__repuesto__nombre__icontains=search_query)
         ).distinct()
+    if sucursal_id:
+        pedidos = pedidos.filter(sucursal_id=sucursal_id)
+    if vendedor_id:
+        pedidos = pedidos.filter(vendedor_id=vendedor_id)
     if estado:
         pedidos = pedidos.filter(estado=estado)
     if tipo:
         pedidos = pedidos.filter(tipo=tipo)
-    if fecha:
-        pedidos = pedidos.filter(fecha_pedido__date=fecha)
+    if fecha_desde and parse_date(fecha_desde):
+        pedidos = pedidos.filter(fecha_pedido__date__gte=fecha_desde)
+    if fecha_hasta and parse_date(fecha_hasta):
+        pedidos = pedidos.filter(fecha_pedido__date__lte=fecha_hasta)
+
+    pedidos = pedidos.order_by('-fecha_pedido', '-id')
+
+    paginator = Paginator(pedidos, 50)
+    try:
+        page = paginator.page(request.GET.get('page'))
+    except (PageNotAnInteger, EmptyPage):
+        page = paginator.page(1)
 
     total_general = pedidos.aggregate(total=Sum('monto_total'))['total'] or 0
     total_pedidos = pedidos.count()
@@ -540,13 +566,30 @@ def lista_pedidos(request):
     pedidos_en_proceso = pedidos.filter(estado='en_proceso').count()
     pedidos_cancelados = pedidos.filter(estado='cancelado').count()
 
+    filtros = request.GET.copy()
+    filtros.pop('page', None)
+    filtros_query = filtros.urlencode()
+
     return render(request, 'clientes_pedidos/lista_pedidos.html', {
-        'pedidos': pedidos,
+        'pedidos': page,
+        'resultados_encontrados': paginator.count,
         'total_general': total_general,
         'total_pedidos': total_pedidos,
         'pedidos_completados': pedidos_completados,
         'pedidos_en_proceso': pedidos_en_proceso,
         'pedidos_cancelados': pedidos_cancelados,
+        'search_query': search_query,
+        'estado': estado,
+        'tipo': tipo,
+        'sucursal_id': sucursal_id,
+        'vendedor_id': vendedor_id,
+        'fecha_desde': fecha_desde,
+        'fecha_hasta': fecha_hasta,
+        'estados': Pedido.ESTADO_PEDIDO,
+        'tipos': Pedido.TIPO_PEDIDO,
+        'sucursales': Sucursal.objects.order_by('nombre'),
+        'vendedores': Empleado.objects.order_by('nombre'),
+        'filtros_query': filtros_query,
     })
 
 
@@ -1339,9 +1382,84 @@ permisos_iniciales_clientes_pedidos = [
             'codename': 'clientes_pedidos.obtener_precio_vehiculo',
             'nombre': 'Obtener Precio de Vehículo',
             'descripcion': 'Permite obtener el precio de un vehículo.'
+        },
+        # Informes
+        {
+            'codename': 'clientes_pedidos.reporte_pedidos_pendientes',
+            'nombre': 'Informe de Pedidos Pendientes',
+            'descripcion': 'Permite ver el informe de pedidos pendientes según su estado en un periodo.'
         }
-        
-        
-        
-
     ]
+
+
+# --------------------------------------------------------------------------
+# Informes de pedidos
+# --------------------------------------------------------------------------
+
+def _fecha_informe(valor_raw, fecha_default):
+    """Parsea una fecha del GET; devuelve la default si no viene o es inválida."""
+    if valor_raw:
+        try:
+            return datetime.strptime(valor_raw, '%Y-%m-%d').date()
+        except ValueError:
+            pass
+    return fecha_default
+
+
+def _contexto_informe_pedidos_pendientes(request):
+    """Contexto compartido por el informe de pedidos y su PDF."""
+    fecha_inicio = _fecha_informe(request.GET.get('fecha_inicio'), timezone.localdate() - timedelta(days=6))
+    fecha_hasta = _fecha_informe(request.GET.get('fecha_hasta'), timezone.localdate())
+    sucursal_id = (request.GET.get('sucursal_id') or '').strip()
+
+    pedidos = (
+        Pedido.objects
+        .select_related('cliente', 'sucursal', 'vendedor')
+        .filter(fecha_pedido__date__gte=fecha_inicio, fecha_pedido__date__lte=fecha_hasta)
+    )
+    if sucursal_id:
+        pedidos = pedidos.filter(sucursal_id=sucursal_id)
+
+    pedidos_por_estado = list(
+        pedidos
+        .values('estado')
+        .annotate(cantidad=Count('id'), total=Sum('monto_total'))
+        .order_by('-cantidad', 'estado')
+    )
+
+    estados_pendientes = (
+        'pendiente', 'pendiente_aprovacion', 'espera_de_busqueda',
+        'buscando', 'seleccion_pendiente',
+    )
+    pedidos_pendientes = pedidos.filter(estado__in=estados_pendientes).order_by('-fecha_pedido', '-id')
+
+    return {
+        'fecha_inicio': fecha_inicio,
+        'fecha_hasta': fecha_hasta,
+        'sucursal_id': sucursal_id,
+        'sucursales': Sucursal.objects.order_by('nombre'),
+        'pedidos_por_estado': pedidos_por_estado,
+        'pedidos_pendientes': pedidos_pendientes,
+        'total_pedidos': pedidos.count(),
+        'total_pendientes': pedidos_pendientes.count(),
+    }
+
+
+@revisar_permiso('clientes_pedidos.reporte_pedidos_pendientes')
+def reporte_pedidos_pendientes(request):
+    """
+    Informe de los pedidos pendientes según su estado: rango de fechas
+    (fecha_inicio/fecha_hasta), filtro por sucursal y resumen por estado.
+    """
+    return render(request, 'clientes_pedidos/reporte_pedidos_pendientes.html', _contexto_informe_pedidos_pendientes(request))
+
+
+@revisar_permiso('clientes_pedidos.reporte_pedidos_pendientes')
+def exportar_reporte_pedidos_pendientes_pdf(request):
+    """Exporta el informe de pedidos pendientes a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'clientes_pedidos/reporte_pedidos_pendientes_pdf.html',
+        _contexto_informe_pedidos_pendientes(request),
+        'reporte_pedidos_pendientes.pdf',
+    )

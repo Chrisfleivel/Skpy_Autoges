@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Proveedores (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Proveedores (PDF)</h1>
+  <p class="filtros">
+    Filtros: Buscar "{{ q|default:'-' }}" · Tipo {{ tipo_persona|default:'Todos' }} ·
+    País {{ pais|default:'Todos' }} · Estado {{ estado|default:'Todos' }}
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre/Razón Social</th><th>Tipo</th><th>RUC</th><th>Tax ID</th>
+        <th>País</th><th>Contacto</th><th>Teléfono</th><th>Email</th><th>Banco</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for proveedor in proveedores %}
+      <tr>
+        <td>{{ proveedor.id }}</td>
+        <td>{{ proveedor.razon_social|default:proveedor.nombre|default:'-' }}</td>
+        <td>{{ proveedor.get_tipo_persona_display }}</td>
+        <td>{{ proveedor.ruc|default:'-' }}</td>
+        <td>{{ proveedor.tax_id|default:'-' }}</td>
+        <td>{{ proveedor.pais|default:'-' }}</td>
+        <td>{{ proveedor.contacto|default:'-' }}</td>
+        <td>{{ proveedor.telefono|default:'-' }}</td>
+        <td>{{ proveedor.email|default:'-' }}</td>
+        <td>{{ proveedor.banco|default:'-' }}</td>
+        <td>{% if proveedor.estado %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="vuoto">No se encontraron proveedores.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

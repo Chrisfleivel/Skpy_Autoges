@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Movimientos de Stock{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-arrow-left-right text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Reporte de Movimientos de Stock</h1>
+      <p class="text-muted mb-0">Entradas y salidas por depósito en el periodo seleccionado.</p>
+          <a href="{% url 'exportar_reporte_movimientos_stock_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Entradas</div>
+              <div class="fs-4 fw-bold mb-1 text-success">{{ entradas|default:'0' }}</div>
+            </div>
+            <i class="bi bi-box-arrow-in text-success fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Salidas</div>
+              <div class="fs-4 fw-bold mb-1 text-danger">{{ salidas|default:'0' }}</div>
+            </div>
+            <i class="bi bi-box-arrow-down text-danger fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-3">
+      <label for="fecha_desde" class="form-label fw-semibold">Fecha desde</label>
+      <input type="date" id="fecha_desde" name="fecha_desde" value="{{ fecha_desde|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label for="fecha_hasta" class="form-label fw-semibold">Fecha hasta</label>
+      <input type="date" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label for="deposito_id" class="form-label fw-semibold">Depósito</label>
+      <select id="deposito_id" name="deposito_id" class="form-select">
+        <option value="">Todos los depósitos</option>
+        {% for deposito in depositos %}
+        <option value="{{ deposito.pk }}"{% if deposito_id == deposito.pk|stringformat:"s" %} selected{% endif %}>{{ deposito.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+  </form>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Movimientos</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Fecha</th>
+              <th class="border-0 fw-semibold">Tipo</th>
+              <th class="border-0 fw-semibold">Repuesto</th>
+              <th class="border-0 fw-semibold">Depósito origen</th>
+              <th class="border-0 fw-semibold">Depósito destino</th>
+              <th class="border-0 fw-semibold text-end">Cantidad</th>
+              <th class="border-0 fw-semibold text-end">Saldo posterior</th>
+              <th class="border-0 fw-semibold">Motivo / Referencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mov in movimientos %}
+            <tr>
+              <td>{{ mov.fecha|date:"d/m/Y H:i" }}</td>
+              <td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ mov.get_tipo_display }}</small></td>
+              <td>{{ mov.repuesto.codigo_repuesto|default:'-' }}</td>
+              <td>{{ mov.deposito_origen|default:'-' }}</td>
+              <td>{{ mov.deposito_destino|default:'-' }}</td>
+              <td class="text-end">{{ mov.cantidad }}</td>
+              <td class="text-end">{{ mov.saldo_posterior|default:'-' }}</td>
+              <td>{{ mov.motivo }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center py-4 text-muted">No se encontraron movimientos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

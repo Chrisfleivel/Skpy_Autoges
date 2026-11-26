@@ -1,6 +1,10 @@
 # inventario/views.py
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Vehiculo, Repuesto, MantenimientoVehiculo, Deposito, UnidadMedida, MarcaVehiculo, TipoVehiculo, ModeloVehiculo, TipoTransmision, CategoriaRepuesto, Taller
+from .models import (
+    Vehiculo, Repuesto, MantenimientoVehiculo, Deposito, UnidadMedida, MarcaVehiculo,
+    TipoVehiculo, ModeloVehiculo, TipoTransmision, CategoriaRepuesto, Taller,
+    MovimientoStock,
+)
 from configuraciones_maestras.models import Moneda, Sucursal
 from django.contrib import messages
 from .forms import (
@@ -25,6 +29,7 @@ from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from seguridad_usuarios.decorators import requiere_privilegio
 from decimal import Decimal, InvalidOperation
+from datetime import datetime
 
 # Importar el decorador revisar_permiso
 from seguridad_usuarios.decorators import revisar_permiso
@@ -37,9 +42,11 @@ from .services import (
     deposito_de_sucursal,
     depositos_visibles,
     existencias_por_sucursal,
+    repuestos_bajo_minimo,
     sucursal_de_usuario,
     transferir,
 )
+from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 
 # --------------------------------------------------------------------------
 # Vistas para la gestión de Inventario
@@ -1445,6 +1452,200 @@ def eliminar_modelo_vehiculo(request, modelo_id):
     modelo.delete()
     return redirect('lista_modelos_vehiculos')
 
+# --------------------------------------------------------------------------
+# Reportes
+# --------------------------------------------------------------------------
+
+def _fecha_del_reporte(valor):
+    """Parsea una fecha en formato ISO del GET; None si está vacía o es inválida."""
+    if valor:
+        try:
+            return datetime.strptime(valor, '%Y-%m-%d').date()
+        except ValueError:
+            return None
+    return None
+
+
+def _contexto_reporte_inventario_general():
+    """Contexto compartido por el reporte de inventario y su PDF."""
+    depositos = (
+        Deposito.objects
+        .select_related('sucursal')
+        .annotate(
+            total_fisico=models.Sum('stocks__cantidad'),
+            total_repuestos=models.Count('stocks', distinct=True),
+        )
+        .order_by('nombre')
+    )
+    return {
+        'depositos': depositos,
+        'total_fisico': sum((d.total_fisico or 0) for d in depositos),
+        'repuestos_criticos': repuestos_bajo_minimo(),
+        'vehiculos_por_estado': (
+            Vehiculo.objects
+            .values('estado')
+            .annotate(cantidad=models.Count('id'), costo_total=models.Sum('costo_compra'))
+            .order_by('estado')
+        ),
+    }
+
+
+@revisar_permiso('inventario.reporte_inventario_general')
+def reporte_inventario_general(request):
+    """
+    Reporte general de inventario: stock físico por depósito, repuestos
+    a la baja y un resumen de vehículos por estado.
+    """
+    return render(request, 'inventario/reporte_inventario_general.html', _contexto_reporte_inventario_general())
+
+
+@revisar_permiso('inventario.reporte_inventario_general')
+def exportar_reporte_inventario_general_pdf(request):
+    """Exporta el reporte de inventario general a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'inventario/reporte_inventario_general_pdf.html',
+        _contexto_reporte_inventario_general(),
+        'reporte_inventario_general.pdf',
+    )
+
+
+@revisar_permiso('inventario.reporte_repuestos')
+def reporte_repuestos(request):
+    """
+    Reporte de repuestos: código, nombre, stock físico, mínimo y la
+    diferencia entre ambos.
+    """
+    return render(request, 'inventario/reporte_repuestos.html', _contexto_reporte_repuestos())
+
+
+def _contexto_reporte_repuestos():
+    """Contexto compartido por el reporte de repuestos y su PDF."""
+    repuestos = (
+        Repuesto.objects
+        .select_related('categoria', 'unidad_medida', 'proveedor')
+        .annotate(stock_fisico=models.Sum('stocks__cantidad'))
+        .order_by('codigo_repuesto')
+    )
+    return {'repuestos': repuestos}
+
+
+@revisar_permiso('inventario.reporte_repuestos')
+def exportar_reporte_repuestos_pdf(request):
+    """Exporta el reporte de repuestos a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'inventario/reporte_repuestos_pdf.html',
+        _contexto_reporte_repuestos(),
+        'reporte_repuestos.pdf',
+    )
+
+
+def _contexto_reporte_vehiculos(request):
+    """Contexto compartido por el reporte de vehículos y su PDF."""
+    fecha_inicio = _fecha_del_reporte(request.GET.get('fecha_inicio'))
+    fecha_hasta = _fecha_del_reporte(request.GET.get('fecha_hasta'))
+    estado = (request.GET.get('estado') or '').strip()
+    anio = (request.GET.get('anio') or '').strip()
+
+    vehiculos = (
+        Vehiculo.objects
+        .select_related('marca', 'modelo', 'proveedor')
+        .order_by('-fecha_ingreso', 'id')
+    )
+    if fecha_inicio:
+        vehiculos = vehiculos.filter(fecha_ingreso__date__gte=fecha_inicio)
+    if fecha_hasta:
+        vehiculos = vehiculos.filter(fecha_ingreso__date__lte=fecha_hasta)
+    if estado:
+        vehiculos = vehiculos.filter(estado=estado)
+    if anio:
+        vehiculos = vehiculos.filter(año=anio)
+
+    return {
+        'vehiculos': vehiculos,
+        'estado': estado,
+        'anio': anio,
+        'fecha_inicio': fecha_inicio,
+        'fecha_hasta': fecha_hasta,
+        'estados': [e for e, _label in Vehiculo.ESTADO_VEHICULO],
+    }
+
+
+@revisar_permiso('inventario.reporte_vehiculos')
+def reporte_vehiculos(request):
+    """
+    Reporte de vehículos del inventario con filtros de estado y rango de
+    fechas de ingreso (fecha_inicio/fecha_hasta) y año.
+    """
+    return render(request, 'inventario/reporte_vehiculos.html', _contexto_reporte_vehiculos(request))
+
+
+@revisar_permiso('inventario.reporte_vehiculos')
+def exportar_reporte_vehiculos_pdf(request):
+    """Exporta el reporte de vehículos a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'inventario/reporte_vehiculos_pdf.html',
+        _contexto_reporte_vehiculos(request),
+        'reporte_vehiculos.pdf',
+    )
+
+
+def _contexto_reporte_movimientos_stock(request):
+    """Contexto compartido por el reporte de movimientos y su PDF."""
+    fecha_desde = _fecha_del_reporte(request.GET.get('fecha_desde'))
+    fecha_hasta = _fecha_del_reporte(request.GET.get('fecha_hasta'))
+    deposito_id = (request.GET.get('deposito_id') or '').strip()
+
+    movimientos = (
+        MovimientoStock.objects
+        .select_related('repuesto', 'deposito_origen', 'deposito_destino')
+        .order_by('-fecha', '-id')
+    )
+    if fecha_desde:
+        movimientos = movimientos.filter(fecha__date__gte=fecha_desde)
+    if fecha_hasta:
+        movimientos = movimientos.filter(fecha__date__lte=fecha_hasta)
+    if deposito_id:
+        movimientos = movimientos.filter(
+            models.Q(deposito_origen_id=deposito_id) | models.Q(deposito_destino_id=deposito_id)
+        )
+
+    entradas = movimientos.filter(deposito_destino__isnull=False).aggregate(t=models.Sum('cantidad'))['t'] or 0
+    salidas = movimientos.filter(deposito_origen__isnull=False).aggregate(t=models.Sum('cantidad'))['t'] or 0
+
+    return {
+        'movimientos': movimientos,
+        'entradas': entradas,
+        'salidas': salidas,
+        'fecha_desde': fecha_desde,
+        'fecha_hasta': fecha_hasta,
+        'deposito_id': deposito_id,
+        'depositos': Deposito.objects.order_by('nombre'),
+    }
+
+
+@revisar_permiso('inventario.reporte_movimientos_stock')
+def reporte_movimientos_stock(request):
+    """
+    Reporte de movimientos de stock (entradas y salidas por depósito) por
+    periodo seleccionado (fecha_desde/fecha_hasta) y depósito.
+    """
+    return render(request, 'inventario/reporte_movimientos_stock.html', _contexto_reporte_movimientos_stock(request))
+
+
+@revisar_permiso('inventario.reporte_movimientos_stock')
+def exportar_reporte_movimientos_stock_pdf(request):
+    """Exporta el reporte de movimientos de stock a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'inventario/reporte_movimientos_stock_pdf.html',
+        _contexto_reporte_movimientos_stock(request),
+        'reporte_movimientos_stock.pdf',
+    )
+
+
 permisos_iniciales_inventario = [
     {
         'codename': 'inventario.listar_inventario',
@@ -1720,6 +1921,31 @@ permisos_iniciales_inventario = [
         'codename': 'inventario.eliminar_tipos_transmision',
         'nombre': 'Eliminar Tipos de Transmisión',
         'descripcion': 'Permite eliminar un tipo de transmisión del inventario.',
+        'sector': 'Inventario'
+    },
+    # Reportes
+    {
+        'codename': 'inventario.reporte_inventario_general',
+        'nombre': 'Reporte de Inventario General',
+        'descripcion': 'Permite ver el reporte general de inventario (stock por depósito, repuestos críticos y resumen de vehículos).',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_repuestos',
+        'nombre': 'Reporte de Repuestos',
+        'descripcion': 'Permite ver el reporte de repuestos (código, nombre, stock, mínimo y diferencia).',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_vehiculos',
+        'nombre': 'Reporte de Vehículos',
+        'descripcion': 'Permite ver el reporte de vehículos del inventario con filtros de estado y fechas.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.reporte_movimientos_stock',
+        'nombre': 'Reporte de Movimientos de Stock',
+        'descripcion': 'Permite ver el reporte de movimientos de stock (entradas y salidas) por periodo y depósito.',
         'sector': 'Inventario'
     },
 ]

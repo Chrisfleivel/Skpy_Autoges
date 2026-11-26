@@ -33,6 +33,7 @@ urlpatterns = [
     path('compras/', include('compras.urls')),
 
     path('cobranzas/', include('cobranzas.urls')),
+    path('ventas/', include('ventas.urls')),  # Incluir las URLs de la app ventas
     path('pedido_busqueda/', include('pedido_busqueda.urls')),
 
 

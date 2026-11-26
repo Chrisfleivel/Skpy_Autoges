@@ -48,6 +48,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_sucursales_csv',
+            'nombre': 'Exportar Sucursales a CSV',
+            'descripcion': 'Permite descargar el informe de sucursales en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_sucursales_pdf',
+            'nombre': 'Exportar Sucursales a PDF',
+            'descripcion': 'Permite descargar el informe de sucursales en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.agregar_sucursal',
             'nombre': 'Agregar Sucursal',
             'descripcion': 'Permite registrar nuevas Sucursales.',
@@ -79,6 +91,24 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_puntos_expedicion_csv',
+            'nombre': 'Exportar Puntos de Expedición a CSV',
+            'descripcion': 'Permite descargar el informe de puntos de expedición en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_puntos_expedicion_pdf',
+            'nombre': 'Exportar Puntos de Expedición a PDF',
+            'descripcion': 'Permite descargar el informe de puntos de expedición en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.detallar_punto_expedicion',
+            'nombre': 'Detalle de Punto de Expedición',
+            'descripcion': 'Permite ver el detalle de un punto de expedición y sus facturas.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.agregar_punto_expedicion',
             'nombre': 'Agregar Punto de Expedición',
             'descripcion': 'Permite registrar Puntos de Expedición con su timbrado, establecimiento y punto.',
@@ -101,6 +131,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'codename': 'configuraciones_maestras.lista_cajas',
             'nombre': 'Listar Cajas',
             'descripcion': 'Permite ver las cajas registradas de una Sucursal.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_cajas_csv',
+            'nombre': 'Exportar Cajas a CSV',
+            'descripcion': 'Permite descargar el informe de cajas en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_cajas_pdf',
+            'nombre': 'Exportar Cajas a PDF',
+            'descripcion': 'Permite descargar el informe de cajas en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -159,9 +201,27 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_proveedores_csv',
+            'nombre': 'Exportar Proveedores a CSV',
+            'descripcion': 'Permite descargar el resumen de proveedores en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_proveedores_pdf',
+            'nombre': 'Exportar Proveedores a PDF',
+            'descripcion': 'Permite descargar el informe de proveedores en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.detallar_proveedor',
             'nombre': 'Detalle de Proveedor',
             'descripcion': 'Permite ver el detalle de un Proveedor.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_ficha_proveedor_pdf',
+            'nombre': 'Exportar Ficha de Proveedor a PDF',
+            'descripcion': 'Permite descargar la ficha completa de un proveedor en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         # agentes de transporte
@@ -187,6 +247,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'codename': 'configuraciones_maestras.listar_agentes_transporte',
             'nombre': 'Listar Agentes de Transporte',
             'descripcion': 'Permite ver la lista de Agentes de Transporte registrados.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_agentes_transporte_csv',
+            'nombre': 'Exportar Agentes de Transporte a CSV',
+            'descripcion': 'Permite descargar el resumen de agentes de transporte en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_agentes_transporte_pdf',
+            'nombre': 'Exportar Agentes de Transporte a PDF',
+            'descripcion': 'Permite descargar el informe de agentes de transporte en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -294,6 +366,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_departamentos_csv',
+            'nombre': 'Exportar Departamentos a CSV',
+            'descripcion': 'Permite descargar el resumen de dependencias en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_departamentos_pdf',
+            'nombre': 'Exportar Departamentos a PDF',
+            'descripcion': 'Permite descargar el informe de dependencias en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.detallar_departamento',
             'nombre': 'Detalle de Departamento',
             'descripcion': 'Permite ver el detalle de un Departamento.',
@@ -336,6 +420,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_cargos_csv',
+            'nombre': 'Exportar Cargos a CSV',
+            'descripcion': 'Permite descargar el resumen de cargos en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_cargos_pdf',
+            'nombre': 'Exportar Cargos a PDF',
+            'descripcion': 'Permite descargar el informe de cargos en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.detallar_cargo',
             'nombre': 'Detalle de Cargo',
             'descripcion': 'Permite ver el detalle de un Cargo.',
@@ -375,6 +471,18 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'codename': 'configuraciones_maestras.listar_despachantes',
             'nombre': 'Listar Despachantes',
             'descripcion': 'Permite ver la lista de Despachantes registrados.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_despachantes_csv',
+            'nombre': 'Exportar Despachantes a CSV',
+            'descripcion': 'Permite descargar el resumen de despachantes en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_despachantes_pdf',
+            'nombre': 'Exportar Despachantes a PDF',
+            'descripcion': 'Permite descargar el informe de despachantes en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -422,9 +530,51 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.editar_banco',
+            'nombre': 'Editar Banco',
+            'descripcion': 'Permite modificar los datos de bancos existentes.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.eliminar_banco',
+            'nombre': 'Eliminar Banco',
+            'descripcion': 'Permite eliminar bancos del sistema.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.detallar_banco',
+            'nombre': 'Detalle de Banco',
+            'descripcion': 'Permite ver el detalle de un banco y sus órdenes de pago exterior.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_bancos_csv',
+            'nombre': 'Exportar Bancos a CSV',
+            'descripcion': 'Permite descargar el informe de bancos en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_bancos_pdf',
+            'nombre': 'Exportar Bancos a PDF',
+            'descripcion': 'Permite descargar el informe de bancos en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.lista_ordenes_pago_exterior',
             'nombre': 'Listar Órdenes de Pago Exterior',
             'descripcion': 'Permite ver la lista de órdenes de pago exterior.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_ordenes_pago_exterior_csv',
+            'nombre': 'Exportar Órdenes de Pago Exterior a CSV',
+            'descripcion': 'Permite descargar el informe de órdenes de pago exterior en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_ordenes_pago_exterior_pdf',
+            'nombre': 'Exportar Órdenes de Pago Exterior a PDF',
+            'descripcion': 'Permite descargar el informe de órdenes de pago exterior en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -455,6 +605,13 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'codename': 'configuraciones_maestras.registrar_pago_orden_exterior',
             'nombre': 'Registrar Pago de Orden de Pago Exterior',
             'descripcion': 'Permite registrar el pago al exterior a partir de una liquidación bancaria.',
+            'sector': 'Configuraciones Maestras'
+        },
+        # Informes
+        {
+            'codename': 'configuraciones_maestras.reporte_empresa',
+            'nombre': 'Informe de Estado de la Empresa',
+            'descripcion': 'Permite ver el informe de estado de la empresa (clientes, sucursales, empleados, vehículos, pedidos y facturas).',
             'sector': 'Configuraciones Maestras'
         }
 

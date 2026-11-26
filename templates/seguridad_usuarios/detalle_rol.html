@@ -13,7 +13,7 @@
                 <p class="mb-0 opacity-75">Información completa del rol y acciones disponibles.</p>
               </div>
               <div class="d-flex flex-wrap gap-2">
-                {% if not rol.utilizado %}
+                {% if not en_uso %}
                   <a href="{% url 'editar_rol' rol.id %}" class="btn btn-outline-light btn-sm">
                     <i class="bi bi-pencil-square me-1"></i> Editar
                   </a>
@@ -59,12 +59,15 @@
                     </dd>
                     <dt class="col-5 detail-term">Utilizado</dt>
                     <dd class="col-7 detail-value">
-                      {% if rol.usuarios.exists %}
+                      {% if en_uso %}
                         <span class="badge bg-info">Sí</span>
+                        <small class="text-muted d-block">{{ total_cargos }} cargo(s) · {{ total_usuarios }} usuario(s)</small>
                       {% else %}
                         <span class="badge bg-warning">No</span>
                       {% endif %}
                     </dd>
+                    <dt class="col-5 detail-term">Permisos asignados</dt>
+                    <dd class="col-7 detail-value">{{ rol.permisos.count }}</dd>
                     <dt class="col-5 detail-term">Fecha Creación</dt>
                     <dd class="col-7 detail-value">{{ rol.fecha_creacion|date:"d/m/Y H:i" }}</dd>
                     <dt class="col-5 detail-term">Fecha Modificación</dt>

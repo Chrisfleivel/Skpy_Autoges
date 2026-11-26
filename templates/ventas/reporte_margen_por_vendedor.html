@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Margen de Ganancia por Vendedor{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-graph-up-arrow text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Margen de ganancia por vendedor</h1>
+      <p class="text-muted mb-0">Total de ventas menos el costo de los repuestos en periodo seleccionado.</p>
+          <a href="{% url 'exportar_reporte_margen_por_vendedor_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-4">
+      <label for="fecha_inicio" class="form-label fw-semibold">Fecha desde</label>
+      <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4">
+      <label for="fecha_hasta" class="form-label fw-semibold">Fecha hasta</label>
+      <input type="date" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+  </form>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Margen por vendedor</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Vendedor</th>
+              <th class="border-0 fw-semibold text-end">Ventas</th>
+              <th class="border-0 fw-semibold text-end">Total</th>
+              <th class="border-0 fw-semibold text-end">Costo repuestos</th>
+              <th class="border-0 fw-semibold text-end">Margen (Gs.)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in detalle %}
+            <tr>
+              <td>{{ item.nombre }}</td>
+              <td class="text-end">{{ item.cantidad }}</td>
+              <td class="text-end">{{ item.total|default:'0' }}</td>
+              <td class="text-end">{{ item.costo|default:'0' }}</td>
+              <td class="text-end fw-bold text-{% if item.margen < 0 %}danger{% else %}success{% endif %}">{{ item.margen|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No hay ventas en el periodo seleccionado.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Estado de la Empresa{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-building text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Estado de la empresa</h1>
+      <p class="text-muted mb-0">Resumen de clientes, sucursales, empleados, vehículos, pedidos, facturas y cobros.</p>
+          <a href="{% url 'exportar_reporte_empresa_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-4">
+      <label for="fecha_inicio" class="form-label fw-semibold">Fecha desde</label>
+      <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4">
+      <label for="fecha_hasta" class="form-label fw-semibold">Fecha hasta</label>
+      <input type="date" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Clientes</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_clientes }}</div>
+            </div>
+            <i class="bi bi-people text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Sucursales</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_sucursales }}</div>
+            </div>
+            <i class="bi bi-geo-alt text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Empleados activos</div>
+              <div class="fs-4 fw-bold mb-1">{{ empleados_activos }}</div>
+              <div class="text-muted small">de {{ total_empleados }} totales</div>
+            </div>
+            <i class="bi bi-person-check text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Vehículos</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_vehiculos }}</div>
+            </div>
+            <i class="bi bi-car-front text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Pedidos</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_pedidos }}</div>
+            </div>
+            <i class="bi bi-receipt text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Facturas facturadas</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_facturas }}</div>
+              <div class="text-muted small">Saldo total: {{ total_facturado }}</div>
+            </div>
+            <i class="bi bi-file-earmark-text text-primary fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Cobrado</div>
+              <div class="fs-4 fw-bold mb-1">{{ monto_cobrado }}</div>
+              <div class="text-muted small">{{ total_cobros }} cobros registrados</div>
+            </div>
+            <i class="bi bi-cash-coin text-success fs-2"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Pedidos recientes</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0">#</th>
+              <th class="border-0">Cliente</th>
+              <th class="border-0">Fecha</th>
+              <th class="border-0">Estado</th>
+              <th class="border-0 text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pedido in pedidos_recientes %}
+            <tr>
+              <td>{{ pedido.id }}</td>
+              <td>{{ pedido.cliente }}</td>
+              <td>{{ pedido.fecha_pedido|date:"d/m/Y" }}</td>
+              <td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ pedido.get_estado_display }}</small></td>
+              <td class="text-end">{{ pedido.monto_total|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No hay pedidos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Facturas recientes</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0">Número</th>
+              <th class="border-0">Cliente</th>
+              <th class="border-0">Fecha de emisión</th>
+              <th class="border-0">Estado</th>
+              <th class="border-0 text-end">Total</th>
+              <th class="border-0 text-end">Saldo pendiente</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for factura in facturas_recientes %}
+            <tr>
+              <td class="font-monospace">{{ factura.numero_factura }}</td>
+              <td>{{ factura.cliente }}</td>
+              <td>{{ factura.fecha_emision|date:"d/m/Y H:i" }}</td>
+              <td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ factura.get_estado_display }}</small></td>
+              <td class="text-end">{{ factura.total|default:'0' }}</td>
+              <td class="text-end">{{ factura.saldo_pendiente|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center py-4 text-muted">No hay facturas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

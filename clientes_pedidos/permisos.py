@@ -231,5 +231,12 @@ def generar_permisos_iniciales_clientes_pedidos():
             'nombre': 'Obtener Precio de Vehículo',
             'descripcion': 'Permite obtener el precio de un vehículo.',
             'sector': 'Clientes y Pedidos'
+        },
+        # Informes
+        {
+            'codename': 'clientes_pedidos.reporte_pedidos_pendientes',
+            'nombre': 'Informe de Pedidos Pendientes',
+            'descripcion': 'Permite ver el informe de pedidos pendientes según su estado en un periodo.',
+            'sector': 'Clientes y Pedidos'
         }
     ]

@@ -1,14 +1,16 @@
 # configuraciones_maestras/views.py
+import csv
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.forms import inlineformset_factory
 from django.utils import timezone
 from decimal import Decimal
 
 from core.models import Moneda as MonedaFacade, TasaCambio as TasaCambioFacade
-from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, PuntoExpedicion, Sucursal
+from .models import Proveedor, ContactoProveedor, AgenteTransporte, DespachanteAduana, Despachante, TasaCambio, Departamento, Cargo, Moneda, Empresa, Banco, OrdenPagoExterior, PuntoExpedicion, Sucursal, Factura, Cobro
 from .forms import (
     EmpresaForm,
     SucursalForm,
@@ -36,9 +38,11 @@ from cobranzas.models import Caja as CajaOperativa, AperturaCaja as AperturaCaja
 from django.contrib.auth.decorators import login_required
 from django.utils.dateparse import parse_date
 from django.shortcuts import HttpResponse
+from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 
 # Importar modelos necesarios para registrar la compra
-from inventario.models import Repuesto
+from inventario.models import Repuesto, Vehiculo
+from seguridad_usuarios.models import Empleado
 from clientes_pedidos.models import Pedido, Cliente as ClientePedido, FacturaCompraProveedor
 
 ContactoProveedorFormSet = inlineformset_factory(
@@ -54,12 +58,135 @@ def home_maestras(request):
     return render(request, 'configuraciones_maestras/home_maestras.html')
 
 
-@revisar_permiso('configuraciones_maestras.lista_ordenes_pago_exterior')
-def lista_ordenes_pago_exterior(request):
+def _contexto_ordenes_pago(request):
+    """Órdenes de pago exterior filtradas, con totales del resultado."""
     ordenes = OrdenPagoExterior.objects.select_related(
         'moneda', 'banco_corresponsal', 'banco_beneficiario', 'factura', 'embarque',
-    ).all().order_by('-fecha_operacion', '-created_at')
-    return render(request, 'configuraciones_maestras/lista_ordenes_pago_exterior.html', {'ordenes': ordenes})
+    )
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    pago = (request.GET.get('pago') or '').strip().upper()
+    moneda_codigo = (request.GET.get('moneda') or '').strip().upper()
+    fecha_desde_texto = (request.GET.get('fecha_desde') or '').strip()
+    fecha_hasta_texto = (request.GET.get('fecha_hasta') or '').strip()
+
+    if q:
+        ordenes = ordenes.filter(
+            Q(referencia_op__icontains=q) | Q(beneficiario__icontains=q)
+            | Q(ordenante__icontains=q) | Q(numero_lote__icontains=q)
+            | Q(banco_corresponsal__nombre__icontains=q)
+            | Q(banco_beneficiario__nombre__icontains=q)
+        )
+    if estado in dict(OrdenPagoExterior.Estado.choices):
+        ordenes = ordenes.filter(estado=estado)
+    if pago == 'REGISTRADO':
+        ordenes = ordenes.filter(pago_exterior__isnull=False)
+    elif pago == 'PENDIENTE':
+        ordenes = ordenes.filter(pago_exterior__isnull=True)
+    if moneda_codigo:
+        ordenes = ordenes.filter(moneda__codigo=moneda_codigo)
+
+    fecha_desde = parse_date(fecha_desde_texto) if fecha_desde_texto else None
+    fecha_hasta = parse_date(fecha_hasta_texto) if fecha_hasta_texto else None
+    if fecha_desde:
+        ordenes = ordenes.filter(fecha_operacion__gte=fecha_desde)
+    if fecha_hasta:
+        ordenes = ordenes.filter(fecha_operacion__lte=fecha_hasta)
+
+    ordenes = ordenes.order_by('-fecha_operacion', '-created_at')
+    total_ordenes = ordenes.count()
+    total_registrados = ordenes.filter(pago_exterior__isnull=False).count()
+
+    return {
+        'ordenes': ordenes,
+        'total_ordenes': total_ordenes,
+        'total_registrados': total_registrados,
+        'total_pendientes': total_ordenes - total_registrados,
+        'importes_por_moneda': list(
+            ordenes.values('moneda__codigo', 'moneda__nombre')
+            .annotate(total=Sum('total_orden'), cantidad=Count('id'))
+            .order_by('moneda__codigo')
+        ),
+        'estados': OrdenPagoExterior.Estado.choices,
+        'monedas': Moneda.objects.order_by('codigo'),
+        'q': q,
+        'estado': estado,
+        'pago': pago,
+        'moneda': moneda_codigo,
+        'fecha_desde': fecha_desde_texto,
+        'fecha_hasta': fecha_hasta_texto,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.lista_ordenes_pago_exterior')
+def lista_ordenes_pago_exterior(request):
+    return render(
+        request,
+        'configuraciones_maestras/lista_ordenes_pago_exterior.html',
+        _contexto_ordenes_pago(request),
+    )
+
+
+@revisar_permiso('configuraciones_maestras.exportar_ordenes_pago_exterior_csv')
+def exportar_ordenes_pago_exterior_csv(request):
+    """Exporta las órdenes de pago exterior (con filtros) a CSV."""
+    contexto = _contexto_ordenes_pago(request)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="ordenes_pago_exterior.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'Referencia', 'Fecha', 'Beneficiario', 'Ordenante', 'Banco corresponsal',
+        'Banco beneficiario', 'País beneficiario', 'Moneda', 'Importe', 'Comisión',
+        'Total', 'Estado', 'Pago', 'Factura', 'Embarque', 'Lote',
+    ])
+    for orden in contexto['ordenes']:
+        writer.writerow([
+            orden.referencia_op or f'OP-{orden.pk}',
+            orden.fecha_operacion.strftime('%d/%m/%Y') if orden.fecha_operacion else '',
+            orden.beneficiario,
+            orden.ordenante or '',
+            orden.banco_corresponsal.nombre if orden.banco_corresponsal else '',
+            orden.banco_beneficiario.nombre if orden.banco_beneficiario else '',
+            orden.pais_beneficiario or '',
+            orden.moneda.codigo,
+            orden.importe_orden,
+            orden.comision_orden,
+            orden.total_orden,
+            orden.get_estado_display(),
+            'Registrado' if orden.pago_registrado else 'Pendiente',
+            orden.factura.numero if orden.factura else '',
+            orden.embarque.referencia_interna or '' if orden.embarque else '',
+            orden.numero_lote or '',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_ordenes_pago_exterior_pdf')
+def exportar_ordenes_pago_exterior_pdf(request):
+    """Exporta el informe de órdenes de pago exterior a PDF."""
+    contexto = _contexto_ordenes_pago(request)
+    contexto['ordenes_pdf'] = [
+        {
+            'referencia': orden.referencia_op or f'OP-{orden.pk}',
+            'fecha': orden.fecha_operacion,
+            'beneficiario': orden.beneficiario,
+            'banco': orden.banco_beneficiario.nombre if orden.banco_beneficiario else '-',
+            'moneda': orden.moneda.codigo,
+            'importe': orden.importe_orden,
+            'comision': orden.comision_orden,
+            'total': orden.total_orden,
+            'estado': orden.get_estado_display(),
+            'pago': 'Registrado' if orden.pago_registrado else 'Pendiente',
+        }
+        for orden in contexto['ordenes']
+    ]
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/ordenes_pago_exterior_pdf.html',
+        contexto,
+        'reporte_ordenes_pago_exterior.pdf',
+    )
 
 
 @revisar_permiso('configuraciones_maestras.agregar_orden_pago_exterior')
@@ -170,10 +297,121 @@ def registrar_pago_desde_liquidacion(request, pk):
     )
 
 
+PAISES_BANCO = {
+    'PY': 'Paraguay',
+    'KR': 'Corea del Sur',
+    'US': 'Estados Unidos',
+    'BR': 'Brasil',
+    'AR': 'Argentina',
+    'OT': 'Otro',
+}
+
+
+def _etiqueta_pais_banco(codigo):
+    """Nombre legible del país de un banco (el modelo guarda el código ISO)."""
+    if not codigo:
+        return '-'
+    return PAISES_BANCO.get(codigo.upper(), codigo.upper())
+
+
+def _contexto_bancos(request):
+    """Bancos filtrados por texto, país y estado, con totales del resultado."""
+    bancos = Banco.objects.all()
+
+    q = (request.GET.get('q') or '').strip()
+    pais = (request.GET.get('pais') or '').strip().upper()
+    estado = (request.GET.get('estado') or '').strip()
+
+    if q:
+        bancos = bancos.filter(
+            Q(codigo__icontains=q) | Q(nombre__icontains=q)
+            | Q(swift__icontains=q) | Q(direccion__icontains=q)
+        )
+    if pais:
+        bancos = bancos.filter(pais_codigo__iexact=pais)
+    if estado == 'ACTIVO':
+        bancos = bancos.filter(activo=True)
+    elif estado == 'INACTIVO':
+        bancos = bancos.filter(activo=False)
+
+    bancos = bancos.order_by('nombre')
+    total_bancos = bancos.count()
+    total_activos = bancos.filter(activo=True).count()
+
+    codigos_pais = (
+        Banco.objects.exclude(pais_codigo__isnull=True)
+        .exclude(pais_codigo='')
+        .values_list('pais_codigo', flat=True)
+        .distinct()
+    )
+    paises = [
+        {'codigo': codigo.upper(), 'nombre': _etiqueta_pais_banco(codigo)}
+        for codigo in sorted({c.upper() for c in codigos_pais})
+    ]
+
+    return {
+        'bancos': bancos,
+        'total_bancos': total_bancos,
+        'total_activos': total_activos,
+        'total_inactivos': total_bancos - total_activos,
+        'paises': paises,
+        'q': q,
+        'pais': pais,
+        'estado': estado,
+    }
+
+
 @revisar_permiso('configuraciones_maestras.lista_bancos')
 def lista_bancos(request):
-    bancos = Banco.objects.all().order_by('nombre')
-    return render(request, 'configuraciones_maestras/lista_bancos.html', {'bancos': bancos})
+    return render(request, 'configuraciones_maestras/lista_bancos.html', _contexto_bancos(request))
+
+
+@revisar_permiso('configuraciones_maestras.exportar_bancos_csv')
+def exportar_bancos_csv(request):
+    """Exporta los bancos (con los filtros actuales) a CSV."""
+    contexto = _contexto_bancos(request)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="bancos.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'Código', 'Nombre', 'País', 'Dirección', 'SWIFT / BIC', 'Estado', 'Creado el',
+    ])
+    for banco in contexto['bancos']:
+        writer.writerow([
+            banco.id,
+            banco.codigo or '',
+            banco.nombre,
+            _etiqueta_pais_banco(banco.pais_codigo),
+            banco.direccion or '',
+            banco.swift or '',
+            'Activo' if banco.activo else 'Inactivo',
+            banco.created_at.strftime('%d/%m/%Y') if banco.created_at else '',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_bancos_pdf')
+def exportar_bancos_pdf(request):
+    """Exporta el informe de bancos a PDF con los filtros actuales."""
+    contexto = _contexto_bancos(request)
+    contexto['bancos_pdf'] = [
+        {
+            'id': banco.id,
+            'codigo': banco.codigo or '-',
+            'nombre': banco.nombre,
+            'pais': _etiqueta_pais_banco(banco.pais_codigo),
+            'direccion': banco.direccion or '-',
+            'swift': banco.swift or '-',
+            'activo': banco.activo,
+        }
+        for banco in contexto['bancos']
+    ]
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/bancos_pdf.html',
+        contexto,
+        'reporte_bancos.pdf',
+    )
 
 
 @revisar_permiso('configuraciones_maestras.agregar_banco')
@@ -187,6 +425,55 @@ def agregar_banco(request):
     else:
         form = BancoForm()
     return render(request, 'configuraciones_maestras/agregar_banco.html', {'form': form})
+
+
+@revisar_permiso('configuraciones_maestras.editar_banco')
+def editar_banco(request, pk):
+    banco = get_object_or_404(Banco, pk=pk)
+    if request.method == 'POST':
+        form = BancoForm(request.POST, instance=banco)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Banco actualizado correctamente.')
+            return redirect('detalle_banco', pk=banco.pk)
+    else:
+        form = BancoForm(instance=banco)
+    return render(request, 'configuraciones_maestras/editar_banco.html', {'form': form, 'banco': banco})
+
+
+@revisar_permiso('configuraciones_maestras.detallar_banco')
+def detalle_banco(request, pk):
+    banco = get_object_or_404(Banco, pk=pk)
+    ordenes_corresponsal = (
+        banco.ordenes_pago_corresponsal.select_related('moneda').order_by('-fecha_operacion')
+    )
+    ordenes_beneficiario = (
+        banco.ordenes_pago_beneficiario.select_related('moneda').order_by('-fecha_operacion')
+    )
+    return render(request, 'configuraciones_maestras/detalle_banco.html', {
+        'banco': banco,
+        'pais_nombre': _etiqueta_pais_banco(banco.pais_codigo),
+        'ordenes_corresponsal': ordenes_corresponsal,
+        'ordenes_beneficiario': ordenes_beneficiario,
+        'total_corresponsal': ordenes_corresponsal.count(),
+        'total_beneficiario': ordenes_beneficiario.count(),
+    })
+
+
+@revisar_permiso('configuraciones_maestras.eliminar_banco')
+def eliminar_banco(request, pk):
+    banco = get_object_or_404(Banco, pk=pk)
+    if request.method == 'POST':
+        banco.delete()
+        messages.success(request, 'Banco eliminado correctamente.')
+        return redirect('lista_bancos')
+    return render(request, 'configuraciones_maestras/eliminar_banco.html', {
+        'banco': banco,
+        'total_ordenes': (
+            banco.ordenes_pago_corresponsal.count() + banco.ordenes_pago_beneficiario.count()
+        ),
+    })
+
 
 
 # CRUD Empresa
@@ -256,19 +543,66 @@ def eliminar_empresa(request, pk):
 
 
 # CRUD Sucursal
-@revisar_permiso('configuraciones_maestras.lista_sucursales')
-def lista_sucursales(request):
+def _contexto_sucursales(request):
     empresa_activa = Empresa.get_empresa_activa()
-    sucursales = Sucursal.objects.filter(empresa=empresa_activa).order_by('nombre') if empresa_activa else Sucursal.objects.none()
+    sucursales = (
+        Sucursal.objects.filter(empresa=empresa_activa).order_by('nombre')
+        if empresa_activa else Sucursal.objects.none()
+    )
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    if q:
+        sucursales = sucursales.filter(
+            Q(nombre__icontains=q) | Q(direccion__icontains=q)
+            | Q(telefono__icontains=q) | Q(email__icontains=q)
+        )
+    if estado == 'ACTIVO':
+        sucursales = sucursales.filter(activa=True)
+    elif estado == 'INACTIVO':
+        sucursales = sucursales.filter(activa=False)
+
     total_sucursales = sucursales.count()
     total_activas = sucursales.filter(activa=True).count()
-    total_inactivas = total_sucursales - total_activas
-    return render(request, 'configuraciones_maestras/lista_sucursales.html', {
+    return {
         'sucursales': sucursales,
         'total_sucursales': total_sucursales,
         'total_activas': total_activas,
-        'total_inactivas': total_inactivas,
-    })
+        'total_inactivas': total_sucursales - total_activas,
+        'q': q,
+        'estado': estado,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.lista_sucursales')
+def lista_sucursales(request):
+    return render(request, 'configuraciones_maestras/lista_sucursales.html', _contexto_sucursales(request))
+
+
+@revisar_permiso('configuraciones_maestras.exportar_sucursales_csv')
+def exportar_sucursales_csv(request):
+    contexto = _contexto_sucursales(request)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="sucursales.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['ID', 'Nombre', 'Dirección', 'Teléfono', 'Email', 'Estado'])
+    for sucursal in contexto['sucursales']:
+        writer.writerow([
+            sucursal.id, sucursal.nombre, sucursal.direccion or '',
+            sucursal.telefono or '', sucursal.email or '',
+            'Activa' if sucursal.activa else 'Inactiva',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_sucursales_pdf')
+def exportar_sucursales_pdf(request):
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/sucursales_pdf.html',
+        _contexto_sucursales(request),
+        'reporte_sucursales.pdf',
+    )
 
 
 @revisar_permiso('configuraciones_maestras.agregar_sucursal')
@@ -310,8 +644,91 @@ def editar_sucursal(request, pk):
 
 @revisar_permiso('configuraciones_maestras.detalles_sucursal')
 def detalle_sucursal(request, pk):
+    """
+    Detalle de la sucursal con empleados, cajas, puntos de expedición,
+    depósitos y talleres de la sucursal, y una pestaña de actividad.
+    """
     sucursal = get_object_or_404(Sucursal, pk=pk)
-    return render(request, 'configuraciones_maestras/detalle_sucursal.html', {'sucursal': sucursal})
+
+    perfil = getattr(request.user, 'perfil', None)
+    permisos_simplificados = set(perfil.permisos_simplificados()) if perfil else set()
+
+    # --- Empleados ---
+    empleados = sucursal.empleados.select_related('cargo', 'departamento').order_by('nombre')
+    total_empleados = empleados.count()
+    total_activos = empleados.filter(estado=True).count()
+    total_inactivos = total_empleados - total_activos
+
+    # --- Cajas operativas ---
+    cajas = sucursal.cajas_operativas.select_related('empleado_actual').order_by('nombre')
+    total_cajas = cajas.count()
+    total_abiertas = cajas.filter(estado='abierta').count()
+    saldo_cajas = cajas.filter(estado='abierta').aggregate(s=Sum('saldo_actual'))['s'] or 0
+
+    # --- Puntos de expedición ---
+    puntos = sucursal.puntos_expedicion.order_by('nombre')
+    total_puntos = puntos.count()
+    total_puntos_activos = puntos.filter(activo=True).count()
+
+    # --- Depósitos ---
+    depositos = (
+        sucursal.deposito_set
+        .annotate(
+            total_fisico=Sum('stocks__cantidad'),
+            total_repuestos=Count('stocks', distinct=True),
+        )
+        .order_by('nombre')
+    )
+
+    # --- Talleres ---
+    talleres = sucursal.talleres.select_related('encargado').order_by('nombre')
+    total_talleres = talleres.count()
+    total_talleres_activos = talleres.filter(activo=True).count()
+
+    # --- Actividad ---
+    facturas = sucursal.facturas.select_related('cliente', 'caja').order_by('-fecha_emision')[:5]
+    cobros = sucursal.cobros.select_related('factura').order_by('-fecha_hora')[:5]
+    pedidos = sucursal.pedidos.select_related('cliente', 'vendedor').order_by('-fecha_pedido')[:5]
+    total_facturado = (
+        sucursal.facturas.exclude(estado='ANULADA').aggregate(t=Sum('total'))['t'] or 0
+    )
+    total_saldo_pendiente = (
+        sucursal.facturas.exclude(estado='ANULADA').aggregate(t=Sum('saldo_pendiente'))['t'] or 0
+    )
+    total_cobrado = (
+        sucursal.cobros.filter(estado='COBRADO').aggregate(t=Sum('monto'))['t'] or 0
+    )
+    total_pedidos = sucursal.pedidos.count()
+
+    return render(request, 'configuraciones_maestras/detalle_sucursal.html', {
+        'sucursal': sucursal,
+        'empresas': sucursal.empresas.all(),
+        'usuario_modifico': sucursal.usuario_modifico,
+        'empleados': empleados,
+        'total_empleados': total_empleados,
+        'total_activos': total_activos,
+        'total_inactivos': total_inactivos,
+        'cajas': cajas,
+        'total_cajas': total_cajas,
+        'total_abiertas': total_abiertas,
+        'total_cerradas': total_cajas - total_abiertas,
+        'saldo_cajas': saldo_cajas,
+        'puntos': puntos,
+        'total_puntos': total_puntos,
+        'total_puntos_activos': total_puntos_activos,
+        'depositos': depositos,
+        'talleres': talleres,
+        'total_talleres': total_talleres,
+        'total_talleres_activos': total_talleres_activos,
+        'facturas': facturas,
+        'cobros': cobros,
+        'total_facturado': total_facturado,
+        'total_saldo_pendiente': total_saldo_pendiente,
+        'total_cobrado': total_cobrado,
+        'pedidos': pedidos,
+        'total_pedidos': total_pedidos,
+        'permisos_simplificados': permisos_simplificados,
+    })
 
 
 @revisar_permiso('configuraciones_maestras.eliminar_sucursal')
@@ -325,9 +742,7 @@ def eliminar_sucursal(request, pk):
 
 
 # CRUD Punto de Expedición
-@revisar_permiso('configuraciones_maestras.lista_puntos_expedicion')
-def lista_puntos_expedicion(request):
-    """Puntos de expedición de la empresa activa y su próximo número."""
+def _contexto_puntos_expedicion(request):
     empresa_activa = Empresa.get_empresa_activa()
     puntos = (
         PuntoExpedicion.objects.filter(empresa=empresa_activa)
@@ -336,11 +751,80 @@ def lista_puntos_expedicion(request):
         if empresa_activa
         else PuntoExpedicion.objects.none()
     )
-    return render(request, 'configuraciones_maestras/lista_puntos_expedicion.html', {
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    if q:
+        puntos = puntos.filter(
+            Q(nombre__icontains=q) | Q(timbrado__icontains=q)
+            | Q(establecimiento__icontains=q) | Q(punto_expedicion__icontains=q)
+            | Q(sucursal__nombre__icontains=q)
+        )
+    if estado == 'ACTIVO':
+        puntos = puntos.filter(activo=True)
+    elif estado == 'INACTIVO':
+        puntos = puntos.filter(activo=False)
+
+    return {
         'puntos': puntos,
         'empresa_activa': empresa_activa,
         'total_puntos': puntos.count(),
         'total_activos': puntos.filter(activo=True).count(),
+        'q': q,
+        'estado': estado,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.lista_puntos_expedicion')
+def lista_puntos_expedicion(request):
+    """Puntos de expedición de la empresa activa y su próximo número."""
+    return render(request, 'configuraciones_maestras/lista_puntos_expedicion.html', _contexto_puntos_expedicion(request))
+
+
+@revisar_permiso('configuraciones_maestras.exportar_puntos_expedicion_csv')
+def exportar_puntos_expedicion_csv(request):
+    contexto = _contexto_puntos_expedicion(request)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="puntos_expedicion.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'Nombre', 'Sucursal', 'Timbrado', 'Establecimiento', 'Punto',
+        'Prefijo', 'Próximo número', 'Último emitido', 'Estado', 'Inicio vigencia',
+    ])
+    for punto in contexto['puntos']:
+        writer.writerow([
+            punto.id, punto.nombre,
+            punto.sucursal.nombre if punto.sucursal else '-',
+            punto.timbrado, punto.establecimiento, punto.punto_expedicion,
+            punto.prefijo, punto.proximo_numero,
+            punto.numero_secuencial_actual if punto.secuencia_actual else '-',
+            'Activo' if punto.activo else 'Inactivo',
+            punto.inicio_vigencia.isoformat() if punto.inicio_vigencia else '',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_puntos_expedicion_pdf')
+def exportar_puntos_expedicion_pdf(request):
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/puntos_expedicion_pdf.html',
+        _contexto_puntos_expedicion(request),
+        'reporte_puntos_expedicion.pdf',
+    )
+
+
+@revisar_permiso('configuraciones_maestras.detallar_punto_expedicion')
+def detalle_punto_expedicion(request, pk):
+    """Detalle del punto de expedición y las facturas emitidas desde él."""
+    punto = get_object_or_404(
+        PuntoExpedicion.objects.select_related('empresa', 'sucursal'), pk=pk
+    )
+    facturas = punto.facturas.select_related('cliente').order_by('-fecha_emision')[:20]
+    return render(request, 'configuraciones_maestras/detalle_punto_expedicion.html', {
+        'punto': punto,
+        'facturas': facturas,
+        'total_facturas': punto.facturas.count(),
     })
 
 
@@ -495,35 +979,101 @@ def cerrar_caja_operativa(request, sucursal_pk, pk):
     })
 
 
-@revisar_permiso('configuraciones_maestras.lista_cajas')
-def todas_las_cajas(request):
-    """Acceso global a las cajas de todas las sucursales (punto de entrada del menú)."""
-    cajas = CajaOperativa.objects.select_related('sucursal').all().order_by('sucursal__nombre', 'nombre')
+def _contexto_cajas(request, sucursal_pk=None):
+    sucursal = get_object_or_404(Sucursal, pk=sucursal_pk) if sucursal_pk else None
+    cajas = (
+        sucursal.cajas_operativas.all().order_by('nombre')
+        if sucursal
+        else CajaOperativa.objects.select_related('sucursal').all().order_by('sucursal__nombre', 'nombre')
+    )
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    if q:
+        cajas = cajas.filter(Q(nombre__icontains=q) | Q(observaciones__icontains=q))
+    if estado == 'ABIERTA':
+        cajas = cajas.filter(estado='abierta')
+    elif estado == 'CERRADA':
+        cajas = cajas.filter(estado='cerrada')
+
     total_cajas = cajas.count()
     total_abiertas = cajas.filter(estado='abierta').count()
-    total_cerradas = total_cajas - total_abiertas
-    return render(request, 'configuraciones_maestras/todas_las_cajas.html', {
-        'cajas': cajas,
-        'total_cajas': total_cajas,
-        'total_abiertas': total_abiertas,
-        'total_cerradas': total_cerradas,
-    })
-
-
-@revisar_permiso('configuraciones_maestras.lista_cajas')
-def lista_cajas(request, sucursal_pk):
-    sucursal = get_object_or_404(Sucursal, pk=sucursal_pk)
-    cajas = sucursal.cajas_operativas.all().order_by('nombre')
-    total_cajas = cajas.count()
-    total_abiertas = cajas.filter(estado='abierta').count()
-    total_cerradas = total_cajas - total_abiertas
-    return render(request, 'configuraciones_maestras/lista_cajas.html', {
+    return {
         'sucursal': sucursal,
         'cajas': cajas,
         'total_cajas': total_cajas,
         'total_abiertas': total_abiertas,
-        'total_cerradas': total_cerradas,
+        'total_cerradas': total_cajas - total_abiertas,
+        'q': q,
+        'estado': estado,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.lista_cajas')
+def selector_cajas(request):
+    """Selector de sucursales para acceder a la vista de cajas por sucursal."""
+    empresa_activa = Empresa.get_empresa_activa()
+    sucursales = (
+        Sucursal.objects.filter(empresa=empresa_activa, activa=True)
+        .annotate(total_cajas=Count('cajas_operativas', distinct=True))
+        .order_by('nombre')
+        if empresa_activa
+        else Sucursal.objects.none()
+    )
+    return render(request, 'configuraciones_maestras/selector_cajas.html', {
+        'sucursales': sucursales,
+        'total_sucursales': sucursales.count(),
     })
+
+
+@revisar_permiso('configuraciones_maestras.lista_cajas')
+def todas_las_cajas(request):
+    """Acceso global a las cajas de todas las sucursales (punto de entrada del menú)."""
+    return render(request, 'configuraciones_maestras/todas_las_cajas.html', _contexto_cajas(request))
+
+
+@revisar_permiso('configuraciones_maestras.lista_cajas')
+def lista_cajas(request, sucursal_pk):
+    return render(request, 'configuraciones_maestras/lista_cajas.html', _contexto_cajas(request, sucursal_pk))
+
+
+@revisar_permiso('configuraciones_maestras.exportar_cajas_csv')
+def exportar_cajas_csv(request, sucursal_pk=None):
+    """Exporta las cajas de una sucursal (o todas) con los filtros actuales."""
+    contexto = _contexto_cajas(request, sucursal_pk)
+    response = HttpResponse(content_type='text/csv')
+    nombre = 'cajas.csv' if sucursal_pk else 'todas_las_cajas.csv'
+    response['Content-Disposition'] = f'attachment; filename="{nombre}"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'Sucursal', 'Nombre', 'Tipo', 'Estado', 'Saldo inicial', 'Saldo actual',
+        'Empleado actual', 'Apertura', 'Cierre',
+    ])
+    for caja in contexto['cajas']:
+        writer.writerow([
+            caja.sucursal.nombre if caja.sucursal else '-',
+            caja.nombre,
+            caja.get_tipo_display(),
+            caja.get_estado_display(),
+            caja.saldo_inicial,
+            caja.saldo_actual,
+            str(caja.empleado_actual) if caja.empleado_actual else '-',
+            caja.fecha_apertura.strftime('%d/%m/%Y %H:%M') if caja.fecha_apertura else '',
+            caja.fecha_cierre.strftime('%d/%m/%Y %H:%M') if caja.fecha_cierre else '',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_cajas_pdf')
+def exportar_cajas_pdf(request, sucursal_pk=None):
+    """PDF de cajas de una sucursal (o todas) con los filtros actuales."""
+    nombre = 'reporte_cajas.pdf' if sucursal_pk else 'reporte_todas_las_cajas.pdf'
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/cajas_pdf.html',
+        _contexto_cajas(request, sucursal_pk),
+        nombre,
+    )
 
 
 @revisar_permiso('configuraciones_maestras.agregar_caja')
@@ -664,18 +1214,63 @@ def eliminar_proveedor(request, pk):
         return redirect('lista_proveedores')
     return render(request, 'configuraciones_maestras/eliminar_proveedor.html', {'proveedor': proveedor})
 
-@revisar_permiso('configuraciones_maestras.detallar_proveedor')
-def detalle_proveedor(request, pk):
+def _contexto_detalle_proveedor(pk):
+    """Contexto compartido por el detalle del proveedor y su ficha PDF."""
     proveedor = get_object_or_404(Proveedor, pk=pk)
-    # Obtener repuestos asociados al proveedor para facilitar compras
-    repuestos = Repuesto.objects.filter(proveedor=proveedor).only('id', 'nombre', 'stock_actual', 'costo_compra')
+    # Relaciones del proveedor para enriquecer el detalle.
+    repuestos = Repuesto.objects.filter(proveedor=proveedor).select_related('categoria').order_by('nombre')
+    vehiculos = Vehiculo.objects.filter(proveedor=proveedor).select_related('marca', 'modelo').order_by('nombre')
+    contactos = proveedor.contactos.all().order_by('nombre')
+    facturas_compra = proveedor.facturas_compra.all().order_by('-fecha_factura')[:20]
+    facturas_comerciales = proveedor.facturas_comerciales.all().order_by('-fecha')[:20]
+    importaciones = proveedor.importacion_set.all().order_by('-id')[:20]
     # Ofrecer una lista de pedidos de abastecimiento existentes para asociación
     pedidos_abastecimiento = Pedido.objects.filter(tipo='abastecimiento').order_by('-fecha_pedido')[:20]
-    return render(request, 'configuraciones_maestras/detalle_proveedor.html', {
+
+    total_compras = proveedor.facturas_compra.aggregate(t=Sum('monto_total'))['t'] or 0
+    total_declarado = proveedor.facturas_comerciales.aggregate(t=Sum('total_declarado'))['t'] or 0
+    total_pagado = proveedor.facturas_comerciales.aggregate(t=Sum('monto_pagado'))['t'] or 0
+    total_importaciones_costo = proveedor.importacion_set.aggregate(t=Sum('monto_total_costos'))['t'] or 0
+
+    return {
         'proveedor': proveedor,
         'repuestos': repuestos,
+        'vehiculos': vehiculos,
+        'contactos': contactos,
+        'facturas_compra': facturas_compra,
+        'facturas_comerciales': facturas_comerciales,
+        'importaciones': importaciones,
+        'total_repuestos': repuestos.count(),
+        'total_vehiculos': vehiculos.count(),
+        'total_contactos': contactos.count(),
+        'total_facturas': proveedor.facturas_compra.count() + proveedor.facturas_comerciales.count(),
+        'total_importaciones': proveedor.importacion_set.count(),
+        'total_compras': total_compras,
+        'total_declarado': total_declarado,
+        'total_pagado': total_pagado,
+        'saldo_pendiente': total_declarado - total_pagado,
+        'total_importaciones_costo': total_importaciones_costo,
+        'ultima_compra': proveedor.facturas_compra.order_by('-fecha_factura').first(),
+        'ultima_importacion': proveedor.importacion_set.order_by('-id').first(),
         'pedidos_abastecimiento': pedidos_abastecimiento,
-    })
+    }
+
+
+@revisar_permiso('configuraciones_maestras.detallar_proveedor')
+@revisar_permiso('configuraciones_maestras.detallar_proveedor')
+def detalle_proveedor(request, pk):
+    return render(request, 'configuraciones_maestras/detalle_proveedor.html', _contexto_detalle_proveedor(pk))
+
+
+@revisar_permiso('configuraciones_maestras.exportar_ficha_proveedor_pdf')
+def exportar_ficha_proveedor_pdf(request, pk):
+    """Exporta la ficha completa del proveedor a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/ficha_proveedor_pdf.html',
+        _contexto_detalle_proveedor(pk),
+        f'ficha_proveedor_{pk}.pdf',
+    )
 
 
 
@@ -784,25 +1379,97 @@ def comprar_repuesto_proveedor(request, pk):
 
 # Listado de proveedores
 @revisar_permiso('configuraciones_maestras.listar_proveedores')
-def lista_proveedores(request):
+def _obtener_proveedores_filtrados(request):
+    """Devuelve el queryset filtrado y los filtros aplicados."""
     proveedores = Proveedor.objects.all()
-    # filtro por estado y nombre
-    if 'estado' in request.GET: 
-        if request.GET['estado'] == 'ACTIVO':
-            if 'nombre' in request.GET and request.GET['nombre']:
-                proveedores = proveedores.filter(nombre__icontains=request.GET['nombre'], estado= True)
-            else:
-                proveedores = proveedores.filter(estado= True)
-        elif request.GET['estado'] == 'INACTIVO':
-            if 'nombre' in request.GET and request.GET['nombre']:
-                proveedores = proveedores.filter(nombre__icontains=request.GET['nombre'], estado= False)
-            else:
-                proveedores = proveedores.filter(estado= False)
-        else:
-            if 'nombre' in request.GET and request.GET['nombre']:
-                proveedores = proveedores.filter(nombre__icontains=request.GET['nombre'])
-            
-    return render(request, 'configuraciones_maestras/lista_proveedores.html', {'proveedores': proveedores})
+
+    q = (request.GET.get('q') or request.GET.get('nombre') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    pais = (request.GET.get('pais') or '').strip()
+    tipo_persona = (request.GET.get('tipo_persona') or '').strip()
+
+    if q:
+        proveedores = proveedores.filter(
+            Q(nombre__icontains=q) | Q(razon_social__icontains=q)
+            | Q(contacto__icontains=q) | Q(ruc__icontains=q) | Q(tax_id__icontains=q)
+        )
+    if estado == 'ACTIVO':
+        proveedores = proveedores.filter(estado=True)
+    elif estado == 'INACTIVO':
+        proveedores = proveedores.filter(estado=False)
+    if pais:
+        proveedores = proveedores.filter(pais__icontains=pais)
+    if tipo_persona in ('FISICA', 'JURIDICA'):
+        proveedores = proveedores.filter(tipo_persona=tipo_persona)
+
+    return proveedores.order_by('nombre', 'razon_social'), {
+        'q': q, 'estado': estado, 'pais': pais, 'tipo_persona': tipo_persona,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.listar_proveedores')
+def lista_proveedores(request):
+    proveedores, filtros = _obtener_proveedores_filtrados(request)
+    paises = (
+        Proveedor.objects
+        .exclude(pais__isnull=True)
+        .exclude(pais='')
+        .order_by('pais')
+        .values_list('pais', flat=True)
+        .distinct()
+    )
+    return render(request, 'configuraciones_maestras/lista_proveedores.html', {
+        'proveedores': proveedores,
+        'paises': paises,
+        'total_proveedores': proveedores.count(),
+        'total_activos': proveedores.filter(estado=True).count(),
+        'total_inactivos': proveedores.filter(estado=False).count(),
+        'total_con_ruc': proveedores.exclude(ruc='').exclude(ruc__isnull=True).count(),
+        'total_juridicos': proveedores.filter(tipo_persona='JURIDICA').count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.exportar_proveedores_csv')
+def exportar_proveedores_csv(request):
+    """Exporta el resumen de proveedores (con los filtros actuales) a CSV."""
+    proveedores, _ = _obtener_proveedores_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="proveedores.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'Nombre/Razón Social', 'Tipo', 'RUC', 'Tax ID', 'País', 'Contacto',
+        'Teléfono', 'Email', 'Dirección', 'Banco', 'Estado',
+    ])
+    for proveedor in proveedores:
+        writer.writerow([
+            proveedor.id,
+            proveedor.razon_social or proveedor.nombre or '',
+            proveedor.get_tipo_persona_display(),
+            proveedor.ruc or '',
+            proveedor.tax_id or '',
+            proveedor.pais or '',
+            proveedor.contacto or '',
+            proveedor.telefono or '',
+            proveedor.email or '',
+            proveedor.direccion or '',
+            proveedor.banco or '',
+            'Activo' if proveedor.estado else 'Inactivo',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_proveedores_pdf')
+def exportar_proveedores_pdf(request):
+    """Exporta el informe de proveedores a PDF."""
+    proveedores, filtros = _obtener_proveedores_filtrados(request)
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/proveedores_pdf.html',
+        {'proveedores': proveedores, **filtros},
+        'reporte_proveedores.pdf',
+    )
 
 # CRUD AgenteTransporte
 @revisar_permiso('configuraciones_maestras.agregar_agente_transporte')
@@ -843,25 +1510,86 @@ def detalle_agente_transporte(request, pk):
 
 # Listado de agentes de transporte
 @revisar_permiso('configuraciones_maestras.listar_agentes_transporte')
-def lista_agentes_transporte(request):
-    # filtro por estado y nombre
+@revisar_permiso('configuraciones_maestras.listar_agentes_transporte')
+def _obtener_agentes_filtrados(request):
+    """Devuelve los agentes de transporte con los filtros aplicados."""
     agentes = AgenteTransporte.objects.all()
-    if 'estado' in request.GET:
-        if request.GET['estado'] == 'ACTIVO':
-            if 'nombre' in request.GET and request.GET['nombre']:
-                agentes = agentes.filter(nombre__icontains=request.GET['nombre'], estado=True)
-            else:
-                agentes = agentes.filter(estado=True)
-        elif request.GET['estado'] == 'INACTIVO':
-            if 'nombre' in request.GET and request.GET['nombre']:
-                agentes = agentes.filter(nombre__icontains=request.GET['nombre'], estado=False)
-            else:
-                agentes = agentes.filter(estado=False)
-        else:
-            if 'nombre' in request.GET and request.GET['nombre']:
-                agentes = agentes.filter(nombre__icontains=request.GET['nombre'])
 
-    return render(request, 'configuraciones_maestras/lista_agentes_transporte.html', {'agentes': agentes})
+    nombre = (request.GET.get('nombre') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    pais = (request.GET.get('pais') or '').strip()
+    tipo_servicio = (request.GET.get('tipo_servicio') or '').strip()
+
+    if nombre:
+        agentes = agentes.filter(nombre__icontains=nombre)
+    if estado in ('ACTIVO', 'True'):
+        agentes = agentes.filter(estado=True)
+    elif estado in ('INACTIVO', 'False'):
+        agentes = agentes.filter(estado=False)
+    if pais:
+        agentes = agentes.filter(pais_operacion=pais)
+    if tipo_servicio:
+        agentes = agentes.filter(tipo_servicio=tipo_servicio)
+
+    return agentes.order_by('nombre'), {
+        'nombre': nombre, 'estado': estado, 'pais': pais, 'tipo_servicio': tipo_servicio,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.listar_agentes_transporte')
+def lista_agentes_transporte(request):
+    agentes, filtros = _obtener_agentes_filtrados(request)
+    return render(request, 'configuraciones_maestras/lista_agentes_transporte.html', {
+        'agentes': agentes,
+        'total_agentes': agentes.count(),
+        'total_activos': agentes.filter(estado=True).count(),
+        'total_inactivos': agentes.filter(estado=False).count(),
+        'total_kr': agentes.filter(pais_operacion='KR').count(),
+        'total_py': agentes.filter(pais_operacion='PY').count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.exportar_agentes_transporte_csv')
+def exportar_agentes_transporte_csv(request):
+    """Exporta el resumen de agentes de transporte (con los filtros actuales) a CSV."""
+    agentes, _ = _obtener_agentes_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="agentes_transporte.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'Nombre/Razón Social', 'RUC', 'País', 'Tipo Servicio', 'Especialidad Carga',
+        'Registro Autoridad', 'Lugar Operación', 'Contacto', 'Email', 'Teléfono', 'Estado',
+    ])
+    for agente in agentes:
+        writer.writerow([
+            agente.id,
+            agente.razon_social or agente.nombre,
+            agente.ruc or '',
+            agente.get_pais_operacion_display() if agente.pais_operacion else '-',
+            agente.get_tipo_servicio_display() if agente.tipo_servicio else '-',
+            agente.get_tipo_carga_especialidad_display() if agente.tipo_carga_especialidad else '-',
+            agente.registro_autoridad or '',
+            agente.lugar_operacion or '',
+            agente.contacto or '',
+            agente.email or '',
+            agente.telefono or '',
+            'Activo' if agente.estado else 'Inactivo',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_agentes_transporte_pdf')
+def exportar_agentes_transporte_pdf(request):
+    """Exporta el informe de agentes de transporte a PDF."""
+    agentes, filtros = _obtener_agentes_filtrados(request)
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/agentes_transporte_pdf.html',
+        {'agentes': agentes, **filtros},
+        'reporte_agentes_transporte.pdf',
+    )
 
 # CRUD DespachanteAduana
 @revisar_permiso('configuraciones_maestras.agregar_despachante_aduana')
@@ -995,22 +1723,79 @@ def detalle_despachante(request, pk):
     return render(request, 'configuraciones_maestras/detalle_despachante.html', {'despachante': despachante})
 
 @revisar_permiso('configuraciones_maestras.listar_despachantes')
-def lista_despachantes(request):
+def _obtener_despachantes_filtrados(request):
+    """Devuelve el queryset filtrado y los filtros aplicados."""
     despachantes = Despachante.objects.all()
-    # Filtrado por estado y país
-    if 'estado' in request.GET:
-        if request.GET['estado'] == 'ACTIVO':
-            despachantes = despachantes.filter(es_activo=True)
-        elif request.GET['estado'] == 'INACTIVO':
-            despachantes = despachantes.filter(es_activo=False)
-    
-    if 'pais' in request.GET and request.GET['pais']:
-        despachantes = despachantes.filter(pais_codigo=request.GET['pais'])
-    
-    if 'nombre' in request.GET and request.GET['nombre']:
-        despachantes = despachantes.filter(nombre_razon_social__icontains=request.GET['nombre'])
-    
-    return render(request, 'configuraciones_maestras/lista_despachantes.html', {'despachantes': despachantes})
+
+    nombre = (request.GET.get('nombre') or '').strip()
+    pais = (request.GET.get('pais') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+
+    if nombre:
+        despachantes = despachantes.filter(nombre_razon_social__icontains=nombre)
+    if pais:
+        despachantes = despachantes.filter(pais_codigo=pais)
+    if estado == 'ACTIVO':
+        despachantes = despachantes.filter(es_activo=True)
+    elif estado == 'INACTIVO':
+        despachantes = despachantes.filter(es_activo=False)
+
+    return despachantes.order_by('nombre_razon_social'), {
+        'nombre': nombre, 'pais': pais, 'estado': estado,
+    }
+
+
+@revisar_permiso('configuraciones_maestras.listar_despachantes')
+def lista_despachantes(request):
+    despachantes, filtros = _obtener_despachantes_filtrados(request)
+    return render(request, 'configuraciones_maestras/lista_despachantes.html', {
+        'despachantes': despachantes,
+        'total_despachantes': despachantes.count(),
+        'total_activos': despachantes.filter(es_activo=True).count(),
+        'total_inactivos': despachantes.filter(es_activo=False).count(),
+        'total_py': despachantes.filter(pais_codigo='PY').count(),
+        'total_kr': despachantes.filter(pais_codigo='KR').count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.exportar_despachantes_csv')
+def exportar_despachantes_csv(request):
+    """Exporta el resumen de despachantes (con los filtros actuales) a CSV."""
+    despachantes, _ = _obtener_despachantes_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="despachantes.csv"'
+    writer = csv.writer(response)
+    writer.writerow([
+        'ID', 'Nombre/Razón Social', 'País', 'RUC/BRN', 'Tipo Representación',
+        'Sistema', 'Vencimiento Mandato', 'Email', 'Estado',
+    ])
+    for despachante in despachantes:
+        writer.writerow([
+            despachante.id,
+            despachante.nombre_razon_social,
+            despachante.get_pais_codigo_display(),
+            despachante.ruc_o_brn or '',
+            despachante.get_tipo_representacion_display(),
+            despachante.get_sistema_gestion_display() if despachante.sistema_gestion else '-',
+            despachante.fecha_vencimiento_mandato.isoformat() if despachante.fecha_vencimiento_mandato else '',
+            despachante.contacto_email or '',
+            'Activo' if despachante.es_activo else 'Inactivo',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_despachantes_pdf')
+def exportar_despachantes_pdf(request):
+    """Exporta el informe de despachantes a PDF."""
+    despachantes, filtros = _obtener_despachantes_filtrados(request)
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/despachantes_pdf.html',
+        {'despachantes': despachantes, **filtros},
+        'reporte_despachantes.pdf',
+    )
 
 # CRUD TasaCambio
 @revisar_permiso('configuraciones_maestras.agregar_tasa_cambio')
@@ -1111,11 +1896,74 @@ def detalle_moneda(request, pk):
 # Vista de Departamentos
 # --------------------------------------------------------------------------
 
+def _obtener_departamentos_filtrados(request):
+    """Devuelve los departamentos de la empresa activa con los filtros aplicados."""
+    empresa_activa = Empresa.get_empresa_activa()
+    departamentos = (
+        Departamento.objects
+        .filter(empresa=empresa_activa)
+        .select_related('empresa')
+        .annotate(total_cargos=Count('cargos', distinct=True))
+        if empresa_activa
+        else Departamento.objects.none()
+    )
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+
+    if q:
+        departamentos = departamentos.filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q))
+    if estado == 'ACTIVO':
+        departamentos = departamentos.filter(estado=True)
+    elif estado == 'INACTIVO':
+        departamentos = departamentos.filter(estado=False)
+
+    return departamentos.order_by('nombre'), {'q': q, 'estado': estado}
+
+
 @revisar_permiso('configuraciones_maestras.listar_departamentos')
 def lista_departamentos(request):
-    empresa_activa = Empresa.get_empresa_activa()
-    departamentos = Departamento.objects.filter(empresa=empresa_activa) if empresa_activa else Departamento.objects.none()
-    return render(request, 'configuraciones_maestras/lista_departamentos.html', {'departamentos': departamentos})
+    departamentos, filtros = _obtener_departamentos_filtrados(request)
+    return render(request, 'configuraciones_maestras/lista_departamentos.html', {
+        'departamentos': departamentos,
+        'total_departamentos': departamentos.count(),
+        'total_activos': departamentos.filter(estado=True).count(),
+        'total_inactivos': departamentos.filter(estado=False).count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.exportar_departamentos_csv')
+def exportar_departamentos_csv(request):
+    """Exporta el resumen de dependencias (con los filtros actuales) a CSV."""
+    departamentos, _ = _obtener_departamentos_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="departamentos.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['ID', 'Nombre', 'Descripción', 'Empresa', 'Estado', '# Cargos'])
+    for departamento in departamentos:
+        writer.writerow([
+            departamento.id,
+            departamento.nombre,
+            departamento.descripcion or '',
+            departamento.empresa.nombre if departamento.empresa else '-',
+            'Activo' if departamento.estado else 'Inactivo',
+            departamento.total_cargos,
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_departamentos_pdf')
+def exportar_departamentos_pdf(request):
+    """Exporta el informe de dependencias a PDF."""
+    departamentos, filtros = _obtener_departamentos_filtrados(request)
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/departamentos_pdf.html',
+        {'departamentos': departamentos, **filtros},
+        'reporte_departamentos.pdf',
+    )
 
 @revisar_permiso('configuraciones_maestras.agregar_departamento')
 def agregar_departamento(request):
@@ -1163,7 +2011,12 @@ def eliminar_departamento(request, pk):
 @revisar_permiso('configuraciones_maestras.detallar_departamento')
 def detalle_departamento(request, pk):
     departamento = get_object_or_404(Departamento, pk=pk)
-    return render(request, 'configuraciones_maestras/detalle_departamento.html', {'departamento': departamento})
+    cargos = departamento.cargos.select_related('departamento').order_by('nombre')
+    return render(request, 'configuraciones_maestras/detalle_departamento.html', {
+        'departamento': departamento,
+        'cargos': cargos,
+        'total_cargos': cargos.count(),
+    })
 
 #desactivar departamento
 @revisar_permiso('configuraciones_maestras.inactivar_departamento')
@@ -1194,10 +2047,86 @@ def activar_departamento(request, pk):
 # Vista de Cargos
 # --------------------------------------------------------------------------
 
+def _obtener_cargos_filtrados(request):
+    """Devuelve los cargos con los filtros aplicados y conteos anotados."""
+    cargos = (
+        Cargo.objects
+        .select_related('departamento')
+        .annotate(
+            total_empleados=Count('empleados', distinct=True),
+            total_roles=Count('roles', distinct=True),
+        )
+    )
+
+    q = (request.GET.get('q') or '').strip()
+    estado = (request.GET.get('estado') or '').strip()
+    departamento_id = (request.GET.get('departamento_id') or '').strip()
+
+    if q:
+        cargos = cargos.filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q))
+    if estado == 'ACTIVO':
+        cargos = cargos.filter(estado=True)
+    elif estado == 'INACTIVO':
+        cargos = cargos.filter(estado=False)
+    if departamento_id:
+        cargos = cargos.filter(departamento_id=departamento_id)
+
+    return cargos.order_by('nombre'), {'q': q, 'estado': estado, 'departamento_id': departamento_id}
+
+
 @revisar_permiso('configuraciones_maestras.listar_cargos')
 def lista_cargos(request):
-    cargos = Cargo.objects.all()
-    return render(request, 'configuraciones_maestras/lista_cargos.html', {'cargos': cargos})
+    cargos, filtros = _obtener_cargos_filtrados(request)
+    empresa_activa = Empresa.get_empresa_activa()
+    departamentos = (
+        Departamento.objects.filter(empresa=empresa_activa).order_by('nombre')
+        if empresa_activa
+        else Departamento.objects.none()
+    )
+    return render(request, 'configuraciones_maestras/lista_cargos.html', {
+        'cargos': cargos,
+        'departamentos': departamentos,
+        'total_cargos': cargos.count(),
+        'total_activos': cargos.filter(estado=True).count(),
+        'total_inactivos': cargos.filter(estado=False).count(),
+        'total_empleados': Empleado.objects.filter(cargo__in=cargos).count(),
+        **filtros,
+    })
+
+
+@revisar_permiso('configuraciones_maestras.exportar_cargos_csv')
+def exportar_cargos_csv(request):
+    """Exporta el resumen de cargos (con los filtros actuales) a CSV."""
+    cargos, _ = _obtener_cargos_filtrados(request)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="cargos.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['ID', 'Nombre', 'Departamento', 'Vacantes', 'Salario', 'Estado', '# Empleados', 'Roles'])
+    for cargo in cargos:
+        writer.writerow([
+            cargo.id,
+            cargo.nombre,
+            cargo.departamento.nombre if cargo.departamento else '-',
+            cargo.vacantes,
+            cargo.salario or '',
+            'Activo' if cargo.estado else 'Inactivo',
+            cargo.total_empleados,
+            ', '.join(rol.nombre for rol in cargo.roles.all()) or '-',
+        ])
+    return response
+
+
+@revisar_permiso('configuraciones_maestras.exportar_cargos_pdf')
+def exportar_cargos_pdf(request):
+    """Exporta el informe de cargos a PDF."""
+    cargos, filtros = _obtener_cargos_filtrados(request)
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/cargos_pdf.html',
+        {'cargos': cargos, **filtros},
+        'reporte_cargos.pdf',
+    )
 
 @revisar_permiso('configuraciones_maestras.agregar_cargo')
 def agregar_cargo(request):
@@ -1243,7 +2172,12 @@ def eliminar_cargo(request, pk):
 @revisar_permiso('configuraciones_maestras.detallar_cargo')
 def detalle_cargo(request, pk):
     cargo = get_object_or_404(Cargo, pk=pk)
-    return render(request, 'configuraciones_maestras/detalle_cargo.html', {'cargo': cargo})
+    empleados = cargo.empleados.select_related('departamento', 'sucursal').order_by('nombre')
+    return render(request, 'configuraciones_maestras/detalle_cargo.html', {
+        'cargo': cargo,
+        'empleados': empleados,
+        'total_empleados': empleados.count(),
+    })
 
 # activar cargo
 @revisar_permiso('configuraciones_maestras.activar_cargo')
@@ -1334,9 +2268,27 @@ permisos_iniciales_configuraciones_maestras = [
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_proveedores_csv',
+            'nombre': 'Exportar Proveedores a CSV',
+            'descripcion': 'Permite descargar el resumen de proveedores en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_proveedores_pdf',
+            'nombre': 'Exportar Proveedores a PDF',
+            'descripcion': 'Permite descargar el informe de proveedores en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.detallar_proveedor',
             'nombre': 'Detalle de Proveedor',
             'descripcion': 'Permite ver el detalle de un Proveedor.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_ficha_proveedor_pdf',
+            'nombre': 'Exportar Ficha de Proveedor a PDF',
+            'descripcion': 'Permite descargar la ficha completa de un proveedor en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         # agentes de transporte
@@ -1362,6 +2314,18 @@ permisos_iniciales_configuraciones_maestras = [
             'codename': 'configuraciones_maestras.listar_agentes_transporte',
             'nombre': 'Listar Agentes de Transporte',
             'descripcion': 'Permite ver la lista de Agentes de Transporte registrados.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_agentes_transporte_csv',
+            'nombre': 'Exportar Agentes de Transporte a CSV',
+            'descripcion': 'Permite descargar el resumen de agentes de transporte en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_agentes_transporte_pdf',
+            'nombre': 'Exportar Agentes de Transporte a PDF',
+            'descripcion': 'Permite descargar el informe de agentes de transporte en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -1469,6 +2433,18 @@ permisos_iniciales_configuraciones_maestras = [
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_departamentos_csv',
+            'nombre': 'Exportar Departamentos a CSV',
+            'descripcion': 'Permite descargar el resumen de dependencias en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_departamentos_pdf',
+            'nombre': 'Exportar Departamentos a PDF',
+            'descripcion': 'Permite descargar el informe de dependencias en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.detallar_departamento',
             'nombre': 'Detalle de Departamento',
             'descripcion': 'Permite ver el detalle de un Departamento.',
@@ -1508,6 +2484,18 @@ permisos_iniciales_configuraciones_maestras = [
             'codename': 'configuraciones_maestras.listar_cargos',
             'nombre': 'Listar Cargos',
             'descripcion': 'Permite ver la lista de Cargos registrados.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_cargos_csv',
+            'nombre': 'Exportar Cargos a CSV',
+            'descripcion': 'Permite descargar el resumen de cargos en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_cargos_pdf',
+            'nombre': 'Exportar Cargos a PDF',
+            'descripcion': 'Permite descargar el informe de cargos en PDF.',
             'sector': 'Configuraciones Maestras'
         },
         {
@@ -1553,6 +2541,18 @@ permisos_iniciales_configuraciones_maestras = [
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.exportar_despachantes_csv',
+            'nombre': 'Exportar Despachantes a CSV',
+            'descripcion': 'Permite descargar el resumen de despachantes en CSV.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
+            'codename': 'configuraciones_maestras.exportar_despachantes_pdf',
+            'nombre': 'Exportar Despachantes a PDF',
+            'descripcion': 'Permite descargar el informe de despachantes en PDF.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.listar_monedas',
             'nombre': 'Listar Monedas',
             'descripcion': 'Permite ver la lista de Monedas registradas.',
@@ -1583,6 +2583,85 @@ permisos_iniciales_configuraciones_maestras = [
             'nombre': 'Detalle de Moneda',
             'descripcion': 'Permite ver el detalle de una Moneda.',
             'sector': 'Configuraciones Maestras'
+        },
+        # Informes
+        {
+            'codename': 'configuraciones_maestras.reporte_empresa',
+            'nombre': 'Informe de Estado de la Empresa',
+            'descripcion': 'Permite ver el informe de estado de la empresa (clientes, sucursales, empleados, vehículos, pedidos y facturas).',
+            'sector': 'Configuraciones Maestras'
         }
 
     ]
+
+
+# --------------------------------------------------------------------------
+# Informe de estado de la empresa (A8)
+# --------------------------------------------------------------------------
+
+def _fecha_del_reporte(valor_raw):
+    """Parsea una fecha del GET; devuelve None si está vacía o es inválida."""
+    if valor_raw:
+        try:
+            return parse_date(valor_raw)
+        except ValueError:
+            pass
+    return None
+
+
+def _contexto_reporte_empresa(request):
+    """Contexto compartido por el informe de empresa y su PDF."""
+    fecha_inicio = _fecha_del_reporte(request.GET.get('fecha_inicio'))
+    fecha_hasta = _fecha_del_reporte(request.GET.get('fecha_hasta'))
+
+    pedidos = Pedido.objects.all()
+    if fecha_inicio:
+        pedidos = pedidos.filter(fecha_pedido__date__gte=fecha_inicio)
+    if fecha_hasta:
+        pedidos = pedidos.filter(fecha_pedido__date__lte=fecha_hasta)
+
+    facturas = Factura.objects.all()
+    if fecha_inicio:
+        facturas = facturas.filter(fecha_emision__date__gte=fecha_inicio)
+    if fecha_hasta:
+        facturas = facturas.filter(fecha_emision__date__lte=fecha_hasta)
+
+    cobros = Cobro.objects.filter(estado='COBRADO')
+
+    return {
+        'fecha_inicio': fecha_inicio,
+        'fecha_hasta': fecha_hasta,
+        'total_clientes': ClientePedido.objects.count(),
+        'total_sucursales': Sucursal.objects.count(),
+        'total_empleados': Empleado.objects.count(),
+        'empleados_activos': Empleado.objects.filter(estado=True).count(),
+        'total_vehiculos': Vehiculo.objects.count(),
+        'total_pedidos': pedidos.count(),
+        'total_facturas': facturas.count(),
+        'total_facturado': facturas.aggregate(t=Sum('total'))['t'] or 0,
+        'total_cobros': cobros.count(),
+        'monto_cobrado': cobros.aggregate(t=Sum('monto'))['t'] or 0,
+        'pedidos_recientes': pedidos.order_by('-fecha_pedido')[:5],
+        'facturas_recientes': facturas.select_related('cliente', 'caja').order_by('-fecha_emision')[:5],
+    }
+
+
+@revisar_permiso('configuraciones_maestras.reporte_empresa')
+def reporte_empresa(request):
+    """
+    Informe de estado de la empresa: resumen de clientes, pedidos,
+    facturas, cobros, empleados, sucursales y vehículos. El rango de fechas
+    (fecha_inicio/fecha_hasta) filtra pedidos y facturas.
+    """
+    return render(request, 'configuraciones_maestras/reporte_empresa.html', _contexto_reporte_empresa(request))
+
+
+@revisar_permiso('configuraciones_maestras.reporte_empresa')
+def exportar_reporte_empresa_pdf(request):
+    """Exporta el informe de estado de la empresa a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'configuraciones_maestras/reporte_empresa_pdf.html',
+        _contexto_reporte_empresa(request),
+        'reporte_empresa.pdf',
+    )

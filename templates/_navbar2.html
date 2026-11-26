@@ -25,6 +25,10 @@
                         <li><a class="dropdown-item" href="{% url 'lista_pedidos' %}">Pedidos</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
+                        {% if 'reporte_pedidos_pendientes' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_pedidos_pendientes' %}">Pedidos pendientes</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% endif %}
                         {% if 'listar_clientes' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_clientes' %}">Clientes</a></li>
                         <li><hr class="dropdown-divider"></li>
@@ -43,6 +47,19 @@
                         {% if 'listar_facturas' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{% url 'lista_facturas' %}">Facturas Emitidas</a></li>
+                        {% endif %}
+                        {% if 'reporte_ventas_por_vendedor' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li class="dropdown-header">Reportes de ventas</li>
+                        <li><a class="dropdown-item" href="{% url 'reporte_ventas_por_vendedor' %}">Ventas por vendedor</a></li>
+                        {% endif %}
+                        {% if 'reporte_ventas_por_sucursal' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_ventas_por_sucursal' %}">Ventas por sucursal</a></li>
+                        {% endif %}
+                        {% if 'reporte_margen_por_vendedor' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_margen_por_vendedor' %}">Margen por vendedor</a></li>
+                        {% endif %}
+                        {% if 'reporte_margen_por_sucursal' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_margen_por_sucursal' %}">Margen por sucursal</a></li>
                         {% endif %}
                     </ul>
                 </li>
@@ -87,6 +104,19 @@
                         {% endif %}
                         {% if 'listar_mantenimientos' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_mantenimientos' %}">Taller (Mantenimientos)</a></li>
+                        {% endif %}
+                        <li class="dropdown-header">Reportes de inventario</li>
+                        {% if 'reporte_inventario_general' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_inventario_general' %}">Inventario general</a></li>
+                        {% endif %}
+                        {% if 'reporte_vehiculos' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_vehiculos' %}">Vehículos</a></li>
+                        {% endif %}
+                        {% if 'reporte_repuestos' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_repuestos' %}">Repuestos</a></li>
+                        {% endif %}
+                        {% if 'reporte_movimientos_stock' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_movimientos_stock' %}">Movimientos de stock</a></li>
                         {% endif %}
                     </ul>
                 </li>
@@ -149,7 +179,7 @@
                 </li>
                 {% endif %}
 
-                {% if 'lista_empresas' in user.perfil.permisos_simplificados or 'lista_sucursales' in user.perfil.permisos_simplificados or 'lista_cajas' in user.perfil.permisos_simplificados or 'lista_departamentos' in user.perfil.permisos_simplificados or 'lista_cargos' in user.perfil.permisos_simplificados or 'lista_ordenes_pago_exterior' in user.perfil.permisos_simplificados or 'lista_bancos' in user.perfil.permisos_simplificados or 'lista_empleados' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'lista_empresas' in user.perfil.permisos_simplificados or 'lista_sucursales' in user.perfil.permisos_simplificados or 'lista_puntos_expedicion' in user.perfil.permisos_simplificados or 'lista_cajas' in user.perfil.permisos_simplificados or 'panel_caja' in user.perfil.permisos_simplificados or 'lista_ordenes_pago_exterior' in user.perfil.permisos_simplificados or 'lista_bancos' in user.perfil.permisos_simplificados or 'reporte_empresa' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownConfiguracion" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Configuración
@@ -157,6 +187,10 @@
                     <ul class="dropdown-menu" aria-labelledby="navbarDropdownConfiguracion">
                         {% if 'lista_empresas' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_empresas' %}">Empresa</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% endif %}
+                        {% if 'reporte_empresa' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_empresa' %}">Estado de la empresa</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'lista_sucursales' in user.perfil.permisos_simplificados or user.is_staff %}
@@ -169,14 +203,14 @@
                         {% endif %}
                         {% if 'lista_cajas' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'todas_las_cajas' %}">Cajas</a></li>
+                        <li><a class="dropdown-item" href="{% url 'selector_cajas' %}">Cajas por sucursal</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
-                        {% if 'lista_departamentos' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_departamentos' %}">Dependencias</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        {% if 'lista_cargos' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_cargos' %}">Cargos</a></li>
+                        {% if 'panel_caja' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li class="dropdown-header">Reportes de caja</li>
+                        <li><a class="dropdown-item" href="{% url 'reporte_caja' %}">Resumen de caja</a></li>
+                        <li><a class="dropdown-item" href="{% url 'exportar_reporte_caja_pdf' %}">Resumen de caja (PDF)</a></li>
+                        <li><a class="dropdown-item" href="{% url 'reporte_flujo_caja_mensual' %}">Flujo de caja mensual</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'lista_ordenes_pago_exterior' in user.perfil.permisos_simplificados or user.is_staff %}
@@ -185,10 +219,35 @@
                         {% endif %}
                         {% if 'lista_bancos' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_bancos' %}">Bancos</a></li>
-                        <li><hr class="dropdown-divider"></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% endif %}
+
+                {% if 'lista_departamentos' in user.perfil.permisos_simplificados or 'lista_cargos' in user.perfil.permisos_simplificados or 'lista_empleados' in user.perfil.permisos_simplificados or 'reporte_empleados_por_sucursal' in user.perfil.permisos_simplificados or 'reporte_empleados_por_cargo' in user.perfil.permisos_simplificados or user.is_staff %}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownRecursosHumanos" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Recursos Humanos
+                    </a>
+                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownRecursosHumanos">
+                        {% if 'lista_departamentos' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'lista_departamentos' %}">Dependencias</a></li>
+                        {% endif %}
+                        {% if 'lista_cargos' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'lista_cargos' %}">Cargos</a></li>
                         {% endif %}
                         {% if 'lista_empleados' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_empleados' %}">Empleados</a></li>
+                        {% endif %}
+                        {% if 'reporte_empleados_por_sucursal' in user.perfil.permisos_simplificados or 'reporte_empleados_por_cargo' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li class="dropdown-header">Reportes de empleados</li>
+                        {% endif %}
+                        {% if 'reporte_empleados_por_sucursal' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_empleados_por_sucursal' %}">Empleados por sucursal</a></li>
+                        {% endif %}
+                        {% if 'reporte_empleados_por_cargo' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'reporte_empleados_por_cargo' %}">Empleados por cargo</a></li>
                         {% endif %}
                     </ul>
                 </li>
@@ -202,6 +261,7 @@
                     <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
                         {% if 'lista_perfiles' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_perfiles' %}">Usuarios</a></li>
+                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{% url 'lista_manuales' %}">Manuales</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}

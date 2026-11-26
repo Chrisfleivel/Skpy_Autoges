@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Despachantes (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Despachantes (PDF)</h1>
+  <p class="filtros">Filtros: Nombre "{{ nombre|default:'-' }}" · País {{ pais|default:'Todos' }} · Estado {{ estado|default:'Todos' }}</p>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre / Razón Social</th><th>País</th><th>RUC / BRN</th>
+        <th>Tipo Representación</th><th>Sistema</th><th>Vencimiento</th><th>Email</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for despachante in despachantes %}
+      <tr>
+        <td>{{ despachante.id }}</td>
+        <td>{{ despachante.nombre_razon_social }}</td>
+        <td>{{ despachante.get_pais_codigo_display }}</td>
+        <td>{{ despachante.ruc_o_brn|default:'-' }}</td>
+        <td>{{ despachante.get_tipo_representacion_display }}</td>
+        <td>{{ despachante.get_sistema_gestion_display|default:'-' }}</td>
+        <td>{{ despachante.fecha_vencimiento_mandato|date:"d/m/Y"|default:'-' }}</td>
+        <td>{{ despachante.contacto_email|default:'-' }}</td>
+        <td>{% if despachante.es_activo %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="vuoto">No se encontraron despachantes.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

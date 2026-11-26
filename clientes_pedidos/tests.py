@@ -1,15 +1,17 @@
 from django.test import TestCase
+import datetime
 from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.core.management import call_command
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 
 from seguridad_usuarios.models import Empleado, UsuarioPerfil
 from importaciones.models import Importacion
 from inventario.models import Repuesto, Vehiculo, MarcaVehiculo, ModeloVehiculo
-from configuraciones_maestras.models import Moneda, Proveedor
+from configuraciones_maestras.models import Moneda, Proveedor, Sucursal
 from .forms import ClienteForm, ContactoClienteForm, ItemPedidoForm
 from .models import Cliente, Pedido, ItemPedido, ProductoBuscado, SeleccionProductoBuscado, ContactoCliente
 
@@ -1167,3 +1169,187 @@ class PedidoViewTests(TestCase):
 
         pedido.iniciar_transferencia()
         self.assertEqual(pedido.estado, 'transferencia_en_tramite')
+
+
+class ListaPedidosTests(TestCase):
+    """Vista de la lista de pedidos: filtros, orden y paginación."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username='adminpedidos',
+            email='adminpedidos@example.com',
+            password='testpass123',
+        )
+        self.client.force_login(self.user)
+
+        self.sucursal_a = Sucursal.objects.create(nombre='Sucursal A')
+        self.sucursal_b = Sucursal.objects.create(nombre='Sucursal B')
+        self.empleado = Empleado.objects.create(nombre='Vendedor Uno')
+        self.cliente = Cliente.objects.create(nombre='Cliente Sol')
+
+        self.pedido_a = Pedido.objects.create(
+            cliente=self.cliente,
+            sucursal=self.sucursal_a,
+            vendedor=self.empleado,
+            estado='completado',
+            monto_total=Decimal('1000.00'),
+        )
+        self.pedido_b = Pedido.objects.create(
+            cliente=self.cliente,
+            sucursal=self.sucursal_b,
+            vendedor=None,
+        )
+
+    def _ids(self, response):
+        page = response.context['pedidos']
+        return {pedido.pk for pedido in page.object_list}
+
+    def test_lista_pedidos_muestra_todos_por_defecto(self):
+        response = self.client.get(reverse('lista_pedidos'))
+        self.assertEqual(response.status_code, 200)
+        ids = self._ids(response)
+        self.assertIn(self.pedido_a.pk, ids)
+        self.assertIn(self.pedido_b.pk, ids)
+
+    def test_lista_pedidos_filtra_por_sucursal(self):
+        response = self.client.get(reverse('lista_pedidos'), {'sucursal_id': self.sucursal_a.pk})
+        self.assertEqual(response.status_code, 200)
+        ids = self._ids(response)
+        self.assertIn(self.pedido_a.pk, ids)
+        self.assertNotIn(self.pedido_b.pk, ids)
+
+    def test_lista_pedidos_filtra_por_vendedor(self):
+        response = self.client.get(reverse('lista_pedidos'), {'vendedor_id': self.empleado.pk})
+        self.assertEqual(response.status_code, 200)
+        ids = self._ids(response)
+        self.assertIn(self.pedido_a.pk, ids)
+        self.assertNotIn(self.pedido_b.pk, ids)
+
+    def test_lista_pedidos_filtra_por_estado(self):
+        response = self.client.get(reverse('lista_pedidos'), {'estado': 'completado'})
+        self.assertEqual(self._ids(response), {self.pedido_a.pk})
+
+    def test_lista_pedidos_filtra_por_tipo(self):
+        pedido_c = Pedido.objects.create(
+            cliente=self.cliente, tipo='medida', sucursal=self.sucursal_a,
+        )
+        response = self.client.get(reverse('lista_pedidos'), {'tipo': 'medida'})
+        self.assertEqual(self._ids(response), {pedido_c.pk})
+
+    def test_lista_pedidos_filtra_por_rango_de_fechas(self):
+        dentro = Pedido.objects.create(cliente=self.cliente, sucursal=self.sucursal_a)
+        fuera = Pedido.objects.create(cliente=self.cliente, sucursal=self.sucursal_a)
+        fecha_dentro = timezone.now() - datetime.timedelta(days=2)
+        fecha_fuera = timezone.now() - datetime.timedelta(days=60)
+        Pedido.objects.filter(pk=dentro.pk).update(fecha_pedido=fecha_dentro)
+        Pedido.objects.filter(pk=fuera.pk).update(fecha_pedido=fecha_fuera)
+
+        desde = (fecha_dentro - datetime.timedelta(days=1)).date().isoformat()
+        hasta = (fecha_dentro + datetime.timedelta(days=1)).date().isoformat()
+        response = self.client.get(reverse('lista_pedidos'), {'fecha_desde': desde, 'fecha_hasta': hasta})
+        ids = self._ids(response)
+        self.assertIn(dentro.pk, ids)
+        self.assertNotIn(fuera.pk, ids)
+
+    def test_lista_pedidos_pagina(self):
+        for i in range(55):
+            Pedido.objects.create(cliente=self.cliente, sucursal=self.sucursal_a)
+
+        response = self.client.get(reverse('lista_pedidos'))
+        page = response.context['pedidos']
+        self.assertEqual(page.paginator.num_pages, 2)
+        self.assertEqual(page.number, 1)
+        self.assertEqual(len(page.object_list), 50)
+
+        response = self.client.get(reverse('lista_pedidos'), {'page': '2'})
+        page = response.context['pedidos']
+        self.assertEqual(page.number, 2)
+        self.assertEqual(len(page.object_list), 7)
+
+        response = self.client.get(reverse('lista_pedidos'), {'page': '99'})
+        page = response.context['pedidos']
+        self.assertEqual(page.number, 1)
+
+    def test_lista_pedidos_muestra_sucursal_vendedor_y_filtros(self):
+        response = self.client.get(reverse('lista_pedidos'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Sucursal A')
+        self.assertContains(response, 'Sucursal B')
+        self.assertContains(response, 'Vendedor Uno')
+        self.assertContains(response, 'Cliente Sol')
+        self.assertContains(response, 'name="sucursal_id"')
+        self.assertContains(response, 'name="vendedor_id"')
+
+    def test_lista_pedidos_contexto(self):
+        response = self.client.get(reverse('lista_pedidos'))
+        ctx = response.context
+        self.assertIn(('aprobado', 'Aprobado'), ctx['estados'])
+        self.assertIn(('medida', 'Pedido a Medida'), ctx['tipos'])
+        self.assertIn(self.sucursal_a, ctx['sucursales'])
+        self.assertIn(self.sucursal_b, ctx['sucursales'])
+        self.assertIn(self.empleado, ctx['vendedores'])
+        self.assertEqual(ctx['resultados_encontrados'], ctx['total_pedidos'])
+        self.assertEqual(ctx['filtros_query'], '')
+
+
+class InformePedidosPendientesTests(TestCase):
+    """Informe de pedidos pendientes según estado y periodo (A1)."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username='adminpedinf',
+            email='adminpedinf@example.com',
+            password='testpass123',
+        )
+        self.client.force_login(self.user)
+        self.sucursal_a = Sucursal.objects.create(nombre='Sucursal A')
+        self.sucursal_b = Sucursal.objects.create(nombre='Sucursal B')
+        self.cliente = Cliente.objects.create(nombre='Cliente de Prueba')
+
+    def _pedido(self, estado='pendiente', sucursal=None, monto=Decimal('100.00')):
+        return Pedido.objects.create(
+            cliente=self.cliente, sucursal=sucursal, estado=estado, monto_total=monto,
+        )
+
+    def test_informe_muestra_resumen_por_estado_y_pendientes(self):
+        p1 = self._pedido('pendiente')
+        p2 = self._pedido('pendiente', monto=Decimal('50.00'))
+        self._pedido('completado')
+
+        response = self.client.get(reverse('reporte_pedidos_pendientes'))
+        self.assertEqual(response.status_code, 200)
+        ctx = response.context
+        self.assertEqual(ctx['total_pendientes'], 2)
+        self.assertIn(p1, ctx['pedidos_pendientes'])
+        self.assertIn(p2, ctx['pedidos_pendientes'])
+        estados = [item['estado'] for item in ctx['pedidos_por_estado']]
+        self.assertIn('pendiente', estados)
+        self.assertIn('completado', estados)
+        # Los pendientes del informe excluyen el completado.
+        self.assertEqual({p.estado for p in ctx['pedidos_pendientes']}, {'pendiente'})
+
+    def test_informe_filtra_por_sucursal(self):
+        p_a = self._pedido('pendiente', sucursal=self.sucursal_a)
+        p_b = self._pedido('pendiente', sucursal=self.sucursal_b)
+
+        response = self.client.get(reverse('reporte_pedidos_pendientes'), {'sucursal_id': self.sucursal_a.pk})
+        self.assertEqual(response.status_code, 200)
+        pendientes = response.context['pedidos_pendientes']
+        self.assertIn(p_a, pendientes)
+        self.assertNotIn(p_b, pendientes)
+
+    def test_informe_filtra_por_periodo(self):
+        yesterday = (timezone.localdate() - datetime.timedelta(days=1)).isoformat()
+        response = self.client.get(reverse('reporte_pedidos_pendientes'), {'fecha_hasta': yesterday})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['pedidos_pendientes'].count(), 0)
+
+
+class InformePedidosPendientesPdfTests(InformePedidosPendientesTests):
+    """La exportación a PDF del informe de pedidos responde con attachment."""
+
+    def test_exportar_informe_pdf(self):
+        response = self.client.get(reverse('exportar_reporte_pedidos_pendientes_pdf'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response['Content-Type'].startswith('application/pdf'))
+        self.assertIn('filename="reporte_pedidos_pendientes.pdf"', response['Content-Disposition'])

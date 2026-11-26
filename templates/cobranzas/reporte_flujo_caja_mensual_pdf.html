@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reporte de Flujo de Caja Mensual (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .resumen { margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>Flujo de caja mensual (PDF)</h1>
+  <div class="resumen">Año: <strong>{{ anio }}</strong> · Total anual: <strong>{{ total_anual|default:'0' }}</strong> · Pagos en el año: <strong>{{ pagos_anuales }}</strong></div>
+  <table>
+    <thead>
+      <tr><th>Mes</th><th class="num">Total</th><th class="num">Cantidad de pagos</th></tr>
+    </thead>
+    <tbody>
+      {% for mes in meses %}
+      <tr>
+        <td>{{ mes.mes_label }}</td>
+        <td class="num">{{ mes.total|default:'0' }}</td>
+        <td class="num">{{ mes.cantidad }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Repuestos{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-tools text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Reporte de Repuestos</h1>
+      <p class="text-muted mb-0">Inventario de repuestos por código, nombre y nivel de stock.</p>
+          <a href="{% url 'exportar_reporte_repuestos_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Repuestos</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Código</th>
+              <th class="border-0 fw-semibold">Nombre</th>
+              <th class="border-0 fw-semibold">Categoría</th>
+              <th class="border-0 fw-semibold">Proveedor</th>
+              <th class="border-0 fw-semibold text-end">Stock físico</th>
+              <th class="border-0 fw-semibold text-end">Stock mínimo</th>
+              <th class="border-0 fw-semibold">Nivel</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for repuesto in repuestos %}
+            <tr>
+              <td>{{ repuesto.codigo_repuesto }}</td>
+              <td>{{ repuesto.nombre }}</td>
+              <td>{{ repuesto.categoria|default:'-' }}</td>
+              <td>{{ repuesto.proveedor|default:'-' }}</td>
+              <td class="text-end">{{ repuesto.stock_fisico|default:'0' }}</td>
+              <td class="text-end">{{ repuesto.stock_minimo|default:'0' }}</td>
+              <td>
+                {% if repuesto.stock_minimo > 0 and repuesto.stock_fisico|default:'0' < repuesto.stock_minimo %}
+                  <span class="badge bg-warning bg-opacity-10 text-warning">A reponer</span>
+                {% else %}
+                  <span class="badge bg-success bg-opacity-10 text-success">OK</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center py-4 text-muted">No se encontraron repuestos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

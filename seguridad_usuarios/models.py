@@ -78,6 +78,15 @@ class Rol(models.Model):
     def permisos_asignados_simplificados(self):
         return [permiso.obtener_permisos_simplificados() for permiso in self.permisos.all()]
 
+    @property
+    def esta_en_uso(self):
+        """True si el rol ya fue asignado a un cargo o a un usuario.
+
+        Es la fuente de verdad para bloquear edición y eliminación; el flag
+        ``utilizado`` es legado y no se actualiza automáticamente.
+        """
+        return self.usuarios.exists() or self.cargos.exists()
+
     def __str__(self):
         return self.nombre
 

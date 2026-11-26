@@ -114,6 +114,12 @@ def generar_permisos_iniciales_cobranzas():
         'sector': 'Cobranzas'
     },
     {
+        'codename': 'cobranzas.reporte_flujo_caja_mensual',
+        'nombre': 'Reporte de Flujo de Caja Mensual',
+        'descripcion': 'Permite ver el flujo de caja mensual: monto cobrado y cantidad de pagos por año y mes.',
+        'sector': 'Cobranzas'
+    },
+    {
         'codename': 'cobranzas.listar_facturas',
         'nombre': 'Listar Facturas Emitidas',
         'descripcion': 'Permite ver el libro de facturas emitidas con su número fiscal.',

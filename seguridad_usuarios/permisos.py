@@ -116,6 +116,18 @@ def generar_permisos_iniciales_seguridad_usuarios():
             'sector': 'Seguridad y Usuarios'
         },
         {
+            'codename': 'seguridad_usuarios.exportar_roles_csv',
+            'nombre': 'Exportar Roles a CSV',
+            'descripcion': 'Permite descargar el resumen de roles en CSV.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.exportar_roles_pdf',
+            'nombre': 'Exportar Roles a PDF',
+            'descripcion': 'Permite descargar el informe de roles en PDF.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
             'codename': 'seguridad_usuarios.agregar_permiso',
             'nombre': 'Agregar permiso',
             'descripcion': 'Agregar nuevos permisos.',
@@ -158,6 +170,18 @@ def generar_permisos_iniciales_seguridad_usuarios():
             'sector': 'Seguridad y Usuarios'
         },
         {
+            'codename': 'seguridad_usuarios.exportar_perfiles_csv',
+            'nombre': 'Exportar Perfiles a CSV',
+            'descripcion': 'Permite descargar el resumen de perfiles en CSV.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.exportar_perfiles_pdf',
+            'nombre': 'Exportar Perfiles a PDF',
+            'descripcion': 'Permite descargar el informe de perfiles en PDF.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
             'codename': 'seguridad_usuarios.crear_usuario_para_empleado',
             'nombre': 'Crear usuario para empleado',
             'descripcion': 'Permite crear un usuario y perfil para un empleado.',
@@ -167,6 +191,19 @@ def generar_permisos_iniciales_seguridad_usuarios():
             'codename': 'seguridad_usuarios.crear_usuario',
             'nombre': 'Crear usuario',
             'descripcion': 'Permite crear nuevos usuarios.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        # Informes
+        {
+            'codename': 'seguridad_usuarios.reporte_empleados_por_sucursal',
+            'nombre': 'Informe de Empleados por Sucursal',
+            'descripcion': 'Permite ver el informe de empleados agrupados por sucursal.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.reporte_empleados_por_cargo',
+            'nombre': 'Informe de Empleados por Cargo',
+            'descripcion': 'Permite ver el informe de empleados agrupados por cargo y departamento.',
             'sector': 'Seguridad y Usuarios'
         }
     ]

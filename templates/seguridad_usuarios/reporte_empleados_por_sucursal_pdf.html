@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Empleados por Sucursal (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 13px; margin: 12px 0 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Empleados por sucursal (PDF)</h1>
+  <table>
+    <thead><tr><th>Sucursal</th><th>Activos</th><th>Inactivos</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for grupo in grupos %}
+      <tr>
+        <td>{{ grupo.sucursal.nombre|default:'Sin sucursal' }}</td>
+        <td>{{ grupo.activos }}</td><td>{{ grupo.inactivos }}</td><td>{{ grupo.total }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="vuoto">No se encontraron empleados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% for grupo in grupos %}
+  <h2>{{ grupo.sucursal.nombre|default:'Sin sucursal' }}</h2>
+  <table>
+    <thead>
+      <tr><th>Nombre</th><th>Documento</th><th>Cargo</th><th>Departamento</th><th>Sucursal</th><th>Teléfono</th><th>Email</th><th>Estado</th></tr>
+    </thead>
+    <tbody>
+      {% for empleado in grupo.empleados %}
+      <tr>
+        <td>{{ empleado.nombre }} {{ empleado.apellidos|default:'' }}</td>
+        <td>{{ empleado.documento_identidad|default:'-' }}</td>
+        <td>{{ empleado.cargo|default:'-' }}</td>
+        <td>{{ empleado.departamento|default:'-' }}</td>
+        <td>{{ empleado.sucursal|default:'-' }}</td>
+        <td>{{ empleado.telefono|default:'-' }}</td>
+        <td>{{ empleado.email|default:'-' }}</td>
+        <td>{% if empleado.estado %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+</body>
+</html>

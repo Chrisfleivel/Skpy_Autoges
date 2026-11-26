@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Estado de la Empresa (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 14px; margin: 12px 0 6px; }
+    .kpi { margin: 6px 0; }
+    .kpi div { display: inline-block; margin-right: 18px; }
+    .kpi span { font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Estado de la empresa (PDF)</h1>
+  <div class="kpi">
+    <div>Clientes: <span>{{ total_clientes }}</span></div>
+    <div>Sucursales: <span>{{ total_sucursales }}</span></div>
+    <div>Empleados activos: <span>{{ empleados_activos }}</span> de {{ total_empleados }}</div>
+    <div>Vehículos: <span>{{ total_vehiculos }}</span></div>
+    <div>Pedidos: <span>{{ total_pedidos }}</span></div>
+    <div>Facturas: <span>{{ total_facturas }}</span></div>
+    <div>Facturado: <span>{{ total_facturado }}</span></div>
+    <div>Cobrado: <span>{{ monto_cobrado }}</span> ({{ total_cobros }} cobros)</div>
+  </div>
+
+  <h2>Pedidos recientes</h2>
+  <table>
+    <thead><tr><th>#</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for pedido in pedidos_recientes %}
+      <tr>
+        <td>{{ pedido.id }}</td><td>{{ pedido.cliente }}</td>
+        <td>{{ pedido.fecha_pedido|date:"d/m/Y" }}</td>
+        <td>{{ pedido.get_estado_display }}</td>
+        <td class="num">{{ pedido.monto_total|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="vuoto">No hay pedidos.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Facturas recientes</h2>
+  <table>
+    <thead>
+      <tr><th>Número</th><th>Cliente</th><th>Fecha de emisión</th><th>Estado</th><th class="num">Total</th><th class="num">Saldo pendiente</th></tr>
+    </thead>
+    <tbody>
+      {% for factura in facturas_recientes %}
+      <tr>
+        <td>{{ factura.numero_factura }}</td><td>{{ factura.cliente }}</td>
+        <td>{{ factura.fecha_emision|date:"d/m/Y H:i" }}</td>
+        <td>{{ factura.get_estado_display }}</td>
+        <td class="num">{{ factura.total|default:'0' }}</td>
+        <td class="num">{{ factura.saldo_pendiente|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="vuoto">No hay facturas.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

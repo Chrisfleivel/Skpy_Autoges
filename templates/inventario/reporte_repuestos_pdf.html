@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reporte de Repuestos (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Reporte de Repuestos (PDF)</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th><th>Nombre</th><th>Categoría</th><th>Proveedor</th>
+        <th class="num">Stock físico</th><th class="num">Stock mínimo</th><th>Nivel</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for repuesto in repuestos %}
+      <tr>
+        <td>{{ repuesto.codigo_repuesto }}</td>
+        <td>{{ repuesto.nombre }}</td>
+        <td>{{ repuesto.categoria|default:'-' }}</td>
+        <td>{{ repuesto.proveedor|default:'-' }}</td>
+        <td class="num">{{ repuesto.stock_fisico|default:'0' }}</td>
+        <td class="num">{{ repuesto.stock_minimo|default:'0' }}</td>
+        <td>
+          {% if repuesto.stock_minimo > 0 and repuesto.stock_fisico|default:'0' < repuesto.stock_minimo %}
+            A reponer
+          {% else %}
+            OK
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="vuoto">No se encontraron repuestos.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

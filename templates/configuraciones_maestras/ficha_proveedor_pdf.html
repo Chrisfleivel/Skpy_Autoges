@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Ficha del Proveedor (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 2px; }
+    h2 { font-size: 13px; margin: 14px 0 6px; }
+    .small { color: #6c757d; font-size: 11px; }
+    .kpi { margin: 6px 0; font-size: 11px; }
+    .kpi div { display: inline-block; margin-right: 16px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>{% if proveedor.razon_social %}{{ proveedor.razon_social }}{% else %}{{ proveedor.nombre }}{% endif %}</h1>
+  <p class="small">Ficha del proveedor · RUC {{ proveedor.ruc|default:'-' }} · Estado {% if proveedor.estado %}Activo{% else %}Inactivo{% endif %}</p>
+
+  <div class="kpi">
+    <div>Repuestos: <strong>{{ total_repuestos }}</strong></div>
+    <div>Vehículos: <strong>{{ total_vehiculos }}</strong></div>
+    <div>Contactos: <strong>{{ total_contactos }}</strong></div>
+    <div>Facturas: <strong>{{ total_facturas }}</strong></div>
+    <div>Importaciones: <strong>{{ total_importaciones }}</strong></div>
+    <div>Compras: <strong>{{ total_compras }}</strong></div>
+    <div>Importe importaciones: <strong>{{ total_importaciones_costo }}</strong></div>
+  </div>
+
+  <h2>Datos legales, contacto y bancarios</h2>
+  <table>
+    <tr><th>Tipo de persona</th><td>{{ proveedor.get_tipo_persona_display }}</td><th>RUC</th><td>{{ proveedor.ruc|default:'-' }}</td></tr>
+    <tr><th>Tax ID</th><td>{{ proveedor.tax_id|default:'-' }}</td><th>Documento</th><td>{{ proveedor.documento_identidad|default:'-' }}</td></tr>
+    <tr><th>País</th><td>{{ proveedor.pais|default:'-' }}</td><th>Contacto</th><td>{{ proveedor.contacto|default:'-' }}</td></tr>
+    <tr><th>Teléfono</th><td>{{ proveedor.telefono|default:'-' }}</td><th>Email</th><td>{{ proveedor.email|default:'-' }}</td></tr>
+    <tr><th>Dirección</th><td colspan="3">{{ proveedor.direccion|default:'-' }}</td></tr>
+    <tr><th>Banco</th><td>{{ proveedor.banco|default:'-' }}</td><th>Cuenta</th><td>{{ proveedor.cuenta_bancaria|default:'-' }}</td></tr>
+    <tr><th>SWIFT/BIC</th><td>{{ proveedor.swift|default:'-' }}</td><th>Registro</th><td>{{ proveedor.fecha_registro|date:'d/m/Y H:i'|default:'-' }}</td></tr>
+  </table>
+
+  <h2>Repuestos</h2>
+  <table>
+    <thead><tr><th>Nombre</th><th>Código</th><th class="num">Stock</th><th class="num">Costo</th></tr></thead>
+    <tbody>
+      {% for repuesto in repuestos %}
+      <tr><td>{{ repuesto.nombre }}</td><td>{{ repuesto.codigo_repuesto }}</td><td class="num">{{ repuesto.stock_actual|default:'0' }}</td><td class="num">{{ repuesto.costo_compra|default:'-' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="4" class="vuoto">Sin repuestos registrados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Vehículos</h2>
+  <table>
+    <thead><tr><th>Nombre</th><th>Estado</th><th class="num">Costo</th></tr></thead>
+    <tbody>
+      {% for vehiculo in vehiculos %}
+      <tr><td>{{ vehiculo.nombre }}</td><td>{{ vehiculo.get_estado_display }}</td><td class="num">{{ vehiculo.costo_compra|default:'-' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="3" class="vuoto">Sin vehículos registrados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Facturas de compra</h2>
+  <table>
+    <thead><tr><th>Número</th><th>Fecha</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for factura in facturas_compra %}
+      <tr><td>{{ factura.numero_factura|default:'-' }}</td><td>{{ factura.fecha_factura|date:'d/m/Y'|default:'-' }}</td><td class="num">{{ factura.monto_total|default:'0' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="3" class="vuoto">Sin facturas de compra.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Importaciones</h2>
+  <table>
+    <thead><tr><th>Seguimiento</th><th>Estado</th><th class="num">Costo</th></tr></thead>
+    <tbody>
+      {% for importacion in importaciones %}
+      <tr><td>{{ importacion.codigo_seguimiento }}</td><td>{{ importacion.estado }}</td><td class="num">{{ importacion.monto_total_costos|default:'0' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="3" class="vuoto">Sin importaciones registradas.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

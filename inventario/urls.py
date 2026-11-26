@@ -93,4 +93,14 @@ urlpatterns = [
     path('tipos_transmision/<int:tipo_id>/eliminar/', views.eliminar_tipo_transmision, name='eliminar_tipo_transmision'),
     # Endpoint AJAX
     path('ajax/modelos_por_marca/', views.ajax_modelos_por_marca, name='ajax_modelos_por_marca'),
+
+    # Vistas para los reportes
+    path('reportes/inventario_general/', views.reporte_inventario_general, name='reporte_inventario_general'),
+    path('reportes/inventario_general/exportar_pdf/', views.exportar_reporte_inventario_general_pdf, name='exportar_reporte_inventario_general_pdf'),
+    path('reportes/repuestos/', views.reporte_repuestos, name='reporte_repuestos'),
+    path('reportes/repuestos/exportar_pdf/', views.exportar_reporte_repuestos_pdf, name='exportar_reporte_repuestos_pdf'),
+    path('reportes/vehiculos/', views.reporte_vehiculos, name='reporte_vehiculos'),
+    path('reportes/vehiculos/exportar_pdf/', views.exportar_reporte_vehiculos_pdf, name='exportar_reporte_vehiculos_pdf'),
+    path('reportes/movimientos_stock/', views.reporte_movimientos_stock, name='reporte_movimientos_stock'),
+    path('reportes/movimientos_stock/exportar_pdf/', views.exportar_reporte_movimientos_stock_pdf, name='exportar_reporte_movimientos_stock_pdf'),
 ]

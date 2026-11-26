@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Dependencias (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Dependencias (PDF)</h1>
+  <p class="filtros">Filtros: Buscar "{{ q|default:'-' }}" · Estado {{ estado|default:'Todos' }}</p>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Nombre</th><th>Descripción</th><th>Empresa</th><th class="num">Cargos</th><th>Estado</th></tr>
+    </thead>
+    <tbody>
+      {% for departamento in departamentos %}
+      <tr>
+        <td>{{ departamento.id }}</td>
+        <td>{{ departamento.nombre }}</td>
+        <td>{{ departamento.descripcion|default:'-' }}</td>
+        <td>{{ departamento.empresa.nombre|default:'-' }}</td>
+        <td class="num">{{ departamento.total_cargos }}</td>
+        <td>{% if departamento.estado %}Activo{% else %}Inactivo{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="vuoto">No se encontraron dependencias.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

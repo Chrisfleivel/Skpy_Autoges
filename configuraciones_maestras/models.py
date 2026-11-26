@@ -32,7 +32,7 @@ class Proveedor(Persona):
 
     """
 
-    pais = models.CharField(max_length=80, blank=True, null=True, verbose_name="PaÃ­s del Proveedor")
+    pais = models.CharField(max_length=80, blank=True, null=True, verbose_name="País del Proveedor")
 
     tax_id = models.CharField("ID fiscal", max_length=50, blank=True)
 
@@ -40,7 +40,7 @@ class Proveedor(Persona):
 
     contacto = models.CharField(max_length=100, blank=True, null=True, verbose_name="Persona de Contacto")
 
-    # ...otros campos y mÃ©todos...
+    # ...otros campos y métodos...
 
 
 
@@ -96,7 +96,7 @@ class ContactoProveedor(Persona):
 
     """
 
-    Modelo que representa un Contacto especÃ­fico de un Proveedor.
+    Modelo que representa un Contacto específico de un Proveedor.
 
     """
 
@@ -106,9 +106,9 @@ class ContactoProveedor(Persona):
 
     cargo = models.CharField(max_length=100, blank=True, null=True, verbose_name="Cargo del Contacto")
 
-    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="TelÃ©fono del Contacto")
+    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono del Contacto")
 
-    email = models.EmailField(blank=True, null=True, verbose_name="Correo ElectrÃ³nico del Contacto")
+    email = models.EmailField(blank=True, null=True, verbose_name="Correo Electrónico del Contacto")
 
 
 
@@ -164,9 +164,9 @@ class AgenteTransporte(Persona):
 
     TIPO_SERVICIO_CHOICES = [
 
-        ('MARITIMO', 'MarÃ­timo'),
+        ('MARITIMO', 'Marítimo'),
 
-        ('AEREO', 'AÃ©reo'),
+        ('AEREO', 'Aéreo'),
 
         ('TERRESTRE', 'Terrestre'),
 
@@ -178,7 +178,7 @@ class AgenteTransporte(Persona):
 
     TIPO_CARGA_CHOICES = [
 
-        ('VEHICULOS', 'VehÃ­culos'),
+        ('VEHICULOS', 'Vehículos'),
 
         ('REPUESTOS', 'Repuestos'),
 
@@ -194,7 +194,7 @@ class AgenteTransporte(Persona):
 
     contacto = models.CharField(max_length=100, blank=True, null=True, verbose_name="Persona de Contacto")
 
-    pais_operacion = models.CharField(max_length=2, choices=PAIS_OPERACION_CHOICES, blank=True, null=True, verbose_name="PaÃ­s de OperaciÃ³n")
+    pais_operacion = models.CharField(max_length=2, choices=PAIS_OPERACION_CHOICES, blank=True, null=True, verbose_name="País de Operación")
 
     registro_autoridad = models.CharField(max_length=50, blank=True, null=True, verbose_name="Registro Autoridad (IATA/FIATA/DINATRAN)")
 
@@ -206,15 +206,15 @@ class AgenteTransporte(Persona):
 
     contacto_emergencia = models.CharField(max_length=100, blank=True, null=True, verbose_name="Contacto de Emergencia")
 
-    numero_poliza_seguro = models.CharField(max_length=100, blank=True, null=True, verbose_name="PÃ³liza de Seguro de Carga")
+    numero_poliza_seguro = models.CharField(max_length=100, blank=True, null=True, verbose_name="Póliza de Seguro de Carga")
 
-    placa_vehiculo = models.CharField(max_length=30, blank=True, null=True, verbose_name="Placa de VehÃ­culo/CigÃ¼eÃ±a")
+    placa_vehiculo = models.CharField(max_length=30, blank=True, null=True, verbose_name="Placa de Vehículo/Cigüeña")
 
-    cedula_verde = models.CharField(max_length=50, blank=True, null=True, verbose_name="CÃ©dula Verde")
+    cedula_verde = models.CharField(max_length=50, blank=True, null=True, verbose_name="Cédula Verde")
 
     nombre_chofer = models.CharField(max_length=150, blank=True, null=True, verbose_name="Nombre del Chofer")
 
-    cedula_chofer = models.CharField(max_length=20, blank=True, null=True, verbose_name="CÃ©dula del Chofer")
+    cedula_chofer = models.CharField(max_length=20, blank=True, null=True, verbose_name="Cédula del Chofer")
 
 
 
@@ -250,13 +250,13 @@ class DespachanteAduana(Persona):
 
     usuario_modifico = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='modificaciones_despachante_aduana')
 
-    # ...otros campos y mÃ©todos...
+    # ...otros campos y métodos...
 
     nombre = models.CharField(max_length=150, verbose_name="Nombre del Despachante")
 
     contacto = models.CharField(max_length=100, blank=True, null=True, verbose_name="Persona de Contacto")
 
-    registro = models.CharField(max_length=50, unique=True, verbose_name="NÃºmero de Registro")
+    registro = models.CharField(max_length=50, unique=True, verbose_name="Número de Registro")
 
 
 
@@ -282,9 +282,9 @@ class Despachante(models.Model):
 
     """
 
-    Representa un despachante o agente encargado del despacho/importaciÃ³n.
+    Representa un despachante o agente encargado del despacho/importación.
 
-    DiseÃ±ado para cubrir tanto despachantes paraguayos como representantes en Corea.
+    Diseñado para cubrir tanto despachantes paraguayos como representantes en Corea.
 
     """
 
@@ -322,15 +322,15 @@ class Despachante(models.Model):
 
 
 
-    nombre_razon_social = models.CharField(max_length=255, verbose_name="Nombre o RazÃ³n Social")
+    nombre_razon_social = models.CharField(max_length=255, verbose_name="Nombre o Razón Social")
 
-    pais_codigo = models.CharField(max_length=2, choices=PAIS_CHOICES, verbose_name="CÃ³digo de PaÃ­s")
+    pais_codigo = models.CharField(max_length=2, choices=PAIS_CHOICES, verbose_name="Código de País")
 
     ruc_o_brn = models.CharField(max_length=50, blank=True, null=True, verbose_name="RUC / BRN")
 
-    tipo_representacion = models.CharField(max_length=20, choices=TIPO_REPRESENTACION, verbose_name="Tipo de RepresentaciÃ³n")
+    tipo_representacion = models.CharField(max_length=20, choices=TIPO_REPRESENTACION, verbose_name="Tipo de Representación")
 
-    sistema_gestion = models.CharField(max_length=20, choices=SISTEMA_GESTION, blank=True, null=True, verbose_name="Sistema de GestiÃ³n")
+    sistema_gestion = models.CharField(max_length=20, choices=SISTEMA_GESTION, blank=True, null=True, verbose_name="Sistema de Gestión")
 
     fecha_vencimiento_mandato = models.DateField(blank=True, null=True, verbose_name="Fecha Vencimiento Mandato")
 
@@ -380,9 +380,9 @@ class Moneda(models.Model):
 
     DEFAULTS = (
 
-        ('USD', 'DÃ³lar Estadounidense'),
+        ('USD', 'Dólar Estadounidense'),
 
-        ('PYG', 'GuaranÃ­ Paraguayo'),
+        ('PYG', 'Guaraní Paraguayo'),
 
         ('KRW', 'Won Surcoreano'),
 
@@ -394,7 +394,7 @@ class Moneda(models.Model):
 
 
 
-    codigo = models.CharField(max_length=3, unique=True, verbose_name="CÃ³digo de la Moneda")
+    codigo = models.CharField(max_length=3, unique=True, verbose_name="Código de la Moneda")
 
     nombre = models.CharField(max_length=50, verbose_name="Nombre de la Moneda")
 
@@ -420,11 +420,11 @@ class Moneda(models.Model):
 
         """
 
-        Crea la lista base de monedas si aÃºn no existen.
+        Crea la lista base de monedas si aún no existen.
 
 
 
-        Idempotente y barato: una sola consulta para saber cuÃ¡les ya estÃ¡n.
+        Idempotente y barato: una sola consulta para saber cuáles ya están.
 
         """
 
@@ -456,25 +456,25 @@ class Moneda(models.Model):
 
         """
 
-        Lista (cÃ³digo, nombre) de las monedas del sistema.
+        Lista (código, nombre) de las monedas del sistema.
 
 
 
-        Importante: este mÃ©todo **no escribe** en la base de datos. Se usa como
+        Importante: este método **no escribe** en la base de datos. Se usa como
 
-        `choices` de varios campos de modelo y Django evalÃºa los callables de
+        `choices` de varios campos de modelo y Django evalúa los callables de
 
         `choices` durante los *system checks* (`manage.py check`), que se ejecutan
 
-        en `runserver`, `test`, `migrate` y `makemigrations`. Si escribiera aquÃ­,
+        en `runserver`, `test`, `migrate` y `makemigrations`. Si escribiera aquí,
 
-        los checks modificarÃ­an la base de datos y la siembra quedarÃ­a como
+        los checks modificarían la base de datos y la siembra quedaría como
 
         efecto secundario invisible.
 
 
 
-        Las monedas base se siembran con la migraciÃ³n de datos
+        Las monedas base se siembran con la migración de datos
 
         `0023_seed_monedas_iniciales` y, en runtime, con `ensure_defaults()`.
 
@@ -504,17 +504,17 @@ class Banco(models.Model):
 
     """
 
-    Banco corresponsal o beneficiario involucrado en la operaciÃ³n de pago exterior.
+    Banco corresponsal o beneficiario involucrado en la operación de pago exterior.
 
     """
 
-    codigo = models.CharField(max_length=30, blank=True, null=True, unique=True, verbose_name="CÃ³digo del Banco")
+    codigo = models.CharField(max_length=30, blank=True, null=True, unique=True, verbose_name="Código del Banco")
 
     nombre = models.CharField(max_length=255, verbose_name="Nombre del Banco")
 
-    pais_codigo = models.CharField(max_length=2, blank=True, null=True, verbose_name="PaÃ­s del Banco")
+    pais_codigo = models.CharField(max_length=2, blank=True, null=True, verbose_name="País del Banco")
 
-    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="DirecciÃ³n")
+    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="Dirección")
 
     swift = models.CharField(max_length=50, blank=True, null=True, verbose_name="SWIFT / BIC")
 
@@ -552,13 +552,13 @@ class OrdenPagoExterior(models.Model):
 
     """
 
-    LiquidaciÃ³n de orden de pago al exterior, alineada con la estructura del documento de remesa.
+    Liquidación de orden de pago al exterior, alineada con la estructura del documento de remesa.
 
     """
 
     TIPO_DOCUMENTO_CHOICES = [
 
-        ('CI', 'CÃ©dula de Identidad'),
+        ('CI', 'Cédula de Identidad'),
 
         ('RUC', 'RUC'),
 
@@ -572,7 +572,7 @@ class OrdenPagoExterior(models.Model):
 
     FORMA_PAGO_CHOICES = [
 
-        ('DBCUENTA', 'DomiciliaciÃ³n / Cuenta'),
+        ('DBCUENTA', 'Domiciliación / Cuenta'),
 
         ('TRANSFERENCIA', 'Transferencia'),
 
@@ -624,9 +624,9 @@ class OrdenPagoExterior(models.Model):
 
     remitente_nombre = models.CharField(max_length=200, verbose_name="Nombre del Remitente")
 
-    remitente_direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="DirecciÃ³n del Remitente")
+    remitente_direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="Dirección del Remitente")
 
-    remitente_telefono = models.CharField(max_length=50, blank=True, null=True, verbose_name="TelÃ©fono del Remitente")
+    remitente_telefono = models.CharField(max_length=50, blank=True, null=True, verbose_name="Teléfono del Remitente")
 
 
 
@@ -640,7 +640,7 @@ class OrdenPagoExterior(models.Model):
 
     capital = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Capital")
 
-    comision = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="ComisiÃ³n")
+    comision = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Comisión")
 
     total = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Total")
 
@@ -650,7 +650,7 @@ class OrdenPagoExterior(models.Model):
 
     numero_lote = models.CharField(max_length=50, blank=True, null=True, verbose_name="Nro. de Lote")
 
-    fecha_operacion = models.DateField(verbose_name="Fecha de OperaciÃ³n")
+    fecha_operacion = models.DateField(verbose_name="Fecha de Operación")
 
 
 
@@ -660,7 +660,7 @@ class OrdenPagoExterior(models.Model):
 
     banco_beneficiario = models.ForeignKey(Banco, on_delete=models.SET_NULL, null=True, blank=True, related_name='ordenes_pago_beneficiario', verbose_name="Banco Beneficiario")
 
-    pais_beneficiario = models.CharField(max_length=2, blank=True, null=True, verbose_name="PaÃ­s del Beneficiario")
+    pais_beneficiario = models.CharField(max_length=2, blank=True, null=True, verbose_name="País del Beneficiario")
 
     cuenta_beneficiaria = models.CharField(max_length=80, blank=True, null=True, verbose_name="Cuenta Beneficiaria")
 
@@ -670,11 +670,11 @@ class OrdenPagoExterior(models.Model):
 
     concepto = models.CharField(max_length=255, blank=True, null=True, verbose_name="Concepto")
 
-    cotizacion = models.DecimalField(max_digits=12, decimal_places=4, default=1, verbose_name="CotizaciÃ³n")
+    cotizacion = models.DecimalField(max_digits=12, decimal_places=4, default=1, verbose_name="Cotización")
 
     importe_orden = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Importe Orden")
 
-    comision_orden = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="ComisiÃ³n Orden")
+    comision_orden = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Comisión Orden")
 
     total_orden = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name="Total Orden")
 
@@ -684,7 +684,7 @@ class OrdenPagoExterior(models.Model):
 
     observaciones = models.TextField(blank=True, null=True, verbose_name="Observaciones")
 
-    usuario_creo = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='ordenes_pago_exterior_creadas', verbose_name="Usuario que creÃ³")
+    usuario_creo = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='ordenes_pago_exterior_creadas', verbose_name="Usuario que creó")
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Creado el")
 
@@ -696,7 +696,7 @@ class OrdenPagoExterior(models.Model):
 
     archivo = models.FileField(
 
-        'Imagen o PDF de la liquidaciÃ³n',
+        'Imagen o PDF de la liquidación',
 
         upload_to='configuraciones_maestras/ordenes_pago/%Y/%m/',
 
@@ -706,13 +706,13 @@ class OrdenPagoExterior(models.Model):
 
     firmante = models.CharField('Firmante', max_length=200, blank=True)
 
-    hora_operacion = models.TimeField('Hora de operaciÃ³n', null=True, blank=True)
+    hora_operacion = models.TimeField('Hora de operación', null=True, blank=True)
 
     usuario_banco = models.CharField('Usuario del banco', max_length=120, blank=True)
 
 
 
-    # ---- VÃ­nculos con la operaciÃ³n ---------------------------------------
+    # ---- Vínculos con la operación ---------------------------------------
 
     factura = models.ForeignKey(
 
@@ -768,7 +768,7 @@ class OrdenPagoExterior(models.Model):
 
         verbose_name = "Orden de Pago Exterior"
 
-        verbose_name_plural = "Ã“rdenes de Pago Exterior"
+        verbose_name_plural = "Órdenes de Pago Exterior"
 
         ordering = ['-fecha_operacion', '-created_at']
 
@@ -782,7 +782,7 @@ class OrdenPagoExterior(models.Model):
 
     def save(self, *args, **kwargs):
 
-        """Los totales del documento se calculan siempre a partir del importe y la comisiÃ³n."""
+        """Los totales del documento se calculan siempre a partir del importe y la comisión."""
 
         self.guardar_totales_desde_documento()
 
@@ -794,7 +794,7 @@ class OrdenPagoExterior(models.Model):
 
     def pago_registrado(self):
 
-        """Indica si la liquidaciÃ³n ya tiene su asiento financiero."""
+        """Indica si la liquidación ya tiene su asiento financiero."""
 
         return self.pago_exterior_id is not None
 
@@ -830,9 +830,9 @@ class OrdenPagoExterior(models.Model):
 
         - capital = importe_orden
 
-        - comisiÃ³n = comisiÃ³n_orden
+        - comisión = comisión_orden
 
-        - total = importe_orden + comisiÃ³n_orden
+        - total = importe_orden + comisión_orden
 
         """
 
@@ -868,9 +868,9 @@ class TasaCambio(models.Model):
 
     MONEDA_CHOICES = [
 
-        ('USD', 'DÃ³lar Estadounidense'),
+        ('USD', 'Dólar Estadounidense'),
 
-        ('PYG', 'GuaranÃ­ Paraguayo'),
+        ('PYG', 'Guaraní Paraguayo'),
 
     ]
 
@@ -1036,9 +1036,9 @@ class Departamento(models.Model):
 
     nombre = models.CharField(max_length=100, unique=True, verbose_name="Nombre del Departamento")
 
-    descripcion = models.TextField(blank=True, null=True, verbose_name="DescripciÃ³n del Departamento")
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción del Departamento")
 
-    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de CreaciÃ³n")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
 
     estado = models.BooleanField(default=True, verbose_name="Estado")  # True para activo, False para inactivo
 
@@ -1050,7 +1050,7 @@ class Departamento(models.Model):
 
         """Activa el departamento y lo marca como disponible.
 
-        solo si no existe un departamento con el mismo nombre que estÃ© activo."""
+        solo si no existe un departamento con el mismo nombre que esté activo."""
 
         if Departamento.objects.filter(nombre=self.nombre, estado=True).exists():
 
@@ -1118,7 +1118,7 @@ class Departamento(models.Model):
 
         """Inactiva el departamento y lo marca como no disponible.
 
-        solo si no tiene cargos asociados que estÃ©n activos."""
+        solo si no tiene cargos asociados que estén activos."""
 
         if self.cargos.filter(estado=True).exists():
 
@@ -1160,15 +1160,15 @@ class Cargo(models.Model):
 
     nombre = models.CharField(max_length=100, unique=True, verbose_name="Nombre del Cargo")
 
-    descripcion = models.TextField(blank=True, null=True, verbose_name="DescripciÃ³n del Cargo")
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción del Cargo")
 
     departamento = models.ForeignKey(Departamento, on_delete=models.CASCADE, related_name='cargos', verbose_name="Departamento")
 
-    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de CreaciÃ³n")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
 
     estado = models.BooleanField(default=True, verbose_name="Estado")  # True para activo, False para inactivo
 
-    vacantes = models.IntegerField(default=1, verbose_name="NÃºmero de Vacantes")
+    vacantes = models.IntegerField(default=1, verbose_name="Número de Vacantes")
 
     salario = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, verbose_name="Salario")
 
@@ -1216,7 +1216,7 @@ class Cargo(models.Model):
 
         """Activa el cargo y lo marca como disponible.
 
-        solo si no existe un cargo con el mismo nombre y departamento que estÃ© activo."""
+        solo si no existe un cargo con el mismo nombre y departamento que esté activo."""
 
         if Cargo.objects.filter(nombre=self.nombre, departamento=self.departamento, estado=True).exists():
 
@@ -1264,7 +1264,7 @@ class CargoEmpleadoHistorial(models.Model):
 
     empleado = models.ForeignKey('seguridad_usuarios.Empleado', on_delete=models.CASCADE, related_name='historial_cargos', verbose_name='Empleado')
 
-    fecha = models.DateTimeField(auto_now_add=True, verbose_name='Fecha de RelaciÃ³n')
+    fecha = models.DateTimeField(auto_now_add=True, verbose_name='Fecha de Relación')
 
 
 
@@ -1288,7 +1288,7 @@ class CargoEmpleadoHistorial(models.Model):
 
 # --------------------------------------------------------------------------
 
-# Modelo para almacenar la configuraciÃ³n global de apariencia
+# Modelo para almacenar la configuración global de apariencia
 
 # --------------------------------------------------------------------------
 
@@ -1314,11 +1314,11 @@ class ConfiguracionApariencia(models.Model):
 
         (THEME_DARK, 'Modo Oscuro'),
 
-        (THEME_EMERALD, 'Esmeralda EnergÃ©tico'),
+        (THEME_EMERALD, 'Esmeralda Energético'),
 
-        (THEME_SUNSET, 'Atardecer CÃ¡lido'),
+        (THEME_SUNSET, 'Atardecer Cálido'),
 
-        (THEME_OCEAN, 'OcÃ©ano Profundo'),
+        (THEME_OCEAN, 'Océano Profundo'),
 
         (THEME_LIGHT, 'Tema Luminoso'),
 
@@ -1348,9 +1348,9 @@ class ConfiguracionApariencia(models.Model):
 
     tema = models.CharField(max_length=40, choices=THEME_CHOICES, default=THEME_DEFAULT, verbose_name='Tema')
 
-    tipografia = models.CharField(max_length=100, choices=FONT_CHOICES, default=FONT_ROBOTO, verbose_name='TipografÃ­a')
+    tipografia = models.CharField(max_length=100, choices=FONT_CHOICES, default=FONT_ROBOTO, verbose_name='Tipografía')
 
-    tamanio = models.PositiveSmallIntegerField(default=16, verbose_name='TamaÃ±o de texto (px)')
+    tamanio = models.PositiveSmallIntegerField(default=16, verbose_name='Tamaño de texto (px)')
 
     actualizado_el = models.DateTimeField(auto_now=True, verbose_name='Actualizado el')
 
@@ -1358,7 +1358,7 @@ class ConfiguracionApariencia(models.Model):
 
     class Meta:
 
-        verbose_name = 'ConfiguraciÃ³n de Apariencia'
+        verbose_name = 'Configuración de Apariencia'
 
         verbose_name_plural = 'Configuraciones de Apariencia'
 
@@ -1366,7 +1366,7 @@ class ConfiguracionApariencia(models.Model):
 
     def __str__(self):
 
-        return f'{self.get_tema_display()} â€” {self.tamanio}px'
+        return f'{self.get_tema_display()} — {self.tamanio}px'
 
 
 
@@ -1374,7 +1374,7 @@ class Empresa(models.Model):
 
     """
 
-    Modelo que representa la informaciÃ³n de la empresa.
+    Modelo que representa la información de la empresa.
 
     """
 
@@ -1382,15 +1382,15 @@ class Empresa(models.Model):
 
     nombre = models.CharField(max_length=255, verbose_name="Nombre de la Empresa")
 
-    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="DirecciÃ³n")
+    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="Dirección")
 
-    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="TelÃ©fono")
+    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono")
 
-    email = models.EmailField(blank=True, null=True, verbose_name="Correo ElectrÃ³nico")
+    email = models.EmailField(blank=True, null=True, verbose_name="Correo Electrónico")
 
     logo = models.ImageField(upload_to='logos/', blank=True, null=True, verbose_name="Logo de la Empresa")
 
-    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de CreaciÃ³n")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
 
     usuario_modifico = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='modificaciones_empresa')
 
@@ -1451,15 +1451,15 @@ class Sucursal(models.Model):
 
     nombre = models.CharField(max_length=255, verbose_name="Nombre de la Sucursal")
 
-    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="DirecciÃ³n")
+    direccion = models.CharField(max_length=255, blank=True, null=True, verbose_name="Dirección")
 
-    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="TelÃ©fono")
+    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono")
 
-    email = models.EmailField(blank=True, null=True, verbose_name="Correo ElectrÃ³nico")
+    email = models.EmailField(blank=True, null=True, verbose_name="Correo Electrónico")
 
     activa = models.BooleanField(default=True, verbose_name="Activa")
 
-    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de CreaciÃ³n")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
 
     usuario_modifico = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='modificaciones_sucursal')
 
@@ -1519,7 +1519,7 @@ class Caja(models.Model):
 
     nombre = models.CharField(max_length=255, verbose_name="Nombre de la Caja")
 
-    descripcion = models.TextField(blank=True, null=True, verbose_name="DescripciÃ³n de la Caja")
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción de la Caja")
 
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='EFECTIVO', verbose_name="Tipo")
 
@@ -1565,7 +1565,7 @@ class Caja(models.Model):
 
     fecha_cierre = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de Cierre")
 
-    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de CreaciÃ³n")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
 
     usuario_modifico = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='modificaciones_caja')
 
@@ -2008,25 +2008,25 @@ class Cobro(models.Model):
 
 class PuntoExpedicion(models.Model):
 
-    """Punto de expediciÃ³n de una empresa.
+    """Punto de expedición de una empresa.
 
 
 
     Es la unidad que emite los documentos y que lleva el correlativo. El
 
-    nÃºmero fiscal se compone con el formato DNIT/SIFEN:
+    número fiscal se compone con el formato DNIT/SIFEN:
 
 
 
         AAA-BBB-CCC-DDDDDDDDDD
 
-        |   |   |   â””â”€ Secuencial (10 dÃ­gitos, con ceros a la izquierda)
+        |   |   |   └─ Secuencial (10 dígitos, con ceros a la izquierda)
 
-        |   |   â””â”€â”€â”€â”€â”€ Punto de ExpediciÃ³n (3 dÃ­gitos)
+        |   |   └───── Punto de Expedición (3 dígitos)
 
-        |   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€ Establecimiento (3 dÃ­gitos)
+        |   └───────── Establecimiento (3 dígitos)
 
-        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Timbrado (3 dÃ­gitos)
+        └───────────── Timbrado (3 dígitos)
 
 
 
@@ -2034,9 +2034,9 @@ class PuntoExpedicion(models.Model):
 
 
 
-    ``secuencia_actual`` es el contador: guarda el Ãºltimo nÃºmero emitido.
+    ``secuencia_actual`` es el contador: guarda el último número emitido.
 
-    El correlativo se reserva de forma atÃ³mica (ver ``numeracion.py``) y
+    El correlativo se reserva de forma atómica (ver ``numeracion.py``) y
 
     **nunca se reutiliza**, ni siquiera si la factura se anula.
 
@@ -2097,7 +2097,7 @@ class PuntoExpedicion(models.Model):
 
             regex=r'^\d{3}$',
 
-            message='Debe tener exactamente 3 dÃ­gitos (ej. 001).',
+            message='Debe tener exactamente 3 dígitos (ej. 001).',
 
             code='codigo_3_digitos',
 
@@ -2105,7 +2105,7 @@ class PuntoExpedicion(models.Model):
 
         verbose_name="Establecimiento",
 
-        help_text="CÃ³digo de establecimiento (3 dÃ­gitos).",
+        help_text="Código de establecimiento (3 dígitos).",
 
     )
 
@@ -2117,15 +2117,15 @@ class PuntoExpedicion(models.Model):
 
             regex=r'^\d{3}$',
 
-            message='Debe tener exactamente 3 dÃ­gitos (ej. 001).',
+            message='Debe tener exactamente 3 dígitos (ej. 001).',
 
             code='codigo_3_digitos',
 
         )],
 
-        verbose_name="Punto de ExpediciÃ³n",
+        verbose_name="Punto de Expedición",
 
-        help_text="CÃ³digo del punto de expediciÃ³n (3 dÃ­gitos).",
+        help_text="Código del punto de expedición (3 dígitos).",
 
     )
 
@@ -2135,9 +2135,9 @@ class PuntoExpedicion(models.Model):
 
         default=0,
 
-        verbose_name="Ãšltimo nÃºmero emitido",
+        verbose_name="Último número emitido",
 
-        help_text="Contador del correlativo. Lo incrementa el servicio de numeraciÃ³n.",
+        help_text="Contador del correlativo. Lo incrementa el servicio de numeración.",
 
     )
 
@@ -2145,9 +2145,9 @@ class PuntoExpedicion(models.Model):
 
         default=1,
 
-        verbose_name="NÃºmero inicial",
+        verbose_name="Número inicial",
 
-        help_text="Primer nÃºmero a emitir. Solo se aplica al crear el punto.",
+        help_text="Primer número a emitir. Solo se aplica al crear el punto.",
 
     )
 
@@ -2157,7 +2157,7 @@ class PuntoExpedicion(models.Model):
 
         verbose_name="Longitud del secuencial",
 
-        help_text="Cantidad de dÃ­gitos del secuencial (10 por defecto).",
+        help_text="Cantidad de dígitos del secuencial (10 por defecto).",
 
     )
 
@@ -2174,9 +2174,9 @@ class PuntoExpedicion(models.Model):
 
     class Meta:
 
-        verbose_name = "Punto de ExpediciÃ³n"
+        verbose_name = "Punto de Expedición"
 
-        verbose_name_plural = "Puntos de ExpediciÃ³n"
+        verbose_name_plural = "Puntos de Expedición"
 
         ordering = ['empresa__nombre', 'nombre']
 
@@ -2208,21 +2208,21 @@ class PuntoExpedicion(models.Model):
 
             raise ValidationError({
 
-                'longitud_secuencial': 'La longitud del secuencial debe estar entre 1 y 20 dÃ­gitos.',
+                'longitud_secuencial': 'La longitud del secuencial debe estar entre 1 y 20 dígitos.',
 
             })
 
         if self.secuencia_inicial is not None and self.secuencia_inicial < 1:
 
-            raise ValidationError({'secuencia_inicial': 'El nÃºmero inicial debe ser 1 o mayor.'})
+            raise ValidationError({'secuencia_inicial': 'El número inicial debe ser 1 o mayor.'})
 
 
 
     def save(self, *args, **kwargs):
 
-        # Al crear, el contador arranca en el nÃºmero inicial menos uno: el
+        # Al crear, el contador arranca en el número inicial menos uno: el
 
-        # primer nÃºmero emitido serÃ¡ ``secuencia_inicial``.
+        # primer número emitido será ``secuencia_inicial``.
 
         if self._state.adding and not self.secuencia_actual:
 
@@ -2236,7 +2236,7 @@ class PuntoExpedicion(models.Model):
 
     def prefijo(self):
 
-        """Parte fija del nÃºmero fiscal: ``AAA-BBB-CCC``."""
+        """Parte fija del número fiscal: ``AAA-BBB-CCC``."""
 
         return f"{self.timbrado}-{self.establecimiento}-{self.punto_expedicion}"
 
@@ -2252,7 +2252,7 @@ class PuntoExpedicion(models.Model):
 
         para compatibilidad con almacenamiento en BD). Si se indica 7, usa el
 
-        formato SIFEN (7 dÃ­gitos) para la exposiciÃ³n en facturas.
+        formato SIFEN (7 dígitos) para la exposición en facturas.
 
         """
 
@@ -2266,7 +2266,7 @@ class PuntoExpedicion(models.Model):
 
     def numero_secuencial_actual(self):
 
-        """Ãšltimo nÃºmero emitido, con ceros a la izquierda (formato exposiciÃ³n)."""
+        """Último número emitido, con ceros a la izquierda (formato exposición)."""
 
         return self.formatear_secuencia(self.secuencia_actual)
 
@@ -2276,7 +2276,7 @@ class PuntoExpedicion(models.Model):
 
     def proximo_numero(self):
 
-        """NÃºmero que se emitirÃ¡ a continuaciÃ³n. No reserva nada."""
+        """Número que se emitirá a continuación. No reserva nada."""
 
         return f"{self.prefijo}-{self.formatear_secuencia(self.secuencia_actual + 1)}"
 
@@ -2286,7 +2286,7 @@ class PuntoExpedicion(models.Model):
 
     def numero_visual(self):
 
-        """NÃºmero visible SIFEN: establecimiento-punto_expedicion-correlativo (3 bloques)."""
+        """Número visible SIFEN: establecimiento-punto_expedicion-correlativo (3 bloques)."""
 
         return f"{self.establecimiento}-{self.punto_expedicion}-{self.formatear_secuencia(self.secuencia_actual, longitud=7)}"
 

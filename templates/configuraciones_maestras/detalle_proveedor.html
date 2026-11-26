@@ -18,28 +18,53 @@
             </h5>
             <p class="text-muted mb-0">Informacion legal y datos de contacto principal.</p>
           </div>
-          <div class="btn-group">
-            <a href="{% url 'lista_proveedores' %}" class="btn btn-outline-secondary">
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'lista_proveedores' %}" class="btn btn-outline-secondary btn-sm">
               <i class="bi bi-arrow-left me-2"></i>Volver
             </a>
-            <a href="{% url 'agregar_repuesto_proveedor' %}?proveedor={{ proveedor.id }}" class="btn btn-success">
-              <i class="bi bi-tools me-2"></i>Registrar nuevo repuesto encontrado
+            {% if user.is_superuser or 'exportar_ficha_proveedor_pdf' in user.perfil.permisos_simplificados %}
+            <a href="{% url 'exportar_ficha_proveedor_pdf' proveedor.id %}" class="btn btn-outline-danger btn-sm" title="Descargar ficha en PDF">
+              <i class="bi bi-file-earmark-pdf me-2"></i>Ficha PDF
             </a>
-            <a href="{% url 'registrar_vehiculo' %}?proveedor={{ proveedor.id }}" class="btn btn-warning text-dark">
-              <i class="bi bi-car-front me-2"></i>Registrar vehículo
+            {% endif %}
+            {% if user.is_superuser or 'registrar_compra' in user.perfil.permisos_simplificados %}
+            <a href="{% url 'agregar_repuesto_proveedor' %}?proveedor={{ proveedor.id }}" class="btn btn-success btn-sm">
+              <i class="bi bi-tools me-2"></i>Nuevo repuesto
             </a>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#comprarRepuestoModal">
+            <a href="{% url 'registrar_vehiculo' %}?proveedor={{ proveedor.id }}" class="btn btn-warning btn-sm text-dark">
+              <i class="bi bi-car-front me-2"></i>Nuevo vehículo
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#comprarRepuestoModal">
               <i class="bi bi-cart-plus me-2"></i>Registrar compra
             </button>
-            <a href="{% url 'editar_proveedor' proveedor.id %}" class="btn btn-primary">
-              <i class="bi bi-pencil me-2"></i>Editar
+            {% endif %}
+            {% if user.is_superuser or 'editar_proveedor' in user.perfil.permisos_simplificados %}
+            <a href="{% url 'editar_proveedor' proveedor.id %}#contactos" class="btn btn-outline-info btn-sm" title="Editar datos y contactos">
+              <i class="bi bi-person-lines-fill me-2"></i>Editar contactos
             </a>
+            <a href="{% url 'editar_proveedor' proveedor.id %}#datos-legales" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-pencil me-2"></i>Editar datos legales
+            </a>
+            <a href="{% url 'editar_proveedor' proveedor.id %}#datos-bancarios" class="btn btn-outline-secondary btn-sm" title="Editar banco, cuenta y SWIFT">
+              <i class="bi bi-bank me-2"></i>Editar datos bancarios
+            </a>
+            {% endif %}
+            {% if proveedor.estado %}
+              {% if user.is_superuser or 'inactivar_proveedor' in user.perfil.permisos_simplificados %}
+              <a href="{% url 'inactivar_proveedor' proveedor.id %}" class="btn btn-outline-warning btn-sm" onclick="return confirm('¿Inactivar este proveedor?');">
+                <i class="bi bi-slash-circle me-2"></i>Inactivar
+              </a>
+              {% endif %}
+            {% endif %}
           </div>
         </div>
         <div class="card-body">
           <div class="mb-3">
             <small class="text-muted">RUC</small>
-            <div class="fw-semibold">{{ proveedor.ruc|default:'No registrado' }}</div>
+            <div class="fw-semibold d-flex align-items-center gap-2">
+              <span id="ruc-proveedor">{{ proveedor.ruc|default:'No registrado' }}</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 btn-copiar" data-copiar="ruc-proveedor" title="Copiar RUC"><i class="bi bi-copy"></i></button>
+            </div>
           </div>
           <div class="mb-3">
             <small class="text-muted">Direccion</small>
@@ -47,11 +72,15 @@
           </div>
           <div class="mb-3">
             <small class="text-muted">Telefono</small>
-            <div class="fw-semibold">{{ proveedor.telefono|default:'Sin telefono' }}</div>
+            <div class="fw-semibold">
+              {% if proveedor.telefono %}<a href="tel:{{ proveedor.telefono }}" class="text-decoration-none text-dark">{{ proveedor.telefono }}</a>{% else %}Sin telefono{% endif %}
+            </div>
           </div>
           <div class="mb-3">
             <small class="text-muted">Email</small>
-            <div class="fw-semibold">{{ proveedor.email|default:'Sin email' }}</div>
+            <div class="fw-semibold">
+              {% if proveedor.email %}<a href="mailto:{{ proveedor.email }}" class="text-decoration-none text-dark">{{ proveedor.email }}</a>{% else %}Sin email{% endif %}
+            </div>
           </div>
           <div class="mb-3">
             <small class="text-muted">Contacto principal</small>
@@ -63,7 +92,7 @@
           </div>
           <div class="mb-3">
             <small class="text-muted">Ultima modificacion</small>
-            <div class="fw-semibold">{{ proveedor.ultima_modificacion|date:'d/m/Y H:i' }}</div>
+            <div class="fw-semibold">{{ proveedor.fecha_modificacion|date:'d/m/Y H:i' }}</div>
           </div>
           <div class="mt-3">
             {% if proveedor.estado %}
@@ -144,12 +173,15 @@
       </div>
     </div>
     <div class="col-lg-6">
-      <div class="card border-0 shadow-sm">
+      <div class="card border-0 shadow-sm" id="contactos">
         <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
           <div>
             <h6 class="mb-0 fw-bold">Contactos Registrados</h6>
             <p class="text-muted small mb-0">Contactos relacionados al proveedor para importaciones.</p>
           </div>
+          {% if user.is_superuser or 'editar_proveedor' in user.perfil.permisos_simplificados %}
+          <a href="{% url 'editar_proveedor' proveedor.id %}#contactos" class="btn btn-sm btn-outline-primary" title="Gestionar contactos"><i class="bi bi-pencil"></i></a>
+          {% endif %}
         </div>
         <div class="card-body">
           {% if proveedor.contactos.exists %}
@@ -184,6 +216,232 @@
       </div>
     </div>
   </div>
+
+  <!-- Navegación rápida entre secciones -->
+  <ul class="nav nav-tabs mb-3" id="detalle-proveedor-tabs">
+    <li class="nav-item"><a class="nav-link active" href="#datos-proveedor">Resumen</a></li>
+    <li class="nav-item"><a class="nav-link" href="#contactos">Contactos</a></li>
+    <li class="nav-item"><a class="nav-link" href="#repuestos-proveedor">Repuestos</a></li>
+    <li class="nav-item"><a class="nav-link" href="#vehiculos-proveedor">Vehículos</a></li>
+    <li class="nav-item"><a class="nav-link" href="#facturas-proveedor">Facturas</a></li>
+    <li class="nav-item"><a class="nav-link" href="#importaciones-proveedor">Importaciones</a></li>
+  </ul>
+
+  <!-- Indicadores financieros -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm h-100"><div class="card-body text-center"><h5 class="fw-bold mb-0">{{ total_compras }}</h5><small class="text-muted">Compras registradas</small></div></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm h-100"><div class="card-body text-center"><h5 class="fw-bold mb-0">{{ total_declarado }}</h5><small class="text-muted">Facturado (compras)</small></div></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm h-100"><div class="card-body text-center"><h5 class="fw-bold mb-0 text-success">{{ total_pagado }}</h5><small class="text-muted">Pagado</small></div></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm h-100"><div class="card-body text-center"><h5 class="fw-bold mb-0 text-warning">{{ saldo_pendiente }}</h5><small class="text-muted">Saldo pendiente</small></div></div></div>
+  </div>
+
+  <!-- Actividad reciente -->
+  <div class="card border-0 shadow-sm mb-4" id="datos-proveedor">
+    <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+      <h5 class="mb-0 fw-bold">Actividad reciente</h5>
+      {% if user.is_superuser or 'exportar_ficha_proveedor_pdf' in user.perfil.permisos_simplificados %}
+      <a href="{% url 'exportar_ficha_proveedor_pdf' proveedor.id %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf me-2"></i>Descargar ficha completa</a>
+      {% endif %}
+    </div>
+    <div class="card-body small">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <small class="text-muted">Última compra</small>
+          <div class="fw-semibold">
+            {% if ultima_compra %}
+              {{ ultima_compra.numero_factura|default:'Sin número' }} · {{ ultima_compra.fecha_factura|date:"d/m/Y"|default:'-' }} · {{ ultima_compra.monto_total }}
+            {% else %}Sin compras registradas{% endif %}
+          </div>
+        </div>
+        <div class="col-md-4">
+          <small class="text-muted">Última importación</small>
+          <div class="fw-semibold">
+            {% if ultima_importacion %}
+              {{ ultima_importacion.codigo_seguimiento }} · {{ ultima_importacion.estado }}
+            {% else %}Sin importaciones registradas{% endif %}
+          </div>
+        </div>
+        <div class="col-md-4">
+          <small class="text-muted">Costo total de importaciones</small>
+          <div class="fw-semibold">{{ total_importaciones_costo }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resumen de relaciones del proveedor -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center">
+        <h4 class="fw-bold mb-0">{{ total_repuestos }}</h4><small class="text-muted">Repuestos</small>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center">
+        <h4 class="fw-bold mb-0">{{ total_vehiculos }}</h4><small class="text-muted">Vehículos</small>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center">
+        <h4 class="fw-bold mb-0">{{ total_contactos }}</h4><small class="text-muted">Contactos</small>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center">
+        <h4 class="fw-bold mb-0">{{ total_facturas }}</h4><small class="text-muted">Facturas de compra</small>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center">
+        <h4 class="fw-bold mb-0">{{ total_importaciones }}</h4><small class="text-muted">Importaciones</small>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Datos legales, contacto y bancarios -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Datos legales, contacto y bancarios</h5>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4"><small class="text-muted">Tipo de persona</small><div class="fw-semibold">{{ proveedor.get_tipo_persona_display }}</div></div>
+        <div class="col-md-4"><small class="text-muted">RUC</small><div class="fw-semibold">{{ proveedor.ruc|default:'No registrado' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">ID fiscal (tax ID)</small><div class="fw-semibold">{{ proveedor.tax_id|default:'No registrado' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Documento de identidad</small><div class="fw-semibold">{{ proveedor.documento_identidad|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">País</small><div class="fw-semibold">{{ proveedor.pais|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Persona de contacto</small><div class="fw-semibold">{{ proveedor.contacto|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Teléfono</small><div class="fw-semibold">{{ proveedor.telefono|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Email</small><div class="fw-semibold">{{ proveedor.email|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Dirección</small><div class="fw-semibold">{{ proveedor.direccion|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Banco</small><div class="fw-semibold">{{ proveedor.banco|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Cuenta bancaria</small><div class="fw-semibold d-flex align-items-center gap-2">
+          <span id="cuenta-proveedor">{{ proveedor.cuenta_bancaria|default:'-' }}</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 btn-copiar" data-copiar="cuenta-proveedor" title="Copiar cuenta bancaria"><i class="bi bi-copy"></i></button>
+        </div></div>
+        <div class="col-md-4"><small class="text-muted">SWIFT/BIC</small><div class="fw-semibold">{{ proveedor.swift|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Estado / Activo</small><div class="fw-semibold">
+          {% if proveedor.estado %}<span class="badge bg-success bg-opacity-10 text-success">Activo</span>{% else %}<span class="badge bg-secondary bg-opacity-10 text-secondary">Inactivo</span>{% endif %}
+          · {% if proveedor.activo %}<span class="badge bg-primary bg-opacity-10 text-primary">Habilitado</span>{% else %}<span class="badge bg-warning bg-opacity-10 text-warning">Deshabilitado</span>{% endif %}
+        </div></div>
+        <div class="col-md-4"><small class="text-muted">Fecha de registro</small><div class="fw-semibold">{{ proveedor.fecha_registro|date:"d/m/Y H:i"|default:'-' }}</div></div>
+        <div class="col-md-4"><small class="text-muted">Modificado por</small><div class="fw-semibold">{{ proveedor.usuario_modifico|default:'-' }}</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Repuestos del proveedor -->
+  <div class="card border-0 shadow-sm mb-4" id="repuestos-proveedor">
+    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between"><h5 class="mb-0 fw-bold">Repuestos del proveedor</h5>
+      {% if user.is_superuser or 'registrar_compra' in user.perfil.permisos_simplificados %}<a href="{% url 'agregar_repuesto_proveedor' %}?proveedor={{ proveedor.id }}" class="btn btn-sm btn-outline-success"><i class="bi bi-plus-circle me-1"></i>Agregar repuesto</a>{% endif %}
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="border-0">Nombre</th><th class="border-0">Código</th><th class="border-0 text-end">Stock</th><th class="border-0 text-end">Costo</th></tr></thead>
+          <tbody>
+            {% for repuesto in repuestos %}
+            <tr>
+              <td><a href="{% url 'detalle_repuesto' repuesto.id %}" class="text-decoration-none text-dark fw-semibold d-inline-flex align-items-center gap-2">{{ repuesto.nombre }}<i class="bi bi-box-arrow-up-right text-primary small"></i></a></td>
+              <td>{{ repuesto.codigo_repuesto }}</td>
+              <td class="text-end">{{ repuesto.stock_actual|default:'0' }}</td>
+              <td class="text-end">{{ repuesto.costo_compra|default:'-' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Este proveedor no tiene repuestos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vehículos del proveedor -->
+  <div class="card border-0 shadow-sm mb-4" id="vehiculos-proveedor">
+    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between"><h5 class="mb-0 fw-bold">Vehículos del proveedor</h5>
+      {% if user.is_superuser or 'registrar_compra' in user.perfil.permisos_simplificados %}<a href="{% url 'registrar_vehiculo' %}?proveedor={{ proveedor.id }}" class="btn btn-sm btn-outline-warning text-dark"><i class="bi bi-plus-circle me-1"></i>Agregar vehículo</a>{% endif %}
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="border-0">Nombre</th><th class="border-0">Marca/Modelo</th><th class="border-0">Estado</th><th class="border-0 text-end">Costo</th></tr></thead>
+          <tbody>
+            {% for vehiculo in vehiculos %}
+            <tr>
+              <td><a href="{% url 'detalle_vehiculo' vehiculo.id %}" class="text-decoration-none text-dark fw-semibold d-inline-flex align-items-center gap-2">{{ vehiculo.nombre }}<i class="bi bi-box-arrow-up-right text-primary small"></i></a></td>
+              <td>{{ vehiculo.marca|default:'-' }} {{ vehiculo.modelo|default:'' }}</td>
+              <td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ vehiculo.get_estado_display }}</small></td>
+              <td class="text-end">{{ vehiculo.costo_compra|default:'-' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Este proveedor no tiene vehículos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Facturas e importaciones -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100" id="facturas-proveedor">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Facturas de compra</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0">Número</th><th class="border-0">Fecha</th><th class="border-0 text-end">Total</th></tr></thead>
+              <tbody>
+                {% for factura in facturas_compra %}
+                <tr><td>{{ factura.numero_factura|default:'-' }}</td><td>{{ factura.fecha_factura|date:"d/m/Y"|default:'-' }}</td><td class="text-end">{{ factura.monto_total|default:'0' }}</td></tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-center text-muted py-3">Sin facturas de compra.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100" id="importaciones-proveedor">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Importaciones</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0">Seguimiento</th><th class="border-0">Estado</th><th class="border-0">Embarque</th><th class="border-0 text-end">Costo</th></tr></thead>
+              <tbody>
+                {% for importacion in importaciones %}
+                <tr><td><a href="{% url 'detalle_importacion' importacion.pk %}" class="text-decoration-none text-dark fw-semibold d-inline-flex align-items-center gap-2">{{ importacion.codigo_seguimiento }}<i class="bi bi-box-arrow-up-right text-primary small"></i></a></td><td><small class="badge bg-secondary bg-opacity-10 text-secondary">{{ importacion.estado }}</small></td><td>{{ importacion.fecha_embarque|date:"d/m/Y"|default:'-' }}</td><td class="text-end">{{ importacion.monto_total_costos|default:'0' }}</td></tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">Sin importaciones registradas.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Facturas comerciales -->
+  {% if facturas_comerciales %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Facturas comerciales</h5></div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="border-0">Número</th><th class="border-0">Fecha</th><th class="border-0">Moneda</th><th class="border-0 text-end">Total declarado</th><th class="border-0 text-end">Pagado</th></tr></thead>
+          <tbody>
+            {% for factura in facturas_comerciales %}
+            <tr><td>{{ factura.numero }}</td><td>{{ factura.fecha|date:"d/m/Y" }}</td><td>{{ factura.moneda }}</td><td class="text-end">{{ factura.total_declarado }}</td><td class="text-end">{{ factura.monto_pagado }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </div>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -207,6 +465,21 @@
         }
       });
       contenedor.appendChild(nuevo);
+    });
+
+    // Copiar al portapapeles (RUC, cuenta bancaria, etc.).
+    document.querySelectorAll('.btn-copiar').forEach(function(boton) {
+      boton.addEventListener('click', async function() {
+        const destino = document.getElementById(boton.dataset.copiar);
+        if (!destino) return;
+        try {
+          await navigator.clipboard.writeText(destino.textContent.trim());
+          boton.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+          setTimeout(function() { boton.innerHTML = '<i class="bi bi-copy"></i>'; }, 1500);
+        } catch (error) {
+          console.warn('No se pudo copiar al portapapeles', error);
+        }
+      });
     });
   });
 </script>

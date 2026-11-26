@@ -16,6 +16,7 @@ from xhtml2pdf import pisa
 
 from clientes_pedidos.models import Pedido
 from configuraciones_maestras.models import Empresa, Factura, Sucursal
+from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 from seguridad_usuarios.decorators import revisar_permiso, revisar_permisos_roles
 
 from .facturacion import (
@@ -123,6 +124,22 @@ def dashboard_caja(request):
 @revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
 def reporte_caja(request):
     """Reporte de caja por rango de fechas con análisis por día, sucursal y empleado."""
+    return render(request, 'cobranzas/reporte_caja.html', _contexto_reporte_caja(request))
+
+
+@revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
+def exportar_reporte_caja_pdf(request):
+    """Exporta el resumen de caja a PDF (mismo rango de fechas que el HTML)."""
+    return exportar_reporte_a_pdf(
+        request,
+        'cobranzas/reporte_caja_pdf.html',
+        _contexto_reporte_caja(request),
+        'reporte_caja.pdf',
+    )
+
+
+def _contexto_reporte_caja(request):
+    """Contexto compartido por el resumen de caja y su PDF."""
     fecha_inicio_raw = request.GET.get('fecha_inicio') or (timezone.localdate() - timedelta(days=6)).isoformat()
     fecha_fin_raw = request.GET.get('fecha_fin') or timezone.localdate().isoformat()
 
@@ -171,7 +188,7 @@ def reporte_caja(request):
         pagos.values('empleado_id', 'empleado__nombre', 'empleado__apellidos').annotate(total=Sum('monto')).order_by('-total')
     )
 
-    return render(request, 'cobranzas/reporte_caja.html', {
+    return {
         'fecha_inicio': fecha_inicio,
         'fecha_fin': fecha_fin,
         'pagos': pagos.order_by('-fecha_pago'),
@@ -181,7 +198,7 @@ def reporte_caja(request):
         'serie_dias': serie_dias,
         'detalle_sucursales': detalle_sucursales,
         'detalle_empleados': detalle_empleados,
-    })
+    }
 
 
 @revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
@@ -1042,6 +1059,72 @@ def facturar_pedido_cobranzas(request, pedido_id):
         pedido.marcar_facturado()
     return redirect('lista_pedidos_cobranzas')
 
+
+# --------------------------------------------------------------------------
+# Reporte de flujo de caja mensual (B2)
+# --------------------------------------------------------------------------
+
+@revisar_permiso('cobranzas.panel_caja')
+def reporte_flujo_caja_mensual(request):
+    """
+    Reporte de flujo de caja mensual: monto cobrado y cantidad de pagos por
+    año y mes (cobranzas.Pago). El año se selecciona con el parámetro ``anio``.
+    """
+    return render(request, 'cobranzas/reporte_flujo_caja_mensual.html', _contexto_flujo_caja_mensual(request))
+
+
+@revisar_permiso('cobranzas.panel_caja')
+def exportar_reporte_flujo_caja_mensual_pdf(request):
+    """Exporta el reporte de flujo de caja mensual a PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'cobranzas/reporte_flujo_caja_mensual_pdf.html',
+        _contexto_flujo_caja_mensual(request),
+        'reporte_flujo_caja_mensual.pdf',
+    )
+
+
+def _contexto_flujo_caja_mensual(request):
+    """Contexto compartido por el reporte de flujo y su PDF."""
+    meses_largo = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+    ]
+    anio_raw = request.GET.get('anio', '').strip()
+    try:
+        anio = int(anio_raw) if anio_raw else timezone.localdate().year
+    except ValueError:
+        anio = timezone.localdate().year
+
+    pagos = Pago.objects.filter(fecha_pago__year=anio)
+    por_mes = {
+        (item['fecha_pago__year'], item['fecha_pago__month']): item
+        for item in (
+            pagos
+            .values('fecha_pago__year', 'fecha_pago__month')
+            .annotate(total=Sum('monto'), cantidad=Count('id'))
+            .order_by('fecha_pago__year', 'fecha_pago__month')
+        )
+    }
+
+    meses = []
+    for mes in range(1, 13):
+        item = por_mes.get((anio, mes), {'total': Decimal('0.00'), 'cantidad': 0})
+        meses.append({
+            'mes': mes,
+            'mes_label': meses_largo[mes - 1],
+            'total': item['total'],
+            'cantidad': item['cantidad'],
+        })
+
+    return {
+        'anio': anio,
+        'meses': meses,
+        'total_anual': pagos.aggregate(t=Sum('monto'))['t'] or 0,
+        'pagos_anuales': pagos.count(),
+    }
+
+
 permisos_iniciales = [
     {
         'codename': 'cobranzas.lista_pedidos_cobranzas',
@@ -1117,6 +1200,11 @@ permisos_iniciales = [
         'codename': 'cobranzas.facturar_pedido_cobranzas',
         'nombre': 'Facturar Pedido en Cobranzas',
         'descripcion': 'Permite facturar pedidos en cobranzas.'
+    },
+    {
+        'codename': 'cobranzas.reporte_flujo_caja_mensual',
+        'nombre': 'Reporte de Flujo de Caja Mensual',
+        'descripcion': 'Permite ver el flujo de caja mensual: monto cobrado y cantidad de pagos por año y mes.'
     }
 
 ]

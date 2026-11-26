@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Resumen de Caja (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 14px; margin: 12px 0 6px; }
+    .resumen { margin: 6px 0; }
+    .resumen span { font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Resumen de caja (PDF)</h1>
+  <p class="resumen">
+    Periodo: <span>{{ fecha_inicio|date:'d/m/Y' }}</span> al <span>{{ fecha_fin|date:'d/m/Y' }}</span><br>
+    Total cobrado: <span>{{ total_cobrado|default:'0' }}</span> ·
+    Efectivo: <span>{{ total_efectivo|default:'0' }}</span> ·
+    Transferencias: <span>{{ total_transferencia|default:'0' }}</span>
+  </p>
+
+  <h2>Cobros por día</h2>
+  <table>
+    <thead><tr><th>Fecha</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for item in serie_dias %}
+      <tr><td>{{ item.fecha|date:'d/m/Y' }}</td><td class="num">{{ item.total|default:'0' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="2" class="vuoto">No hay cobros en el periodo.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Detalle por sucursal</h2>
+  <table>
+    <thead><tr><th>Sucursal</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for item in detalle_sucursales %}
+      <tr>
+        <td>{{ item.sucursal__nombre|default:'Sin sucursal' }}</td>
+        <td class="num">{{ item.total|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="2" class="vuoto">No hay datos de sucursales.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Detalle por empleado</h2>
+  <table>
+    <thead><tr><th>Empleado</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for item in detalle_empleados %}
+      <tr>
+        <td>{{ item.empleado__nombre|default:'' }} {{ item.empleado__apellidos|default:'' }}</td>
+        <td class="num">{{ item.total|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="2" class="vuoto">No hay datos de empleados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

@@ -84,15 +84,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">
@@ -215,15 +233,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">
@@ -341,15 +377,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">
@@ -467,15 +521,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">
@@ -593,15 +665,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">
@@ -719,15 +809,33 @@
           <!-- ROLES ASIGNADOS -->
           {% if usuario_perfil %}
             <div class="mb-4">
-              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles Asignados</h5>
+              <h5 class="fw-semibold mb-3 {{ text_primary }}"><i class="bi bi-gem me-2"></i>Roles de acceso</h5>
+              <p class="small {{ text_muted }} mb-2">Directos (asignados al perfil):</p>
               <div class="d-flex flex-wrap gap-2">
-                {% for rol in usuario_perfil.roles_asignados %}
-                  <span class="badge bg-primary px-3 py-2">{{ rol.nombre }}</span>
+                {% for rol in usuario_perfil.roles.all %}
+                  <span class="badge bg-primary px-3 py-2" title="Rol directo">{{ rol.nombre }}</span>
                 {% empty %}
-                  <span class="{{ text_muted }}">No hay roles asignados por cargo</span>
+                  <span class="{{ text_muted }}">Sin roles directos</span>
                 {% endfor %}
               </div>
-              <p class="small {{ text_muted }} mt-2">Los roles se heredan del cargo del empleado.</p>
+              <p class="small {{ text_muted }} mb-2 mt-3">Heredados del cargo:</p>
+              <div class="d-flex flex-wrap gap-2">
+                {% for rol in usuario_perfil.empleado.cargo.roles.all %}
+                  <span class="badge bg-info px-3 py-2" title="Rol del cargo">{{ rol.nombre }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">El cargo no tiene roles asignados</span>
+                {% endfor %}
+              </div>
+              <p class="small {{ text_muted }} mt-3 mb-1">
+                Permisos efectivos: <strong>{{ usuario_perfil.permisos_simplificados|length }}</strong>
+              </p>
+              <div class="d-flex flex-wrap gap-1">
+                {% for permiso in usuario_perfil.permisos_simplificados %}
+                  <span class="badge bg-secondary bg-opacity-10 small">{{ permiso }}</span>
+                {% empty %}
+                  <span class="{{ text_muted }}">Sin permisos asignados</span>
+                {% endfor %}
+              </div>
             </div>
 
             <hr class="my-4 {{ border_class }}">

@@ -110,6 +110,52 @@
               </div>
             </div>
 
+            <hr class="my-4" id="datos-legales">
+
+            <h6 class="mb-3 fw-semibold">Datos legales y fiscales</h6>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.pais.id_for_label }}">País</label>
+                {{ form.pais }}
+                {% if form.pais.errors %}<div class="text-danger small mt-1">{{ form.pais.errors|join:', ' }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.tax_id.id_for_label }}">ID fiscal (tax ID)</label>
+                {{ form.tax_id }}
+                {% if form.tax_id.errors %}<div class="text-danger small mt-1">{{ form.tax_id.errors|join:', ' }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <div class="form-check mb-1">
+                  {{ form.estado }}
+                  <label class="form-check-label" for="{{ form.estado.id_for_label }}">Proveedor activo</label>
+                </div>
+                <div class="form-check">
+                  {{ form.activo }}
+                  <label class="form-check-label" for="{{ form.activo.id_for_label }}">Habilitado para operaciones</label>
+                </div>
+                <small class="text-muted">"Activo" habilita al proveedor; "Habilitado" controla su uso en operaciones.</small>
+              </div>
+            </div>
+
+            <h6 class="mb-3 fw-semibold" id="datos-bancarios">Datos bancarios (pagos al exterior)</h6>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.banco.id_for_label }}">Banco</label>
+                {{ form.banco }}
+                {% if form.banco.errors %}<div class="text-danger small mt-1">{{ form.banco.errors|join:', ' }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.cuenta_bancaria.id_for_label }}">Cuenta bancaria / IBAN</label>
+                {{ form.cuenta_bancaria }}
+                {% if form.cuenta_bancaria.errors %}<div class="text-danger small mt-1">{{ form.cuenta_bancaria.errors|join:', ' }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.swift.id_for_label }}">SWIFT / BIC</label>
+                {{ form.swift }}
+                {% if form.swift.errors %}<div class="text-danger small mt-1">{{ form.swift.errors|join:', ' }}</div>{% endif %}
+              </div>
+            </div>
+
             <hr class="my-4">
 
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -287,13 +333,13 @@ document.addEventListener('DOMContentLoaded', function() {
     let newHtml = formTemplate.replace(/__prefix__/g, index);
     const emptyForm = document.getElementById('contacto-form-template');
     newHtml = newHtml
-      .replace('__DELETE__', '<input type="hidden" name="contactoproveedor_set-' + index + '-DELETE" id="id_contactoproveedor_set-' + index + '-DELETE">')
-      .replace('__TIPO_PERSONA__', '<select name="contactoproveedor_set-' + index + '-tipo_persona" class="form-select"><option value="FISICA">Persona Física</option><option value="JURIDICA">Persona Jurídica</option></select>')
-      .replace('__NOMBRE__', '<input type="text" name="contactoproveedor_set-' + index + '-nombre" class="form-control">')
-      .replace('__APELLIDOS__', '<input type="text" name="contactoproveedor_set-' + index + '-apellidos" class="form-control">')
-      .replace('__CARGO__', '<input type="text" name="contactoproveedor_set-' + index + '-cargo" class="form-control">')
-      .replace('__TELEFONO__', '<input type="text" name="contactoproveedor_set-' + index + '-telefono" class="form-control">')
-      .replace('__EMAIL__', '<input type="email" name="contactoproveedor_set-' + index + '-email" class="form-control">');
+      .replace('__DELETE__', '<input type="hidden" name="contactos-' + index + '-DELETE" id="id_contactos-' + index + '-DELETE">')
+      .replace('__TIPO_PERSONA__', '<select name="contactos-' + index + '-tipo_persona" class="form-select"><option value="FISICA">Persona Física</option><option value="JURIDICA">Persona Jurídica</option></select>')
+      .replace('__NOMBRE__', '<input type="text" name="contactos-' + index + '-nombre" class="form-control">')
+      .replace('__APELLIDOS__', '<input type="text" name="contactos-' + index + '-apellidos" class="form-control">')
+      .replace('__CARGO__', '<input type="text" name="contactos-' + index + '-cargo" class="form-control">')
+      .replace('__TELEFONO__', '<input type="text" name="contactos-' + index + '-telefono" class="form-control">')
+      .replace('__EMAIL__', '<input type="email" name="contactos-' + index + '-email" class="form-control">');
     contactosContainer.insertAdjacentHTML('beforeend', newHtml);
     totalForms.value = index + 1;
     updateDeleteButtons();

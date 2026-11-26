@@ -144,7 +144,7 @@ def disponibilidad_para_linea(venta_item):
 
 def repuestos_bajo_minimo():
     faltantes = []
-    for repuesto in Repuesto.objects.filter(activo=True, stock_minimo__gt=0).order_by('sku'):
+    for repuesto in Repuesto.objects.filter(stock_minimo__gt=0).order_by('codigo_repuesto'):
         disponible = disponible_total(repuesto)
         a_reponer = unidades_a_reponer(repuesto.stock_minimo, disponible)
         if a_reponer > 0:

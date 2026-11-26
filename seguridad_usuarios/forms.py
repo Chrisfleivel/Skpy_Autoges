@@ -187,9 +187,10 @@ class PerfilUsuarioForm(forms.ModelForm):
     """
     class Meta:
         model = UsuarioPerfil
-        fields = ['empleado', 'foto_perfil', 'tema']
+        fields = ['empleado', 'foto_perfil', 'tema', 'roles']
         widgets = {
             'tema': forms.Select(attrs={'class': 'form-select'}),
+            'roles': forms.CheckboxSelectMultiple(),
         }
 
 

@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Inventario General{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-3 p-3">
+      <i class="bi bi-graph-up text-primary fs-2"></i>
+    </div>
+    <div>
+      <h1 class="h4 fw-bold mb-1">Reporte de Inventario</h1>
+      <p class="text-muted mb-0">Stock físico por depósito, repuestos a la baja y resumen de vehículos por estado.</p>
+          <a href="{% url 'exportar_reporte_inventario_general_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm mt-2"><i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Unidades físicas</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_fisico }}</div>
+            </div>
+            <i class="bi bi-box-seam fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Depósitos con stock</div>
+              <div class="fs-4 fw-bold mb-1">{{ depositos|length }}</div>
+            </div>
+            <i class="bi bi-archive-fill fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Repuestos críticos</div>
+              <div class="fs-4 fw-bold mb-1 text-warning">{{ repuestos_criticos|length }}</div>
+            </div>
+            <i class="bi bi-exclamation-triangle-fill fs-2 text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Vehículos totales</div>
+              <div class="fs-4 fw-bold mb-1">{{ vehiculos_por_estado.count }}</div>
+            </div>
+            <i class="bi bi-car-front fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Stock por depósito</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0">Depósito</th>
+              <th class="border-0 text-end">Físico</th>
+              <th class="border-0 text-end">Repuestos</th>
+              <th class="border-0 text-end">Sucursal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for deposito in depositos %}
+            <tr>
+              <td>{{ deposito.nombre }}</td>
+              <td class="text-end">{{ deposito.total_fisico|default:'0' }}</td>
+              <td class="text-end">{{ deposito.total_repuestos }}</td>
+              <td class="text-end">{{ deposito.sucursal.nombre|default:'-' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center py-4 text-muted">No hay depósitos con stock.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Repuestos a la baja</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0">Código</th>
+              <th class="border-0">Repuesto</th>
+              <th class="border-0 text-end">Disponible</th>
+              <th class="border-0 text-end">A reponer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in repuestos_criticos %}
+            <tr>
+              <td>{{ item.repuesto.codigo_repuesto }}</td>
+              <td>{{ item.repuesto.nombre }}</td>
+              <td class="text-end text-warning">{{ item.disponible }}</td>
+              <td class="text-end fw-bold">{{ item.a_reponer }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center py-4 text-muted">No hay repuestos críticos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Vehículos por estado</h5>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0">Estado</th>
+              <th class="border-0 text-end">Cantidad</th>
+              <th class="border-0 text-end">Costo total (Gs.)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in vehiculos_por_estado %}
+            <tr>
+              <td>{{ item.estado|default:'-' }}</td>
+              <td class="text-end">{{ item.cantidad }}</td>
+              <td class="text-end">{{ item.costo_total|default:'0' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center py-4 text-muted">No hay vehículos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

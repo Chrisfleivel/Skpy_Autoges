@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reporte de Margen de Ganancia por Vendedor (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+    .negativo { color: #dc3545; }
+  </style>
+</head>
+<body>
+  <h1>Margen de ganancia por vendedor (PDF)</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendedor</th><th class="num">Ventas</th><th class="num">Total</th><th class="num">Costo repuestos</th><th class="num">Margen (Gs.)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in detalle %}
+      <tr>
+        <td>{{ item.nombre }}</td>
+        <td class="num">{{ item.cantidad }}</td>
+        <td class="num">{{ item.total|default:'0' }}</td>
+        <td class="num">{{ item.costo|default:'0' }}</td>
+        <td class="num{% if item.margen < 0 %} negativo{% endif %}">{{ item.margen|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="vuoto">No hay ventas en el periodo seleccionado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

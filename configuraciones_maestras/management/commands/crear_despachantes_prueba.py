@@ -1,4 +1,5 @@
 from datetime import timedelta
+import sys
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -11,6 +12,8 @@ class Command(BaseCommand):
     help = 'Crea despachantes de prueba para las importaciones y los asigna a las importaciones sin despachante.'
 
     def handle(self, *args, **options):
+        # La consola de Windows usa cp1252, que no soporta '✓'/'ℹ'.
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
         hoy = timezone.now().date()
 
         despachante_py, created_py = Despachante.objects.get_or_create(
@@ -48,6 +51,50 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f'✓ Despachante creado (Corea): {despachante_kr.nombre_razon_social}'))
         else:
             self.stdout.write(self.style.WARNING(f'ℹ Despachante ya existe (Corea): {despachante_kr.nombre_razon_social}'))
+
+        # Despachantes adicionales de prueba (idempotente).
+        despachantes_extra = [
+            {
+                'nombre': 'Aduanas del Sur S.R.L.',
+                'pais_codigo': 'PY',
+                'ruc_o_brn': '80098765-4',
+                'tipo_representacion': 'CUSTOMS_BROKER',
+                'sistema_gestion': 'VUI_SOFIA',
+                'fecha_vencimiento_mandato': hoy + timedelta(days=200),
+                'contacto_email': 'aduanas.sur@test.local',
+                'es_activo': True,
+            },
+            {
+                'nombre': 'Servicios Aduaneros Este',
+                'pais_codigo': 'PY',
+                'ruc_o_brn': '80111222-3',
+                'tipo_representacion': 'CUSTOMS_BROKER',
+                'sistema_gestion': 'VUI_SOFIA',
+                'fecha_vencimiento_mandato': hoy - timedelta(days=30),
+                'contacto_email': 'aduanas.este@test.local',
+                'es_activo': False,
+            },
+            {
+                'nombre': 'Global Logistics Ltd.',
+                'pais_codigo': 'OT',
+                'ruc_o_brn': 'GL-2024-001',
+                'tipo_representacion': 'IOR',
+                'sistema_gestion': 'OTRO',
+                'fecha_vencimiento_mandato': hoy + timedelta(days=90),
+                'contacto_email': 'contacto@globallogistics.test.local',
+                'es_activo': False,
+            },
+        ]
+        for datos in despachantes_extra:
+            defaults = {clave: valor for clave, valor in datos.items() if clave != 'nombre'}
+            despachante, creado = Despachante.objects.get_or_create(
+                nombre_razon_social=datos['nombre'],
+                defaults=defaults,
+            )
+            if creado:
+                self.stdout.write(self.style.SUCCESS(f'✓ Despachante creado ({datos["pais_codigo"]}): {despachante.nombre_razon_social}'))
+            else:
+                self.stdout.write(self.style.WARNING(f'ℹ Despachante ya existe ({datos["pais_codigo"]}): {despachante.nombre_razon_social}'))
 
         importaciones = Importacion.objects.filter(despachante__isnull=True)
         actualizadas = 0

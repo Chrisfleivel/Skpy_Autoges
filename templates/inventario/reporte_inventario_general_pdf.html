@@ -1,0 +1,65 @@
+{% load static %}<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reporte de Inventario General</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 14px; margin: 12px 0 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    td.num, th.num { text-align: right; }
+    .kpi { margin: 6px 0; }
+    .kpi div { display: inline-block; margin-right: 20px; }
+    .kpi span { font-weight: bold; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Reporte de Inventario (PDF)</h1>
+  <div class="kpi">
+    <div>Unidades físicas: <span>{{ total_fisico }}</span></div>
+    <div>Depósitos con stock: <span>{{ depositos|length }}</span></div>
+    <div>Repuestos críticos: <span>{{ repuestos_criticos|length }}</span></div>
+    <div>Vehículos totales: <span>{{ vehiculos_por_estado.count }}</span></div>
+  </div>
+
+  <h2>Stock por depósito</h2>
+  <table>
+    <thead><tr><th>Depósito</th><th class="num">Físico</th><th class="num">Repuestos</th><th>Sucursal</th></tr></thead>
+    <tbody>
+      {% for deposito in depositos %}
+      <tr><td>{{ deposito.nombre }}</td><td class="num">{{ deposito.total_fisico|default:'0' }}</td><td class="num">{{ deposito.total_repuestos }}</td><td>{{ deposito.sucursal.nombre|default:'-' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="4" class="vuoto">No hay depósitos con stock.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Repuestos a la baja</h2>
+  <table>
+    <thead><tr><th>Código</th><th>Repuesto</th><th class="num">Disponible</th><th class="num">A reponer</th></tr></thead>
+    <tbody>
+      {% for item in repuestos_criticos %}
+      <tr><td>{{ item.repuesto.codigo_repuesto }}</td><td>{{ item.repuesto.nombre }}</td><td class="num">{{ item.disponible }}</td><td class="num">{{ item.a_reponer }}</td></tr>
+      {% empty %}
+      <tr><td colspan="4" class="vuoto">No hay repuestos críticos.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Vehículos por estado</h2>
+  <table>
+    <thead><tr><th>Estado</th><th class="num">Cantidad</th><th class="num">Costo total (Gs.)</th></tr></thead>
+    <tbody>
+      {% for item in vehiculos_por_estado %}
+      <tr><td>{{ item.estado|default:'-' }}</td><td class="num">{{ item.cantidad }}</td><td class="num">{{ item.costo_total|default:'0' }}</td></tr>
+      {% empty %}
+      <tr><td colspan="3" class="vuoto">No hay vehículos registrados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from seguridad_usuarios.models import Rol, Permiso
+from seguridad_usuarios.roles_operativos import ROLES_OPERATIVOS
 
 DEFAULT_ROLES = [
     {
@@ -47,6 +48,10 @@ DEFAULT_ROLES = [
         'sectores': ['Importaciones'],
     },
 ]
+
+# Roles operativos con permisos limitados (misma definición que la migración
+# 0012 y que seguridad_usuarios/roles_operativos.py).
+DEFAULT_ROLES += [dict(rol) for rol in ROLES_OPERATIVOS]
 
 
 class Command(BaseCommand):
@@ -135,6 +140,10 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS('Proceso de creación/actualización de roles finalizado.'))
 
     def _buscar_permisos(self, role_def):
+        codenames = role_def.get('codenames')
+        if codenames:
+            return Permiso.objects.filter(codename__in=codenames).order_by('codename')
+
         permisos = Permiso.objects.none()
         if role_def.get('permisos') == 'all':
             return Permiso.objects.all()

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reporte de Ventas por Sucursal (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .total-general { margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Ventas por sucursal (PDF)</h1>
+  <p class="total-general">Total general: <strong>{{ total_general|default:'0' }}</strong></p>
+  <table>
+    <thead>
+      <tr>
+        <th>Sucursal</th><th class="num">Ventas</th><th class="num">Total</th><th class="num">Pagado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in ventas_por_sucursal %}
+      <tr>
+        <td>{{ item.sucursal__nombre|default:'Sin sucursal' }}</td>
+        <td class="num">{{ item.cantidad }}</td>
+        <td class="num">{{ item.total|default:'0' }}</td>
+        <td class="num">{{ item.pagado|default:'0' }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="vuoto">No hay ventas en el periodo seleccionado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Informe de Perfiles de Usuario (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    .filtros { color: #6c757d; margin: 6px 0; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    .vuoto { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Informe de Perfiles de Usuario (PDF)</h1>
+  <p class="filtros">
+    Filtros: Usuario "{{ username|default:'-' }}" · Documento "{{ documento_identidad|default:'-' }}" ·
+    Estado {{ estado|default:'Todos' }} · Rol ID {{ rol_id|default:'Todos' }}
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Usuario</th><th>Empleado</th><th>Documento</th><th>Cargo</th><th>Sucursal</th>
+        <th>Estado</th><th>Roles directos</th><th>Roles del cargo</th><th>Tema</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for perfil in perfiles %}
+      <tr>
+        <td>{{ perfil.user.username }}</td>
+        <td>{% if perfil.empleado %}{{ perfil.empleado.nombre }} {{ perfil.empleado.apellidos }}{% else %}-{% endif %}</td>
+        <td>{{ perfil.empleado.documento_identidad|default:'-' }}</td>
+        <td>{{ perfil.empleado.cargo.nombre|default:'-' }}</td>
+        <td>{{ perfil.empleado.sucursal.nombre|default:'-' }}</td>
+        <td>{% if perfil.user.is_active %}Activo{% else %}Inactivo{% endif %}</td>
+        <td>{% for rol in perfil.roles.all %}{{ rol.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td>
+        <td>{% for rol in perfil.empleado.cargo.roles.all %}{{ rol.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td>
+        <td>{{ perfil.get_tema_display }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="vuoto">No se encontraron perfiles.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
