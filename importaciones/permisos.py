@@ -62,5 +62,17 @@ def generar_permisos_iniciales_importaciones():
             'nombre': 'Ver Conciliación de Documentos',
             'descripcion': 'Permite ver la conciliación informativa entre la factura, el B/L y la liquidación.',
             'sector': 'Importaciones',
-        }
+        },
+        {
+            'codename': 'importaciones.avanzar_estado_embarque',
+            'nombre': 'Avanzar estado de embarque',
+            'descripcion': 'Permite avanzar el embarque en su flujo de estados (embarcado, tránsito, arribado, aduana, nacionalizado, recibido, cerrado).',
+            'sector': 'Importaciones',
+        },
+        {
+            'codename': 'importaciones.guardar_despacho_embarque',
+            'nombre': 'Cargar despacho aduanero del embarque',
+            'descripcion': 'Permite cargar o corregir el despacho aduanero exigido para nacionalizar el embarque.',
+            'sector': 'Importaciones',
+        },
 ]

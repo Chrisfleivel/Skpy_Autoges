@@ -63,6 +63,8 @@ ROLES_OPERATIVOS = [
             'importaciones.listar_documentos',
             'importaciones.agregar_documento',
             'importaciones.listar_conciliacion',
+            'importaciones.avanzar_estado_embarque',
+            'importaciones.guardar_despacho_embarque',
             'clientes_pedidos.realizar_pedido_abastecimiento',
         ],
     },

@@ -17,6 +17,7 @@ from django.urls import reverse
 from compras.models import FacturaComercial, FacturaItem
 from finanzas.models import PagoExterior
 from importaciones.models import Embarque, EmbarqueContenedor, EmbarqueItem, GastoImportacion
+from inventario.models import Vehiculo
 
 from .models import Moneda, OrdenPagoExterior, Proveedor
 
@@ -47,11 +48,18 @@ class LiquidacionPagoTests(TestCase):
             incoterm=FacturaComercial.Incoterm.FOB,
             condicion_pago='CASH BASE',
         )
+        self.vehiculo = Vehiculo.objects.create(
+            nombre='Tucson prueba',
+            codigo_chasis='KMHJU81VBBU197503',
+            **{'año': 2011},
+            costo_compra=Decimal('0.00'),
+        )
         self.item_factura = FacturaItem.objects.create(
             factura=self.factura,
             descripcion='Hyundai Tucson 2011',
             cantidad=8,
             precio_unitario=Decimal('3143.75'),
+            vehiculo=self.vehiculo,
             chasis='KMHJU81VBBU197503',
         )
         self.factura.cambiar_estado(FacturaComercial.Estado.CONFIRMADA)

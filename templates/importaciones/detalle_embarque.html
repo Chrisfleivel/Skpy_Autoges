@@ -305,6 +305,79 @@
       </div>
 
       <div class="card mb-4">
+        <div class="card-header">Despacho aduanero</div>
+        <div class="card-body">
+          {% if despacho %}
+            <p class="small mb-2">
+              <strong>{{ despacho.nro_despacho|default:'Sin número' }}</strong>
+              {% if despacho.fecha_oficializacion %}· {{ despacho.fecha_oficializacion|date:'d/m/Y' }}{% endif %}
+              {% if despacho.canal %}· Canal {{ despacho.get_canal_display }}{% endif %}
+            </p>
+          {% else %}
+            <p class="small text-muted mb-2">Todavía no se cargó el despacho aduanero.</p>
+          {% endif %}
+          {% if puede_guardar_despacho and embarque.estado != 'CERRADO' and embarque.estado != 'CANCELADO' %}
+            <form method="post" action="{% url 'guardar_despacho_embarque' embarque.pk %}">
+              {% csrf_token %}
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="form-label small" for="{{ despacho_form.nro_despacho.id_for_label }}">Nº de despacho</label>
+                  {{ despacho_form.nro_despacho }}
+                  {{ despacho_form.nro_despacho.errors }}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small" for="{{ despacho_form.fecha_oficializacion.id_for_label }}">Fecha de oficialización</label>
+                  {{ despacho_form.fecha_oficializacion }}
+                  {{ despacho_form.fecha_oficializacion.errors }}
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small" for="{{ despacho_form.aduana.id_for_label }}">Aduana</label>
+                  {{ despacho_form.aduana }}
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small" for="{{ despacho_form.despachante.id_for_label }}">Despachante</label>
+                  {{ despacho_form.despachante }}
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small" for="{{ despacho_form.canal.id_for_label }}">Canal</label>
+                  {{ despacho_form.canal }}
+                </div>
+                <div class="col-12">
+                  <label class="form-label small" for="{{ despacho_form.observaciones.id_for_label }}">Observaciones</label>
+                  {{ despacho_form.observaciones }}
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm mt-3">Guardar despacho aduanero</button>
+            </form>
+            <p class="small text-muted mt-2 mb-0">Obligatorio para avanzar el embarque a Nacionalizado.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">Estado del embarque</div>
+        <div class="card-body">
+          <p class="small text-muted mb-2">Estado actual: <strong>{{ embarque.get_estado_display }}</strong></p>
+          {% if estados_siguientes %}
+            <form method="post" action="{% url 'avanzar_estado_embarque' embarque.pk %}" class="d-grid gap-2">
+              {% csrf_token %}
+              {% for sig in estados_siguientes %}
+                <button type="submit" name="estado" value="{{ sig.value }}" class="btn btn-outline-primary">
+                  Avanzar a {{ sig.label }}
+                </button>
+              {% endfor %}
+              <div class="mb-1">
+                <label for="nota_estado" class="form-label small">Nota (opcional)</label>
+                <input type="text" name="nota" id="nota_estado" class="form-control form-control-sm" placeholder="Motivo o referencia">
+              </div>
+            </form>
+          {% else %}
+            <p class="small text-muted mb-0">No hay transiciones disponibles.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card mb-4">
         <div class="card-header">Prorrateo y cierre</div>
         <div class="card-body d-grid gap-2">
           <form method="post" action="{% url 'prorratear_embarque' embarque.pk %}">

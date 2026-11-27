@@ -100,6 +100,15 @@ class GestionRolesTests(TestCase):
         self.rol_cargo.refresh_from_db()
         self.assertFalse(self.rol_cargo.estado)
 
+    def test_crear_administrador_3_con_todos_los_permisos(self):
+        call_command('cargar_permisos')
+        call_command('crear_roles', role='Administrador_3', force=True)
+
+        rol = Rol.objects.get(nombre='Administrador_3')
+        self.assertTrue(rol.estado)
+        self.assertEqual(rol.permisos.count(), Permiso.objects.count())
+        self.assertEqual(rol.permisos.count(), rol.permisos.distinct().count())
+
     def test_roles_operativos_existen_con_permisos_limitados(self):
         # Los roles los crea la migración 0012 en la BD de tests.
         nombres = {r['nombre'] for r in ROLES_OPERATIVOS}

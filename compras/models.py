@@ -7,6 +7,43 @@ from django.core.exceptions import ValidationError
 from core.models import EstadoMixin, Moneda, TimeStampedModel, TransicionInvalida
 
 
+def validar_item_con_vehiculo(item):
+    """
+    Errores por campo cuando una línea de factura declara chasis o vehículo.
+
+    Una línea con chasis debe estar vinculada al `Vehiculo` que tiene ese VIN;
+    de lo contrario el cierre de importación no sabe dónde aplicar el costo
+    landed y el dato queda huérfano.
+    """
+    from inventario.models import normalizar_vin
+
+    errores = {}
+    chasis = normalizar_vin(getattr(item, 'chasis', ''))
+    vehiculo = getattr(item, 'vehiculo', None)
+    repuesto = getattr(item, 'repuesto', None)
+
+    if chasis and vehiculo is None:
+        errores['vehiculo'] = (
+            'La línea declara chasis: seleccioná el vehículo de inventario '
+            'que tiene ese VIN.'
+        )
+
+    if vehiculo is not None:
+        chasis_vehiculo = normalizar_vin(vehiculo.codigo_chasis)
+        if not chasis:
+            errores['chasis'] = 'La línea tiene vehículo: informá su chasis.'
+        elif chasis != chasis_vehiculo:
+            errores['chasis'] = (
+                f'El chasis {chasis} no coincide con el vehículo '
+                f'({chasis_vehiculo}).'
+            )
+
+    if repuesto is not None and chasis:
+        errores['chasis'] = 'Una línea de repuesto no debe declarar chasis.'
+
+    return errores
+
+
 class FacturaComercial(EstadoMixin, TimeStampedModel):
     class Estado(models.TextChoices):
         BORRADOR = 'BORRADOR', 'Borrador'
@@ -132,6 +169,12 @@ class FacturaComercial(EstadoMixin, TimeStampedModel):
                 f'El total declarado ({self.total_declarado}) no coincide con la suma '
                 f'de los ítems ({self.total_items}).'
             )
+        for item in self.items.select_related('vehiculo', 'repuesto').all():
+            errores = validar_item_con_vehiculo(item)
+            if errores:
+                raise TransicionInvalida(
+                    '; '.join(f'{campo}: {mensaje}' for campo, mensaje in errores.items())
+                )
 
     def validar_pago_parcial(self):
         if not (0 < self.monto_pagado < self.total_declarado):
@@ -188,6 +231,10 @@ class FacturaItem(TimeStampedModel):
         ordering = ['factura', 'id']
         constraints = [
             models.CheckConstraint(condition=Q(cantidad__gte=1), name='item_cantidad_positiva'),
+            models.CheckConstraint(
+                condition=Q(chasis='') | Q(vehiculo__isnull=False),
+                name='item_chasis_con_vehiculo',
+            ),
         ]
 
     def __str__(self):
@@ -196,6 +243,10 @@ class FacturaItem(TimeStampedModel):
     def clean(self):
         if self.factura_id and self.factura.estado != FacturaComercial.Estado.BORRADOR:
             raise ValidationError('Solo se pueden modificar ítems de una factura en borrador.')
+
+        errores = validar_item_con_vehiculo(self)
+        if errores:
+            raise ValidationError(errores)
 
     @property
     def subtotal(self):

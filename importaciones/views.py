@@ -10,6 +10,7 @@ from .models import (
     DocumentoImportacion,
     ControlFaseImportacion,
     ContenedorImportacion,
+    DespachoAduana,
     PedidoProveedorImportacion,
     Embarque,
     EmbarqueContenedor,
@@ -17,6 +18,7 @@ from .models import (
     GastoImportacion,
 )
 from .forms import (
+    DespachoAduanaForm,
     DocumentoAduaneroForm,
     DocumentoEmbarqueForm,
     ImportacionAduanaUpdateForm,
@@ -44,6 +46,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.core.exceptions import ValidationError
 from inventario.models import Deposito, Vehiculo
+from core.models import TransicionInvalida
 from .models import ImportacionVehiculo
 
 
@@ -413,11 +416,27 @@ def detalle_embarque(request, pk):
     gasto_form = GastoImportacionForm()
     contenedor_form = EmbarqueContenedorForm()
     documento_form = DocumentoEmbarqueForm()
+    despacho = getattr(embarque, 'despacho', None)
+    despacho_form = DespachoAduanaForm(instance=despacho)
     verificacion = verificar_chasis(embarque)
     flujo = embarque.flujo_operativo
     cierre = previsualizar_cierre(embarque)
+    perfil = getattr(request.user, 'perfil', None)
+    puede_guardar_despacho = bool(
+        request.user.is_superuser
+        or (perfil and perfil.tiene_permiso('importaciones.guardar_despacho_embarque'))
+    )
+    estados_siguientes = [
+        {'value': getattr(e, 'value', e), 'label': getattr(e, 'label', e)}
+        for e in embarque.transiciones_posibles()
+        if getattr(e, 'value', e) not in {
+            Embarque.Estado.CANCELADO.value,
+            Embarque.Estado.CERRADO.value,
+        }
+    ]
     return render(request, 'importaciones/detalle_embarque.html', {
         'embarque': embarque,
+        'estados_siguientes': estados_siguientes,
         'items': embarque.items.select_related('factura_item__factura', 'contenedor').all(),
         'gastos': embarque.gastos.all(),
         'contenedores': embarque.contenedores.all(),
@@ -426,11 +445,80 @@ def detalle_embarque(request, pk):
         'gasto_form': gasto_form,
         'contenedor_form': contenedor_form,
         'documento_form': documento_form,
+        'despacho': despacho,
+        'despacho_form': despacho_form,
         'verificacion': verificacion,
         'flujo_operativo': flujo,
         'cierre': cierre,
+        'puede_guardar_despacho': puede_guardar_despacho,
         'depositos': Deposito.objects.filter(activo=True).order_by('nombre'),
     })
+
+
+@revisar_permiso('importaciones.avanzar_estado_embarque')
+def avanzar_estado_embarque(request, pk):
+    """Avanza el embarque al siguiente estado de su flujo.
+
+    Reutiliza `Embarque.cambiar_estado()` para respetar las transiciones, los
+    `validar_*`, la trazabilidad en `HistorialEstado` y la sincronización con
+    los vehículos. Solo se acepta un destino válido según `transiciones_posibles()`.
+    `CANCELADO` no se ofrece aquí: se gestiona por separado con motivo.
+    """
+    embarque = get_object_or_404(Embarque, pk=pk)
+    if request.method == 'POST':
+        nuevo = (request.POST.get('estado') or '').strip()
+        nota = (request.POST.get('nota') or '').strip()
+        posibles = {
+            getattr(e, 'value', e)
+            for e in embarque.transiciones_posibles()
+        }
+        posibles.discard(Embarque.Estado.CANCELADO.value)
+        # CERRADO no se avanza de forma genérica: se cierra con `ejecutar_cierre()`.
+        posibles.discard(Embarque.Estado.CERRADO.value)
+        if nuevo not in posibles:
+            messages.error(request, 'No se puede pasar el embarque a ese estado.')
+        else:
+            try:
+                embarque.cambiar_estado(nuevo, usuario=request.user, nota=nota)
+                messages.success(
+                    request,
+                    f'Embarque actualizado a {embarque.get_estado_display()}.',
+                )
+            except (TransicionInvalida, ValidationError) as exc:
+                mensajes = getattr(exc, 'messages', None) or [str(exc)]
+                messages.error(request, ' '.join(str(m) for m in mensajes))
+    return redirect('detalle_embarque', pk=embarque.pk)
+
+
+@revisar_permiso('importaciones.guardar_despacho_embarque')
+def guardar_despacho_embarque(request, pk):
+    """Carga o corrige el despacho aduanero exigido por la transición.
+
+    Se hace desde la ficha del embarque para que el usuario que avanza los
+    estados no tenga que ir al admin de Django.
+    """
+    embarque = get_object_or_404(Embarque, pk=pk)
+    if embarque.estado in (Embarque.Estado.CERRADO, Embarque.Estado.CANCELADO):
+        messages.error(request, 'No se puede cargar el despacho de un embarque cerrado o cancelado.')
+        return redirect('detalle_embarque', pk=embarque.pk)
+
+    if request.method == 'POST':
+        despacho = getattr(embarque, 'despacho', None)
+        form = DespachoAduanaForm(request.POST, instance=despacho)
+        if form.is_valid():
+            registro = form.save(commit=False)
+            registro.embarque = embarque
+            registro.save()
+            messages.success(request, 'Despacho aduanero guardado correctamente.')
+            return redirect('detalle_embarque', pk=embarque.pk)
+        for error in form.errors.get('__all__', []):
+            messages.error(request, error)
+        for campo, errores in form.errors.items():
+            if campo == '__all__':
+                continue
+            for error in errores:
+                messages.error(request, f'{campo}: {error}')
+    return redirect('detalle_embarque', pk=embarque.pk)
 
 
 @revisar_permiso('importaciones.editar_importacion')

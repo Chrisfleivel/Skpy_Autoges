@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
 from configuraciones_maestras.models import TasaCambio
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 
 
@@ -262,3 +264,72 @@ def _descripcion_pedido(pedido):
     return ' | '.join(
         p.descripcion for p in pedido.productos_buscados.all()
     ) or (pedido.observaciones or f'Pedido #{pedido.pk}')
+
+
+@transaction.atomic
+def generar_pedido_venta_desde_importacion(pedido, *, cliente, vendedor=None, sucursal=None):
+    """Crea un pedido de venta a partir de un pedido de importación aprobado.
+
+    No se factura el pedido de importación: se genera un pedido nuevo
+    ``tipo='venta'`` que sigue el flujo normal (aprobar → cobrar → facturar).
+    Es idempotente: si ya existe un pedido de venta derivado, lo devuelve.
+    """
+    from .models import Cliente, ItemPedido, Pedido
+
+    if pedido.tipo != 'importacion':
+        raise ValidationError('Solo se puede derivar un pedido de venta desde un pedido de importación.')
+    if pedido.estado != 'precio_confirmado_cliente':
+        raise ValidationError('El pedido de importación debe tener el precio confirmado por el cliente.')
+    if cliente is None or not isinstance(cliente, Cliente):
+        raise ValidationError('Seleccioná un cliente real para la venta.')
+    if cliente.es_sin_nombre:
+        raise ValidationError('Asigná un cliente registrado antes de emitir la factura. El pedido está a nombre de SIN NOMBRE.')
+
+    existente = Pedido.objects.filter(pedido_importacion_origen=pedido, tipo='venta').first()
+    if existente:
+        return existente
+
+    items_origen = list(pedido.items.select_related('vehiculo', 'repuesto', 'moneda').all())
+    if not items_origen:
+        raise ValidationError('El pedido de importación no tiene ítems para generar la venta.')
+
+    hay_vehiculo = any(i.tipo_producto == 'vehiculo' for i in items_origen)
+    hay_repuesto = any(i.tipo_producto == 'repuesto' for i in items_origen)
+    if hay_vehiculo:
+        venta_tipo = 'vehiculo'
+    elif hay_repuesto:
+        venta_tipo = 'repuesto'
+    else:
+        venta_tipo = pedido.venta_tipo_inferido or 'vehiculo'
+
+    venta = Pedido.objects.create(
+        tipo='venta',
+        venta_tipo=venta_tipo,
+        estado='pendiente',
+        cliente=cliente,
+        vendedor=vendedor,
+        sucursal=sucursal or pedido.sucursal,
+        moneda=pedido.moneda,
+        observaciones=f'Pedido de venta derivado del pedido de importación #{pedido.pk}.',
+        pedido_importacion_origen=pedido,
+        monto_total=Decimal('0.00'),
+        iva=Decimal('0.00'),
+    )
+
+    for item in items_origen:
+        ItemPedido.objects.create(
+            pedido=venta,
+            tipo_producto=item.tipo_producto,
+            vehiculo=item.vehiculo if item.tipo_producto == 'vehiculo' else None,
+            repuesto=item.repuesto if item.tipo_producto == 'repuesto' else None,
+            cantidad=item.cantidad,
+            precio_unitario=item.precio_unitario,
+            subtotal=item.subtotal,
+            moneda=item.moneda or pedido.moneda,
+            tasa_iva=item.tasa_iva,
+        )
+
+    venta.monto_total = venta.calcular_monto_total()
+    venta.iva = venta.calcular_iva()
+    venta.save(update_fields=['monto_total', 'iva'])
+    return venta

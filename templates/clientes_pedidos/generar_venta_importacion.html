@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Generar pedido de venta{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 py-3">
+        <h5 class="mb-0 fw-bold">Generar pedido de venta</h5>
+        <p class="text-muted small mb-0">Desde pedido de importación #{{ pedido.id }}</p>
+      </div>
+      <div class="card-body">
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="cliente" class="form-label">Cliente real</label>
+            <select name="cliente" id="cliente" class="form-select" required>
+              <option value="">— Seleccionar cliente —</option>
+              {% for cliente in clientes %}
+                <option value="{{ cliente.pk }}">{{ cliente }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">No se permite el cliente genérico SIN NOMBRE para emitir factura.</div>
+          </div>
+          <button type="submit" class="btn btn-success">Generar pedido de venta</button>
+          <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary">Cancelar</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

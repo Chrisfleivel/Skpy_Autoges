@@ -15,33 +15,45 @@ from core.models import EstadoMixin, TimeStampedModel, Moneda as MonedaFacade, T
 
 
 
+def normalizar_vin(value):
+    """Normaliza un VIN igual que lo hace `Vehiculo.save()`."""
+    return re.sub(r"[\s\-]", "", value or "").upper()
+
+
 def es_vin_valido(vin):
     """
     Valida un número VIN de 17 caracteres según el estándar ISO 3779.
+
+    Se normaliza antes de validar para que el formulario acepte el mismo
+    formato que luego guarda `Vehiculo.save()` (espacios, guiones y
+    minúsculas).
     """
+    vin = normalizar_vin(vin)
+
     # 1. Verificar longitud
     if len(vin) != 17:
         return False
-    
-    # 2. Convertir a mayúsculas
-    vin = vin.upper()
-    
-    # 3. Verificar caracteres prohibidos (I, O, Q)
+
+    # 2. Verificar caracteres prohibidos (I, O, Q)
     if re.search(r'[IOQ]', vin):
         return False
-    
-    # 4. Verificar caracteres alfanuméricos
+
+    # 3. Verificar caracteres alfanuméricos
     if not re.match(r'^[A-HJ-NPR-Z0-9]{17}$', vin):
         return False
-        
+
     # Nota: El cálculo del dígito verificador (caracter 9) es un proceso
     # matemático complejo que varía según el mercado (ej. América del Norte).
     # Esta validación cubre el formato, que es lo más común en registros.
     return True
 
+
 def validar_vin(value):
     if not es_vin_valido(value):
-        raise ValidationError('El número de chasis (VIN) no es válido.')
+        raise ValidationError(
+            'El VIN debe tener 17 caracteres, solo letras A-H/J-N/P-Z y números; '
+            'no se usan las letras I, O ni Q.'
+        )
 # --------------------------------------------------------------------------
 # Modelo para representar la Unidad de Medida de los repuestos
 # --------------------------------------------------------------------------
@@ -584,7 +596,13 @@ class Vehiculo(Producto, EstadoMixin):
     nro_motor = models.CharField("Nº de motor", max_length=40, blank=True)
     cilindrada_cc = models.PositiveIntegerField("Cilindrada (cc)", null=True, blank=True)
     kilometraje = models.PositiveIntegerField(default=0, verbose_name="Kilometraje")
-    codigo_chasis = models.CharField(max_length=17, unique=True, verbose_name="Código de Chasis (VIN)", validators=[validar_vin])
+    codigo_chasis = models.CharField(
+        max_length=17,
+        unique=True,
+        verbose_name="Código de Chasis (VIN)",
+        validators=[validar_vin],
+        help_text="17 caracteres: letras A-H/J-N/P-Z y números. No usar I, O ni Q. Ej.: KMHUDM20260000001",
+    )
     estado = models.CharField(max_length=25, choices=ESTADO_VEHICULO, default='disponible', verbose_name="Estado")
     costo_compra = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Costo de Compra (Guaraníes)")
     precio_venta = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="Precio de Venta Sugerido")
@@ -714,7 +732,7 @@ class Vehiculo(Producto, EstadoMixin):
 
     def save(self, *args, **kwargs):
         self.formar_nombre_completo()
-        self.codigo_chasis = re.sub(r"[\s\-]", "", self.codigo_chasis or "").upper()
+        self.codigo_chasis = normalizar_vin(self.codigo_chasis)
         self.actualizar_costos_importacion()
         super().save(*args, **kwargs)
 

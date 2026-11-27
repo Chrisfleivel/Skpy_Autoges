@@ -6,7 +6,7 @@ from django.db import models
 from django.db.models import Q
 from django.core.exceptions import ValidationError
 from clientes_pedidos.models import Pedido
-from inventario.models import Deposito, Vehiculo, Repuesto
+from inventario.models import Deposito, Vehiculo, Repuesto, normalizar_vin
 from configuraciones_maestras.models import Proveedor, AgenteTransporte, DespachanteAduana, Despachante
 from django.utils import timezone
 
@@ -145,6 +145,12 @@ class Embarque(EstadoMixin, TimeStampedModel):
         items = list(self.items.select_related('factura_item'))
         if not items:
             raise TransicionInvalida('El embarque no tiene ítems cargados.')
+        huerfanos = self._items_chasis_sin_vehiculo()
+        if huerfanos:
+            detalle = ', '.join(item.factura_item.descripcion for item in huerfanos)
+            raise TransicionInvalida(
+                'Hay ítems con chasis declarado sin vehículo vinculado: ' + detalle
+            )
         sin_verificar = [item for item in items if not item.chasis_verificado]
         if sin_verificar:
             detalle = ', '.join(item.factura_item.descripcion for item in sin_verificar)
@@ -176,10 +182,25 @@ class Embarque(EstadoMixin, TimeStampedModel):
             raise TransicionInvalida('Los gastos todavía no fueron prorrateados entre los ítems.')
         if self.items.filter(costo_prorrateado__isnull=True).exists():
             raise TransicionInvalida('Hay ítems sin costo landed asignado.')
+        huerfanos = self._items_chasis_sin_vehiculo()
+        if huerfanos:
+            detalle = ', '.join(item.factura_item.descripcion for item in huerfanos)
+            raise TransicionInvalida(
+                'Hay ítems con chasis declarado sin vehículo vinculado: ' + detalle
+            )
         if self._tiene_repuestos() and not self.deposito_destino_id:
             raise TransicionInvalida(
                 'Indique el depósito de destino: el embarque tiene repuestos para ingresar a stock.'
             )
+
+    def _items_chasis_sin_vehiculo(self):
+        """Ítems del embarque cuyo chasis declarado no tiene vehículo vinculado."""
+        return [
+            item for item in self.items.select_related('factura_item').all()
+            if item.factura_item
+            and normalizar_vin(item.factura_item.chasis)
+            and not item.factura_item.vehiculo_id
+        ]
 
     def _tiene_repuestos(self):
         """True si algún ítem del embarque corresponde a un repuesto."""
@@ -307,10 +328,20 @@ class EmbarqueItem(TimeStampedModel):
 
     @property
     def chasis_verificado(self):
-        vehiculo = self.factura_item.vehiculo
-        if vehiculo is None:
+        factura_item = self.factura_item
+        if factura_item is None:
+            return False
+        if factura_item.repuesto_id:
             return True
-        return bool(self.chasis_bl) and _norm(self.chasis_bl) == _norm(vehiculo.codigo_chasis)
+        vehiculo = factura_item.vehiculo
+        if vehiculo is None:
+            # Un chasis declarado sin vehículo es el caso que dejó el costo
+            # landed sin aplicar. Las líneas viejas sin chasis ni producto se
+            # mantienen compatibles.
+            return not bool(normalizar_vin(factura_item.chasis))
+        return bool(self.chasis_bl) and normalizar_vin(self.chasis_bl) == normalizar_vin(
+            vehiculo.codigo_chasis
+        )
 
 
 class GastoImportacion(TimeStampedModel):

@@ -9,10 +9,21 @@ from django.urls import reverse
 
 from clientes_pedidos.models import Cliente
 from configuraciones_maestras.models import Proveedor
+from inventario.models import Vehiculo
 from seguridad_usuarios.models import Permiso, Rol
 
 from .models import FacturaComercial, FacturaItem
 from . import services
+
+
+def _vehiculo(chasis):
+    return Vehiculo.objects.create(
+        nombre='Vehículo de prueba',
+        codigo_chasis=chasis,
+        **{'año': 2026},
+        costo_compra=Decimal('0.00'),
+        precio_venta=Decimal('1000.00'),
+    )
 
 
 class FacturaComercialCrudTests(TestCase):
@@ -32,6 +43,7 @@ class FacturaComercialCrudTests(TestCase):
             documento_identidad='1884336',
             tipo_persona='FISICA',
         )
+        self.vehiculo = _vehiculo('KMHJU81VBBU197503')
         self.usuario = User.objects.create_user(username='compras_user', password='testpass123')
         self._asignar_permisos('compras.lista_facturas')
         self._asignar_permisos('compras.agregar_factura')
@@ -69,7 +81,7 @@ class FacturaComercialCrudTests(TestCase):
             'items-INITIAL_FORMS': '0',
             'items-MIN_NUM_FORMS': '0',
             'items-MAX_NUM_FORMS': '1000',
-            'items-0-vehiculo': '',
+            'items-0-vehiculo': self.vehiculo.pk,
             'items-0-descripcion': 'Hyundai Tucson',
             'items-0-cantidad': '1',
             'items-0-precio_unitario': '2800.00',
@@ -109,7 +121,7 @@ class FacturaComercialCrudTests(TestCase):
     def test_no_crea_factura_con_chasis_duplicado(self):
         respuesta = self._post_factura(
             **{'items-TOTAL_FORMS': '2',
-               'items-1-vehiculo': '',
+               'items-1-vehiculo': self.vehiculo.pk,
                'items-1-descripcion': 'Kia Sportage',
                'items-1-cantidad': '1',
                'items-1-precio_unitario': '1000.00',
@@ -285,6 +297,7 @@ class FacturaComercialReglasTests(TestCase):
             razon_social='Proveedor Test SA',
             tipo_persona='JURIDICA',
         )
+        self.vehiculo = _vehiculo('KMHJU81VBBU197503')
 
     def test_total_items_es_la_suma_de_las_lineas(self):
         factura = FacturaComercial.objects.create(
@@ -326,7 +339,8 @@ class FacturaComercialReglasTests(TestCase):
         )
         FacturaItem.objects.create(
             factura=factura, descripcion='Tucson', cantidad=1,
-            precio_unitario=Decimal('2800.00'), chasis='KMHJU81VBBU197503')
+            precio_unitario=Decimal('2800.00'), vehiculo=self.vehiculo,
+            chasis='KMHJU81VBBU197503')
         FacturaItem.objects.create(
             factura=factura, descripcion='E300', cantidad=1, precio_unitario=Decimal('5000.00'))
 

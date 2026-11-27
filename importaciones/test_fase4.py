@@ -16,6 +16,7 @@ from django.urls import reverse
 from compras.models import FacturaComercial, FacturaItem
 from configuraciones_maestras.models import Moneda, OrdenPagoExterior, Proveedor
 from finanzas.models import PagoExterior
+from inventario.models import Vehiculo
 from importaciones.conciliacion import (
     Conciliacion,
     EstadoConciliacion,
@@ -51,11 +52,18 @@ class ConciliacionTestCase(TestCase):
             moneda='USD',
             total_declarado=Decimal('8000.00'),
         )
+        self.vehiculo = Vehiculo.objects.create(
+            nombre='Tucson prueba',
+            codigo_chasis='KMHJU81VBBU197503',
+            **{'año': 2011},
+            costo_compra=Decimal('0.00'),
+        )
         self.item = FacturaItem.objects.create(
             factura=self.factura,
             descripcion='Hyundai Tucson',
             cantidad=2,
             precio_unitario=Decimal('4000.00'),
+            vehiculo=self.vehiculo,
             chasis='KMHJU81VBBU197503',
         )
         self.factura.cambiar_estado(FacturaComercial.Estado.CONFIRMADA)

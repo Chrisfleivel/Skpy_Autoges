@@ -5,7 +5,7 @@ from .models import (
     TipoVehiculo, ModeloVehiculo, TipoTransmision, CategoriaRepuesto, Taller,
     MovimientoStock,
 )
-from configuraciones_maestras.models import Moneda, Sucursal
+from configuraciones_maestras.models import Moneda, Sucursal, Proveedor
 from django.contrib import messages
 from .forms import (
     VehiculoForm,
@@ -239,6 +239,113 @@ def lista_vehiculos(request):
         'vehiculos': vehiculos,
         'marcas': marcas_disponibles
     })
+
+def _contexto_vehiculos_importacion(request):
+    """Filtra vehículos por estado/proveedor/etc. para la lista operativa de importación."""
+    def entero_seguro(valor):
+        try:
+            return int(str(valor).strip())
+        except (TypeError, ValueError):
+            return None
+
+    # Sin parámetro `estado`, la cola de trabajo arranca en `elegible_importacion`.
+    # `estado=todos` o `estado=` (vacío) no filtra por estado.
+    if 'estado' not in request.GET:
+        estado = 'elegible_importacion'
+    else:
+        estado = (request.GET.get('estado') or '').strip()
+    proveedor = (request.GET.get('proveedor') or '').strip()
+    marca = (request.GET.get('marca') or '').strip()
+    modelo = (request.GET.get('modelo') or '').strip()
+    q = (request.GET.get('q') or request.GET.get('search_query') or '').strip()
+    anio_min = entero_seguro(request.GET.get('anio_min'))
+    anio_max = entero_seguro(request.GET.get('anio_max'))
+
+    vehiculos = (
+        Vehiculo.objects
+        .select_related('marca', 'modelo', 'proveedor', 'moneda_compra_proveedor', 'moneda_venta')
+        .order_by('-fecha_ingreso', 'id')
+    )
+
+    if estado and estado != 'todos':
+        vehiculos = vehiculos.filter(estado=estado)
+    if proveedor:
+        vehiculos = vehiculos.filter(proveedor_id=proveedor)
+    if marca:
+        vehiculos = vehiculos.filter(marca_id=marca)
+    if modelo:
+        vehiculos = vehiculos.filter(modelo_id=modelo)
+    if q:
+        vehiculos = vehiculos.filter(
+            models.Q(codigo_chasis__icontains=q)
+            | models.Q(nombre__icontains=q)
+            | models.Q(modelo__nombre__icontains=q)
+            | models.Q(marca__nombre__icontains=q)
+            | models.Q(nro_motor__icontains=q)
+            | models.Q(proveedor__nombre__icontains=q)
+            | models.Q(proveedor__razon_social__icontains=q)
+        )
+    if anio_min is not None:
+        vehiculos = vehiculos.filter(año__gte=anio_min)
+    if anio_max is not None:
+        vehiculos = vehiculos.filter(año__lte=anio_max)
+
+    vehiculos = list(vehiculos)
+    total = len(vehiculos)
+    por_estado = {}
+    for vehiculo in vehiculos:
+        por_estado[vehiculo.estado] = por_estado.get(vehiculo.estado, 0) + 1
+
+    estado_labels = dict(Vehiculo.ESTADO_VEHICULO)
+    por_estado_lista = [
+        {'estado': key, 'nombre': estado_labels.get(key, key), 'n': value}
+        for key, value in sorted(por_estado.items(), key=lambda item: estado_labels.get(item[0], item[0]))
+    ]
+
+    proveedores = (
+        Proveedor.objects
+        .filter(vehiculos__isnull=False)
+        .order_by('nombre', 'razon_social')
+        .distinct()
+    )
+    marcas = MarcaVehiculo.objects.filter(vehiculos__isnull=False).order_by('nombre').distinct()
+    if marca:
+        modelos = ModeloVehiculo.objects.filter(marca_id=marca).order_by('nombre')
+    else:
+        modelos = ModeloVehiculo.objects.order_by('marca__nombre', 'nombre')
+
+    return {
+        'vehiculos': vehiculos,
+        'total': total,
+        'por_estado': por_estado_lista,
+        'total_elegibles_importacion': por_estado.get('elegible_importacion', 0),
+        'total_en_importacion': por_estado.get('en_importacion', 0),
+        'total_disponibles': por_estado.get('disponible', 0),
+        'con_vin': sum(1 for v in vehiculos if (v.codigo_chasis or '').strip()),
+        'sin_vin': sum(1 for v in vehiculos if not (v.codigo_chasis or '').strip()),
+        'estado_seleccionado': estado or 'todos',
+        'proveedor_seleccionado': proveedor,
+        'marca_seleccionada': marca,
+        'modelo_seleccionado': modelo,
+        'q': q,
+        'anio_min': anio_min if anio_min is not None else '',
+        'anio_max': anio_max if anio_max is not None else '',
+        'estados': list(Vehiculo.ESTADO_VEHICULO),
+        'proveedores': proveedores,
+        'marcas': marcas,
+        'modelos': modelos,
+    }
+
+
+@revisar_permiso('inventario.listar_vehiculos_importacion')
+def lista_vehiculos_importacion(request):
+    """Lista operativa de vehículos por estado, proveedor, marca, modelo, VIN y año."""
+    return render(
+        request,
+        'inventario/lista_vehiculos_importacion.html',
+        _contexto_vehiculos_importacion(request),
+    )
+
 
 @revisar_permiso('inventario.detallar_vehiculo')
 def detalle_vehiculo(request, vehiculo_id):

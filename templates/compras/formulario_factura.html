@@ -110,8 +110,26 @@
   </form>
 </div>
 
+{{ vins_por_id|json_script:"vins-por-id" }}
+
 <script>
   (function () {
+    // Al elegir vehículo se completa el chasis; el servidor vuelve a validarlo.
+    const etiquetaVins = document.getElementById('vins-por-id');
+    if (etiquetaVins) {
+      const vins = JSON.parse(etiquetaVins.textContent || '{}') || {};
+      document.querySelectorAll('select[name$="-vehiculo"]').forEach(function (select) {
+        select.addEventListener('change', function () {
+          const fila = this.closest('tr');
+          const chasis = fila && fila.querySelector('input[name$="-chasis"]');
+          if (chasis && !chasis.value.trim() && vins[this.value]) {
+            chasis.value = vins[this.value];
+            chasis.dispatchEvent(new Event('input', {bubbles: true}));
+          }
+        });
+      });
+    }
+
     const tabla = document.getElementById('tabla-items');
     const aviso = document.getElementById('aviso-total');
     if (!tabla || !aviso) return;

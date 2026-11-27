@@ -211,6 +211,13 @@ def previsualizar_cierre(embarque, *, fecha=None, tasa=None, usuario=None) -> Re
     if embarque.items.filter(costo_prorrateado__isnull=True).exists():
         resultado.bloqueos.append('Hay ítems sin costo landed asignado.')
 
+    huerfanos = embarque._items_chasis_sin_vehiculo()
+    if huerfanos:
+        descripciones = ', '.join(item.factura_item.descripcion for item in huerfanos)
+        resultado.bloqueos.append(
+            'Hay ítems con chasis declarado sin vehículo vinculado: ' + descripciones
+        )
+
     # --- Moneda de la factura -------------------------------------------
     monedas = set(
         embarque.items.exclude(factura_item__isnull=True)

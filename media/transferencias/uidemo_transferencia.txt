@@ -1,0 +1,1 @@
+UIDEMO comprobante de transferencia de prueba. No contiene credenciales.

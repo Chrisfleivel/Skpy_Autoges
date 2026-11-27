@@ -6,10 +6,19 @@ from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 
 from seguridad_usuarios.decorators import revisar_permiso
+from inventario.models import Vehiculo
 
 from .forms import DocumentoFacturaForm, FacturaComercialForm, FacturaItemFormSet
 from .models import FacturaComercial
 from . import services
+
+
+def _vins_por_id():
+    """Mapa id -> VIN para autocompletar el chasis en el formset de ítems."""
+    return {
+        str(pk): chasis
+        for pk, chasis in Vehiculo.objects.values_list('id', 'codigo_chasis')
+    }
 
 
 def _filtros_desde_request(request):
@@ -78,6 +87,7 @@ def agregar_factura(request):
         'formset': formset,
         'titulo': 'Nueva factura comercial',
         'accion': 'agregar_factura_comercial',
+        'vins_por_id': _vins_por_id(),
     })
 
 
@@ -107,6 +117,7 @@ def editar_factura(request, pk):
         'factura': factura,
         'titulo': f'Editar factura {factura.numero}',
         'accion': 'editar_factura_comercial',
+        'vins_por_id': _vins_por_id(),
     })
 
 

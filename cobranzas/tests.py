@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -398,6 +398,41 @@ class CobranzasViewsTests(TestCase):
         self.assertContains(response, 'Total cobrado')
         self.assertContains(response, 'Sucursal Dashboard')
         self.assertContains(response, 'Carla Mendoza')
+
+    @override_settings(DEBUG=True)
+    def test_dashboard_caja_no_falla_con_debug_activo_y_tendencia_hora(self):
+        self.client.force_login(self.user)
+        sucursal = Sucursal.objects.create(nombre='Sucursal Debug', direccion='Calle Debug 1')
+        empleado = Empleado.objects.create(nombre='Carla', apellidos='Mendoza', documento_identidad='4444444')
+        caja = CajaOperativa.objects.create(
+            sucursal=sucursal,
+            nombre='Caja Debug',
+            estado='abierta',
+            saldo_inicial=Decimal('0.00'),
+            saldo_actual=Decimal('120000.00'),
+            empleado_actual=empleado,
+            fecha_apertura=timezone.now(),
+        )
+        Pago.objects.create(
+            tipo_pago='pedido',
+            sucursal=sucursal,
+            caja=caja,
+            empleado=empleado,
+            monto=Decimal('120000.00'),
+            monto_recibido=Decimal('120000.00'),
+            vuelto=Decimal('0.00'),
+            metodo_pago='Efectivo',
+            estado='confirmado',
+            fecha_pago=timezone.now(),
+        )
+
+        response = self.client.get(reverse('dashboard_caja'))
+
+        self.assertEqual(response.status_code, 200)
+        tendencia = response.context['tendencia_hora']
+        self.assertEqual(len(tendencia), 1)
+        self.assertEqual(tendencia[0]['cantidad'], 1)
+        self.assertEqual(tendencia[0]['total'], Decimal('120000.00'))
 
     def test_dashboard_ejecutivo_incluye_kpis_y_tendencia_fase_9(self):
         self.client.force_login(self.user)

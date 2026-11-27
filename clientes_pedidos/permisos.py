@@ -191,6 +191,12 @@ def generar_permisos_iniciales_clientes_pedidos():
             'sector': 'Clientes y Pedidos'
         },
         {
+            'codename': 'clientes_pedidos.editar_pedido.generar_venta_desde_importacion',
+            'nombre': 'Generar venta desde importación',
+            'descripcion': 'Permite generar un pedido de venta a partir de un pedido de importación aprobado.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
             'codename': 'clientes_pedidos.editar_pedido.facturar_pedido_contado',
             'nombre': 'Facturar Pedido Contado',
             'descripcion': 'Permite facturar un pedido realizado en efectivo.',

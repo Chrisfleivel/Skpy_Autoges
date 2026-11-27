@@ -65,7 +65,7 @@
                 </li>
                 {% endif %}
 
-                {% if 'listar_marcas_vehiculos' in user.perfil.permisos_simplificados or 'listar_modelos_vehiculos' in user.perfil.permisos_simplificados or 'listar_tipos_transmision' in user.perfil.permisos_simplificados or 'listar_tipos_vehiculos' in user.perfil.permisos_simplificados or 'listar_tipos_combustible' in user.perfil.permisos_simplificados or 'listar_vehiculos' in user.perfil.permisos_simplificados or 'listar_repuestos' in user.perfil.permisos_simplificados or 'listar_categorias_repuestos' in user.perfil.permisos_simplificados or 'listar_mantenimientos' in user.perfil.permisos_simplificados or 'listar_talleres' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'listar_marcas_vehiculos' in user.perfil.permisos_simplificados or 'listar_modelos_vehiculos' in user.perfil.permisos_simplificados or 'listar_tipos_transmision' in user.perfil.permisos_simplificados or 'listar_tipos_vehiculos' in user.perfil.permisos_simplificados or 'listar_vehiculos' in user.perfil.permisos_simplificados or 'listar_repuestos' in user.perfil.permisos_simplificados or 'listar_categorias_repuestos' in user.perfil.permisos_simplificados or 'listar_mantenimientos' in user.perfil.permisos_simplificados or 'listar_talleres' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownInventario" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Inventario
@@ -89,6 +89,10 @@
                         {% endif %}
                         {% if 'listar_vehiculos' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_vehiculos' %}">Vehículos</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% endif %}
+                        {% if 'listar_vehiculos_importacion' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'lista_vehiculos_importacion' %}">Vehículos por estado / importación</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'listar_repuestos' in user.perfil.permisos_simplificados or user.is_staff %}
@@ -126,7 +130,7 @@
                 </li>
                 {% endif %}
 
-                {% if 'listar_proveedores' in user.perfil.permisos_simplificados or 'listar_agentes_transporte' in user.perfil.permisos_simplificados or 'listar_despachantes' in user.perfil.permisos_simplificados or 'listar_tasas_cambio' in user.perfil.permisos_simplificados or 'listar_pedidos_seleccion' in user.perfil.permisos_simplificados or 'listar_embarques' in user.perfil.permisos_simplificados or 'listar_pedidos_busqueda' in user.perfil.permisos_simplificados or 'lista_pedidos_abastecimiento' in user.perfil.permisos_simplificados or 'listar_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'listar_proveedores' in user.perfil.permisos_simplificados or 'listar_agentes_transporte' in user.perfil.permisos_simplificados or 'listar_despachantes' in user.perfil.permisos_simplificados or 'listar_tasas_cambio' in user.perfil.permisos_simplificados or 'listar_pedidos_seleccion' in user.perfil.permisos_simplificados or 'listar_importaciones' in user.perfil.permisos_simplificados or 'lista_pedidos_busqueda' in user.perfil.permisos_simplificados or 'lista_pedidos_abastecimiento' in user.perfil.permisos_simplificados or 'lista_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownImportaciones" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Importaciones
@@ -254,7 +258,7 @@
                 </li>
                 {% endif %}
 
-                {% if 'listar_perfiles' in user.perfil.permisos_simplificados or 'lista_roles' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'listar_perfiles' in user.perfil.permisos_simplificados or 'listar_rol' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Seguridad

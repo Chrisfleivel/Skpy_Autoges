@@ -78,13 +78,25 @@ def dashboard_caja(request):
     crecimiento = ((total_cobrado - total_ayer) / total_ayer * Decimal('100')) if total_ayer else Decimal('0.00')
     cajas_abiertas = Caja.objects.filter(estado='abierta').count()
 
+    # Agrupamos en Python para no inyectar `%H` en SQL. Con parámetros y DEBUG,
+    # Django formatea `last_executed_query` con `sql % params` y `%H` rompe.
+    tendencia_por_hora = {}
+    for pago in pagos:
+        if timezone.is_aware(pago.fecha_pago):
+            hora_pago = timezone.localtime(pago.fecha_pago).hour
+        else:
+            hora_pago = pago.fecha_pago.hour
+        agrupado = tendencia_por_hora.setdefault(hora_pago, {'total': Decimal('0.00'), 'cantidad': 0})
+        agrupado['total'] += pago.monto or Decimal('0.00')
+        agrupado['cantidad'] += 1
+
     tendencia_hora = []
-    for item in pagos.extra(select={'hora': "strftime('%H', fecha_pago)"}).values('hora').annotate(total=Sum('monto'), cantidad=Count('id')).order_by('hora'):
-        total_hora = item.get('total') or Decimal('0.00')
+    for hora in sorted(tendencia_por_hora):
+        total_hora = tendencia_por_hora[hora]['total']
         tendencia_hora.append({
-            'hora': f"{int(item['hora']):02d}:00",
+            'hora': f"{hora:02d}:00",
             'total': total_hora,
-            'cantidad': item.get('cantidad') or 0,
+            'cantidad': tendencia_por_hora[hora]['cantidad'],
             'pct': (total_hora / total_cobrado * Decimal('100')) if total_cobrado else Decimal('0.00'),
         })
 

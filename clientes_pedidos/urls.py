@@ -25,6 +25,7 @@ urlpatterns = [
     path('pedidos/<int:pedido_id>/aprobar_rechazar_abastecimiento/', views.aprobar_rechazar_abastecimiento, name='aprobar_rechazar_abastecimiento'),
     path('pedidos/<int:pedido_id>/items/<int:item_id>/actualizar/', views.actualizar_item_pedido, name='actualizar_item_pedido'),
     path('pedidos/<int:pedido_id>/cobranzas/', views.enviar_a_cobranzas, name='enviar_a_cobranzas'),
+    path('pedidos/<int:pedido_id>/generar_venta_importacion/', views.generar_venta_desde_importacion, name='generar_venta_desde_importacion'),
     path('pedidos/<int:pedido_id>/facturar_contado/', views.facturar_pedido_contado, name='facturar_pedido_contado'),
     path('pedidos/<int:pedido_id>/confirmar_entrega_repuesto/', views.confirmar_entrega_repuesto, name='confirmar_entrega_repuesto'),
     path('pedidos/<int:pedido_id>/programar_transferencia/', views.programar_transferencia, name='programar_transferencia'),

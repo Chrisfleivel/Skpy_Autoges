@@ -26,6 +26,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.listar_vehiculos_importacion',
+        'nombre': 'Listar Vehículos de Importación',
+        'descripcion': 'Permite ver la lista de vehículos por estado y proveedor para importación.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.detallar_vehiculo',
         'nombre': 'Detalle Vehículo',
         'descripcion': 'Permite ver los detalles de un vehículo en el inventario.',

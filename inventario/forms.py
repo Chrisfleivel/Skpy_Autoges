@@ -135,6 +135,14 @@ class VehiculoForm(forms.ModelForm):
         for field_name, field in self.fields.items():
             if field_name != 'tipo' and field.widget.__class__ != forms.HiddenInput:
                 field.widget.attrs.update({'class': 'form-control'})
+        # El VIN se valida también en el navegador con la misma regla del modelo.
+        if 'codigo_chasis' in self.fields:
+            self.fields['codigo_chasis'].widget.attrs.update({
+                'maxlength': '17',
+                'pattern': '[A-HJ-NPR-Z0-9]{17}',
+                'title': '17 caracteres: letras A-H/J-N/P-Z y números. No usar I, O ni Q.',
+                'placeholder': 'KMHUDM20260000001',
+            })
         _aplicar_moneda_choices(self, 'moneda_venta')
         # Color picker especial
         if 'color' in self.fields:

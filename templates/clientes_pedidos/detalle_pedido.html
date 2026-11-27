@@ -266,6 +266,9 @@
                 </form>
               {% elif pedido.estado == 'buqueda_concluida_aprobada' %}
                 <span class="badge bg-success">Búsqueda concluida/aprobada</span>
+                <a href="{% url 'enviar_precio_cliente' pedido.id %}" class="btn btn-warning btn-sm">
+                  <i class="bi bi-send me-1"></i>Enviar Precio al Cliente
+                </a>
               {% elif pedido.estado == 'seleccion_confirmada' %}
                 <a href="{% url 'enviar_precio_cliente' pedido.id %}" class="btn btn-warning btn-sm">
                   <i class="bi bi-send me-1"></i>Enviar Precio al Cliente
@@ -276,11 +279,21 @@
                   <i class="bi bi-check-circle me-1"></i>Confirmar Precio
                 </a>
               {% elif pedido.estado == 'precio_confirmado_cliente' %}
-                <a href="{% url 'enviar_a_cobranzas' pedido.id %}" class="btn btn-warning btn-sm">
-                  <i class="bi bi-cash-coin me-1"></i>Enviar a Cobranza
-                </a>
+                {% if pedido.tipo == 'importacion' %}
+                  {% with venta=pedido.pedidos_venta_derivados.first %}
+                    {% if venta %}
+                      <a href="{% url 'detalle_pedido' venta.id %}" class="btn btn-outline-primary btn-sm">Ver pedido de venta #{{ venta.id }}</a>
+                    {% else %}
+                      <a href="{% url 'generar_venta_desde_importacion' pedido.id %}" class="btn btn-warning btn-sm"><i class="bi bi-cart-plus me-1"></i>Generar pedido de venta</a>
+                    {% endif %}
+                  {% endwith %}
+                {% elif pedido.tipo == 'venta' %}
+                  <a href="{% url 'enviar_a_cobranzas' pedido.id %}" class="btn btn-warning btn-sm">
+                    <i class="bi bi-cash-coin me-1"></i>Enviar a Cobranza
+                  </a>
+                {% endif %}
               {% endif %}
-            {% elif pedido.estado == 'pendiente' %}
+            {% elif pedido.estado == 'pendiente' or pedido.estado == 'pendiente_aprovacion' %}
               {% if pedido.es_pedido_busqueda or pedido.es_pedido_abastecimiento %}
                 <form method="post" action="{% url 'enviar_a_seleccion' pedido.id %}" class="d-inline">
                   {% csrf_token %}
@@ -289,18 +302,22 @@
                   </button>
                 </form>
               {% else %}
-                <form method="post" action="{% url 'aprobar_pedido' pedido.id %}" class="d-inline">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-success btn-sm">
-                    <i class="bi bi-check-circle me-1"></i>Aprobar pedido
-                  </button>
-                </form>
-                <form method="post" action="{% url 'rechazar_pedido' pedido.id %}" class="d-inline">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-x-circle me-1"></i>Rechazar pedido
-                  </button>
-                </form>
+                {% if puede_aprobar %}
+                  <form method="post" action="{% url 'aprobar_pedido' pedido.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success btn-sm">
+                      <i class="bi bi-check-circle me-1"></i>Aprobar pedido
+                    </button>
+                  </form>
+                {% endif %}
+                {% if puede_rechazar %}
+                  <form method="post" action="{% url 'rechazar_pedido' pedido.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                      <i class="bi bi-x-circle me-1"></i>Rechazar pedido
+                    </button>
+                  </form>
+                {% endif %}
               {% endif %}
             {% elif pedido.estado == 'seleccion_pendiente' %}
               <span class="badge bg-info">Esperando Selección de Producto</span>
@@ -314,9 +331,19 @@
                 <i class="bi bi-check-circle me-1"></i>Confirmar Precio
               </a>
             {% elif pedido.estado == 'precio_confirmado_cliente' %}
-              <a href="{% url 'enviar_a_cobranzas' pedido.id %}" class="btn btn-warning btn-sm">
-                <i class="bi bi-cash-coin me-1"></i>Enviar a Cobranza
-              </a>
+              {% if pedido.tipo == 'importacion' %}
+                {% with venta=pedido.pedidos_venta_derivados.first %}
+                  {% if venta %}
+                    <a href="{% url 'detalle_pedido' venta.id %}" class="btn btn-outline-primary btn-sm">Ver pedido de venta #{{ venta.id }}</a>
+                  {% else %}
+                    <a href="{% url 'generar_venta_desde_importacion' pedido.id %}" class="btn btn-warning btn-sm"><i class="bi bi-cart-plus me-1"></i>Generar pedido de venta</a>
+                  {% endif %}
+                {% endwith %}
+              {% elif pedido.tipo == 'venta' %}
+                <a href="{% url 'enviar_a_cobranzas' pedido.id %}" class="btn btn-warning btn-sm">
+                  <i class="bi bi-cash-coin me-1"></i>Enviar a Cobranza
+                </a>
+              {% endif %}
             {% elif pedido.estado == 'aprobado' %}
               <form method="post" action="{% url 'enviar_a_cobranzas' pedido.id %}" class="d-inline">
                 {% csrf_token %}
@@ -405,7 +432,7 @@
                 </button>
               </form>
             {% endif %}
-            {% if pedido.estado == 'pendiente' %}
+            {% if pedido.estado == 'pendiente' or pedido.estado == 'pendiente_aprovacion' %}
               {% if pedido.es_pedido_busqueda or pedido.es_pedido_abastecimiento %}
                 <form method="post" action="{% url 'cancelar_pedido' pedido.id %}" class="d-inline">
                   {% csrf_token %}

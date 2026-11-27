@@ -25,6 +25,7 @@ from .forms import (
 from .services import (
     calcular_estimado_importacion, guardar_estimado,
     recomendar_vehiculos_por_especificaciones, resumen_desde_filtros,
+    generar_pedido_venta_desde_importacion,
 )
 from seguridad_usuarios.decorators import revisar_permiso, revisar_permisos_roles
 from seguridad_usuarios.models import Empleado
@@ -311,8 +312,51 @@ def actualizar_item_pedido(request, pedido_id, item_id):
 def enviar_a_cobranzas(request, pedido_id):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     if request.method == 'POST':
-        pedido.enviar_a_cobranzas()
+        if pedido.estado != 'aprobado':
+            messages.error(request, 'El pedido debe estar aprobado para enviarlo a cobranza.')
+        else:
+            try:
+                pedido.enviar_a_cobranzas()
+            except TransitionNotAllowed:
+                messages.error(request, 'No se puede enviar a cobranza en este estado.')
     return redirect('lista_pedidos')
+
+
+@revisar_permiso('clientes_pedidos.editar_pedido.generar_venta_desde_importacion')
+def generar_venta_desde_importacion(request, pedido_id):
+    """Genera un pedido de venta a partir de un pedido de importación aprobado.
+
+    El pedido de importación no se factura: se crea un pedido nuevo tipo
+    'venta' con cliente real que sigue el flujo normal de cobranza.
+    """
+    pedido = get_object_or_404(Pedido, pk=pedido_id)
+    if request.method == 'POST':
+        cliente = get_object_or_404(Cliente, pk=request.POST.get('cliente'))
+        try:
+            venta = generar_pedido_venta_desde_importacion(
+                pedido,
+                cliente=cliente,
+                vendedor=_obtener_empleado_vendedor(request),
+                sucursal=pedido.sucursal,
+            )
+            messages.success(
+                request,
+                f'Pedido de venta #{venta.pk} generado desde la importación #{pedido.pk}.',
+            )
+            return redirect('detalle_pedido', pedido_id=venta.id)
+        except ValidationError as exc:
+            mensajes = getattr(exc, 'messages', None) or [str(exc)]
+            messages.error(request, ' '.join(str(m) for m in mensajes))
+            return redirect('detalle_pedido', pedido_id=pedido.id)
+
+    clientes = [
+        c for c in Cliente.objects.order_by('nombre', 'razon_social')
+        if not c.es_sin_nombre
+    ]
+    return render(request, 'clientes_pedidos/generar_venta_importacion.html', {
+        'pedido': pedido,
+        'clientes': clientes,
+    })
 
 
 @revisar_permiso('clientes_pedidos.editar_pedido.facturar_pedido_contado') # Permiso 10
@@ -782,12 +826,22 @@ def lista_pedidos_cliente(request, cliente_id):
 def detalle_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     items = pedido.items.all()
+    perfil = getattr(request.user, 'perfil', None)
+
+    def _puede(codename):
+        return bool(
+            request.user.is_superuser
+            or (perfil and perfil.tiene_permiso(codename))
+        )
+
     # Import local para no acoplar la carga del módulo de pedidos con cobranzas.
     from cobranzas.services import obtener_ultimo_cobro
     return render(request, 'clientes_pedidos/detalle_pedido.html', {
         'pedido': pedido,
         'items': items,
         'cobro': obtener_ultimo_cobro(pedido),
+        'puede_aprobar': _puede('clientes_pedidos.editar_pedido.aprobar'),
+        'puede_rechazar': _puede('clientes_pedidos.editar_pedido.rechazar'),
     })
 
 
@@ -1456,7 +1510,7 @@ def enviar_precio_cliente(request, pedido_id):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     
     if request.method == 'POST':
-        if pedido.estado == 'seleccion_confirmada':
+        if pedido.estado in {'seleccion_confirmada', 'buqueda_concluida_aprobada'}:
             pedido.enviar_precio_cliente()
         return redirect('detalle_pedido', pedido_id=pedido.id)
     

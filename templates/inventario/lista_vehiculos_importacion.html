@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+
+{% block title %}Vehículos por estado / importación{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-funnel text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Vehículos por estado / importación</h1>
+          <p class="text-muted mb-0">Lista operativa filtrada por estado, proveedor, marca, modelo, VIN y año.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <a href="{% url 'lista_vehiculos' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-grid me-2"></i>Lista completa
+      </a>
+    </div>
+  </div>
+
+  {# KPIs sobre el resultado filtrado #}
+  <div class="row gy-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center p-3">
+        <h4 class="fw-bold mb-1">{{ total }}</h4><small class="text-muted">Total filtrado</small>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center p-3">
+        <h4 class="fw-bold mb-1 text-primary">{{ total_elegibles_importacion }}</h4><small class="text-muted">Elegibles para importación</small>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center p-3">
+        <h4 class="fw-bold mb-1 text-info">{{ total_en_importacion }}</h4><small class="text-muted">En importación</small>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100"><div class="card-body text-center p-3">
+        <h4 class="fw-bold mb-1 text-success">{{ total_disponibles }}</h4><small class="text-muted">Disponibles</small>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3 d-flex align-items-center gap-2">
+      <i class="bi bi-funnel-fill text-primary"></i><h6 class="mb-0 fw-bold">Filtrar vehículos</h6>
+    </div>
+    <div class="card-body p-4">
+      <form method="get" action="{% url 'lista_vehiculos_importacion' %}" class="row g-3">
+        <div class="col-lg-2 col-md-4 col-6">
+          <label class="form-label fw-semibold">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="todos" {% if estado_seleccionado == 'todos' %}selected{% endif %}>Todos</option>
+            {% for value, label in estados %}
+              <option value="{{ value }}" {% if estado_seleccionado == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-6">
+          <label class="form-label fw-semibold">Proveedor</label>
+          <select name="proveedor" class="form-select">
+            <option value="">Todos</option>
+            {% for proveedor in proveedores %}
+              <option value="{{ proveedor.id }}" {% if proveedor_seleccionado == proveedor.id|stringformat:'i' %}selected{% endif %}>
+                {{ proveedor.nombre|default:proveedor.razon_social }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-6">
+          <label class="form-label fw-semibold">Marca</label>
+          <select name="marca" class="form-select">
+            <option value="">Todas</option>
+            {% for marca in marcas %}
+              <option value="{{ marca.id }}" {% if marca_seleccionada == marca.id|stringformat:'i' %}selected{% endif %}>{{ marca.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-6">
+          <label class="form-label fw-semibold">Modelo</label>
+          <select name="modelo" class="form-select">
+            <option value="">Todos</option>
+            {% for modelo in modelos %}
+              <option value="{{ modelo.id }}" {% if modelo_seleccionado == modelo.id|stringformat:'i' %}selected{% endif %}>
+                {{ modelo.nombre }}{% if not marca_seleccionada %} · {{ modelo.marca.nombre }}{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-lg-2 col-md-4 col-6">
+          <label class="form-label fw-semibold">Búsqueda</label>
+          <input type="text" name="q" placeholder="VIN, nombre, motor, proveedor..." value="{{ q }}" class="form-control">
+        </div>
+
+        <div class="col-lg-1 col-md-4 col-6">
+          <label class="form-label fw-semibold">Año +</label>
+          <input type="number" name="anio_min" placeholder="2015" value="{{ anio_min }}" class="form-control">
+        </div>
+        <div class="col-lg-1 col-md-4 col-6">
+          <label class="form-label fw-semibold">Año -</label>
+          <input type="number" name="anio_max" placeholder="2025" value="{{ anio_max }}" class="form-control">
+        </div>
+
+        <div class="col-12 d-flex gap-2">
+          <button type="submit" class="btn btn-primary">Filtrar</button>
+          <a href="{% url 'lista_vehiculos_importacion' %}" class="btn btn-outline-secondary">Limpiar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# Resumen por estado sobre el resultado filtrado #}
+  {% if por_estado %}
+  <div class="mb-3 d-flex flex-wrap gap-2">
+    {% for item in por_estado %}
+      <span class="badge bg-light text-dark border">{{ item.nombre }}: {{ item.n }}</span>
+    {% endfor %}
+    <span class="badge bg-light text-dark border">Con VIN: {{ con_vin }}</span>
+    <span class="badge bg-light text-dark border">Sin VIN: {{ sin_vin }}</span>
+  </div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>VIN / Chasis</th>
+              <th>Marca / Modelo</th>
+              <th>Año</th>
+              <th>Estado</th>
+              <th>Proveedor</th>
+              <th>Costo prov.</th>
+              <th>Tasa aplicada</th>
+              <th>Costo PYG</th>
+              <th>Motor</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for vehiculo in vehiculos %}
+            <tr>
+              <td><code class="user-select-all">{{ vehiculo.codigo_chasis }}</code></td>
+              <td>{{ vehiculo.marca.nombre|default:'-' }} {{ vehiculo.modelo.nombre|default:'' }}</td>
+              <td>{{ vehiculo.año }}</td>
+              <td>
+                {% if vehiculo.estado == 'elegible_importacion' %}
+                  <span class="badge bg-primary">{{ vehiculo.get_estado_display }}</span>
+                {% elif vehiculo.estado == 'en_importacion' %}
+                  <span class="badge bg-info text-dark">{{ vehiculo.get_estado_display }}</span>
+                {% elif vehiculo.estado == 'pendiente_importacion' %}
+                  <span class="badge bg-warning text-dark">{{ vehiculo.get_estado_display }}</span>
+                {% elif vehiculo.estado == 'disponible' %}
+                  <span class="badge bg-success">{{ vehiculo.get_estado_display }}</span>
+                {% elif vehiculo.estado == 'vendido' %}
+                  <span class="badge bg-danger">{{ vehiculo.get_estado_display }}</span>
+                {% else %}
+                  <span class="badge bg-secondary">{{ vehiculo.get_estado_display }}</span>
+                {% endif %}
+              </td>
+              <td>{{ vehiculo.proveedor|default:'Sin proveedor' }}</td>
+              <td class="text-nowrap">
+                {{ vehiculo.costo_compra_provedor_total|default:'-' }}
+                <small class="text-muted">{{ vehiculo.moneda_compra_proveedor.codigo|default:'' }}</small>
+              </td>
+              <td class="text-nowrap">{{ vehiculo.tasa_aplicada|default:'-' }}</td>
+              <td class="text-nowrap">{{ vehiculo.costo_compra|floatformat:0 }} Gs.</td>
+              <td>{{ vehiculo.nro_motor|default:'-' }}</td>
+              <td class="text-end">
+                <a href="{% url 'detalle_vehiculo' vehiculo.id %}" class="btn btn-sm btn-outline-primary">Ver detalle</a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="10" class="text-center py-5 text-muted">
+                <i class="bi bi-search fs-1 d-block mb-2"></i>
+                No se encontraron vehículos que coincidan con los filtros.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

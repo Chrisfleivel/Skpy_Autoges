@@ -97,6 +97,10 @@ class FacturaItemForm(forms.ModelForm):
             self.fields[campo].required = False
         self.fields['precio_unitario'].required = True
 
+    def clean_chasis(self):
+        from inventario.models import normalizar_vin
+        return normalizar_vin(self.cleaned_data.get('chasis'))
+
     def clean(self):
         cleaned_data = super().clean()
         cantidad = cleaned_data.get('cantidad')

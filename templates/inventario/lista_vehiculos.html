@@ -16,7 +16,12 @@
         </div>
       </div>
     </div>
-    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+    <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex gap-2 justify-content-md-end flex-wrap">
+      {% if 'listar_vehiculos_importacion' in user.perfil.permisos_simplificados or user.is_staff %}
+      <a href="{% url 'lista_vehiculos_importacion' %}" class="btn btn-outline-primary shadow-sm">
+        <i class="bi bi-funnel me-2"></i>Por estado / importación
+      </a>
+      {% endif %}
       <a href="{% url 'registrar_vehiculo' %}" class="btn btn-primary shadow-sm">
         <i class="bi bi-plus-circle-fill me-2"></i>Nuevo Vehículo
       </a>

@@ -207,6 +207,15 @@ class Pedido(models.Model):
         blank=True,
         verbose_name='Fecha de factura'
     )
+    # Trazabilidad: pedido de venta derivado de un pedido de importación.
+    pedido_importacion_origen = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pedidos_venta_derivados',
+        verbose_name='Pedido de importación origen',
+    )
 
     def save(self, *args, **kwargs):
         """Ajusta el estado inicial según el tipo de pedido cuando se crea el pedido."""
@@ -628,7 +637,7 @@ class Pedido(models.Model):
 
     def enviar_precio_cliente(self):
         """Envía el precio confirmado al cliente."""
-        if self.estado == 'seleccion_confirmada':
+        if self.estado in {'seleccion_confirmada', 'buqueda_concluida_aprobada'}:
             self.estado = 'precio_enviado_cliente'
             self.save(update_fields=['estado'])
         return self
@@ -645,10 +654,10 @@ class Pedido(models.Model):
 
     def crear_importacion_desde_abastecimiento(self, proveedor=None):
         """Crea una importación a partir de productos abastecidos o buscados aprobados."""
-        if self.tipo not in {'abastecimiento', 'busqueda'}:
+        if self.tipo not in {'abastecimiento', 'busqueda', 'importacion'}:
             return None
 
-        from importaciones.models import Importacion
+        from importaciones.models import Importacion, ItemImportacion
         from configuraciones_maestras.models import Proveedor
         from django.utils import timezone
 
@@ -681,16 +690,32 @@ class Pedido(models.Model):
             monto_total_costos=self.monto_total or Decimal('0.00'),
         )
 
+        vins_vehiculos = []
         for producto in productos_aprobados.select_related('seleccion'):
             seleccion = producto.seleccion
-            if seleccion and seleccion.repuesto:
-                from importaciones.models import ItemImportacion
+            if not seleccion:
+                continue
+            if seleccion.repuesto:
                 ItemImportacion.objects.create(
                     importacion=importacion,
                     repuesto=seleccion.repuesto,
                     costo_compra=seleccion.precio_unitario or Decimal('0.00'),
                     costo_por_item=seleccion.precio_total or Decimal('0.00'),
                 )
+            if seleccion.vehiculo:
+                ItemImportacion.objects.create(
+                    importacion=importacion,
+                    vehiculo=seleccion.vehiculo,
+                    costo_compra=seleccion.precio_unitario or Decimal('0.00'),
+                    costo_por_item=seleccion.precio_total or Decimal('0.00'),
+                )
+                chasis = (seleccion.vehiculo.codigo_chasis or '').strip()
+                if chasis:
+                    vins_vehiculos.append(chasis)
+
+        if vins_vehiculos:
+            importacion.vins_vehiculos = vins_vehiculos
+            importacion.save(update_fields=['vins_vehiculos'])
 
         self.estado = 'en_proceso'
         self.save(update_fields=['estado'])
@@ -698,8 +723,8 @@ class Pedido(models.Model):
 
     def comprar_a_proveedor(self, proveedor=None, numero_factura=None, factura_pdf=None, observaciones=None):
         """Registra la compra desde un pedido aprobado y adjunta la factura si se envía."""
-        if self.tipo not in {'abastecimiento', 'busqueda'}:
-            raise ValidationError('Solo se pueden comprar pedidos de abastecimiento o búsqueda.')
+        if self.tipo not in {'abastecimiento', 'busqueda', 'importacion'}:
+            raise ValidationError('Solo se pueden comprar pedidos de abastecimiento, búsqueda o importación.')
 
         if self.tipo == 'abastecimiento' and self.estado not in {'seleccion_confirmada', 'buqueda_concluida_aprobada', 'aprobado', 'en_proceso'}:
             raise ValidationError('El pedido de abastecimiento debe estar aprobado para comprar.')

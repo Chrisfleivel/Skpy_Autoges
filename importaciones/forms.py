@@ -3,6 +3,7 @@ from django.forms import inlineformset_factory
 from compras.models import FacturaItem
 from .models import (
     ContenedorImportacion,
+    DespachoAduana,
     DocumentoAdjunto,
     DocumentoAduanero,
     Embarque,
@@ -218,6 +219,37 @@ class EmbarqueItemForm(forms.ModelForm):
                 'Contenedor del embarque donde se carga la unidad.'
             )
 
+    def clean_chasis_bl(self):
+        from inventario.models import normalizar_vin
+        return normalizar_vin(self.cleaned_data.get('chasis_bl'))
+
+    def clean(self):
+        cleaned_data = super().clean()
+        from inventario.models import normalizar_vin
+
+        factura_item = cleaned_data.get('factura_item')
+        chasis_bl = cleaned_data.get('chasis_bl') or ''
+        if factura_item is None:
+            return cleaned_data
+
+        if factura_item.repuesto_id:
+            cleaned_data['chasis_bl'] = ''
+        elif factura_item.vehiculo_id:
+            esperado = normalizar_vin(factura_item.vehiculo.codigo_chasis)
+            if not chasis_bl:
+                self.add_error('chasis_bl', 'Informe el chasis del B/L para este vehículo.')
+            elif chasis_bl != esperado:
+                self.add_error(
+                    'chasis_bl',
+                    f'El chasis del B/L {chasis_bl} no coincide con el vehículo ({esperado}).',
+                )
+        elif normalizar_vin(factura_item.chasis):
+            self.add_error(
+                'factura_item',
+                'La línea de factura declara chasis pero no tiene vehículo vinculado.',
+            )
+        return cleaned_data
+
 
 class GastoImportacionForm(forms.ModelForm):
     class Meta:
@@ -244,6 +276,45 @@ class GastoImportacionForm(forms.ModelForm):
             'criterio_prorrateo': forms.Select(attrs={'class': 'form-control'}),
             'es_costeable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+
+class DespachoAduanaForm(forms.ModelForm):
+    """Despacho aduanero del embarque.
+
+    El modelo permite blanks por compatibilidad con datos viejos, pero la
+    transición a NACIONALIZADO exige número y fecha: el formulario los hace
+    obligatorios para que el dato se cargue antes de intentar el avance.
+    """
+
+    class Meta:
+        model = DespachoAduana
+        fields = [
+            'nro_despacho',
+            'fecha_oficializacion',
+            'aduana',
+            'despachante',
+            'canal',
+            'observaciones',
+        ]
+        widgets = {
+            'nro_despacho': forms.TextInput(attrs={'class': 'form-control'}),
+            'fecha_oficializacion': forms.DateInput(
+                attrs={'class': 'form-control', 'type': 'date'}
+            ),
+            'aduana': forms.TextInput(attrs={'class': 'form-control'}),
+            'despachante': forms.TextInput(attrs={'class': 'form-control'}),
+            'canal': forms.Select(attrs={'class': 'form-select'}),
+            'observaciones': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['nro_despacho'].required = True
+        self.fields['fecha_oficializacion'].required = True
+        self.fields['nro_despacho'].help_text = 'Número del despacho de importación.'
+        self.fields['fecha_oficializacion'].help_text = (
+            'Obligatorio para poder avanzar el embarque a Nacionalizado.'
+        )
 
 
 # Compatibilidad con nombres antiguos usados por rutas/views legacy que aún pueden quedar importados.

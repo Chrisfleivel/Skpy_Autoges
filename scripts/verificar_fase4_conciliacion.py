@@ -23,6 +23,7 @@ from django.test import Client
 from compras.models import FacturaComercial, FacturaItem
 from configuraciones_maestras.models import Moneda, OrdenPagoExterior, Proveedor
 from finanzas.models import PagoExterior
+from inventario.models import Vehiculo
 from importaciones.models import (
     DocumentoAdjunto,
     Embarque,
@@ -67,9 +68,18 @@ def main():
     factura_bl = FacturaComercial.objects.create(
         proveedor=proveedor, numero=MARCA + 'BL', fecha=date(2026, 8, 26),
         moneda='USD', total_declarado=Decimal('25150.00'))
+    vehiculo, _ = Vehiculo.objects.get_or_create(
+        codigo_chasis='KMHJU81VBBU197503',
+        defaults={
+            'nombre': 'Tucson prueba',
+            'año': 2011,
+            'costo_compra': Decimal('0.00'),
+        },
+    )
     item_bl = FacturaItem.objects.create(
         factura=factura_bl, descripcion='Hyundai Tucson 2011', cantidad=8,
-        precio_unitario=Decimal('3143.75'), chasis='KMHJU81VBBU197503')
+        precio_unitario=Decimal('3143.75'), vehiculo=vehiculo,
+        chasis='KMHJU81VBBU197503')
     factura_bl.cambiar_estado(FacturaComercial.Estado.CONFIRMADA)
 
     # --- Documento 2: B/L de otra operación (4 vehículos) ------------------
