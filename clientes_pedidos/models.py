@@ -3,6 +3,7 @@
 from django.db import models
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django_fsm import FSMField, transition
 from django.db.models import Sum
 from django.utils import timezone
@@ -16,6 +17,10 @@ from configuraciones_maestras.models import Moneda
 # --------------------------------------------------------------------------
 # Modelo para representar a un Cliente
 # --------------------------------------------------------------------------
+# Nombre reservado del cliente genérico "sin nombre" para ventas de mostrador.
+CLIENTE_SIN_NOMBRE = 'SIN NOMBRE'
+
+
 class Cliente(Persona):
     """
     Modelo que representa a un Cliente.
@@ -57,12 +62,38 @@ class Cliente(Persona):
         return self.telefono
     
     
+    @property
+    def es_sin_nombre(self):
+        """Indica si es el cliente genérico 'SIN NOMBRE' de ventas de mostrador."""
+        return (self.razon_social or '').strip().upper() == CLIENTE_SIN_NOMBRE
+
     def __str__(self):
+        if self.es_sin_nombre:
+            return CLIENTE_SIN_NOMBRE
         if self.razon_social:
             return f"{self.razon_social} ({self.ruc})"
         elif self.ruc:
             return f"{self.nombre} {self.apellidos} ({self.ruc})"
         return f"{self.nombre} {self.apellidos} ({self.documento_identidad})"
+
+def obtener_cliente_sin_nombre():
+    """Devuelve el cliente genérico 'SIN NOMBRE', creándolo si no existe."""
+    cliente, _ = Cliente.objects.get_or_create(
+        razon_social=CLIENTE_SIN_NOMBRE,
+        defaults={
+            'tipo_persona': 'FISICA',
+            'nombre': '',
+            'apellidos': '',
+            'ruc': '',
+            'documento_identidad': '',
+            'telefono': '',
+            'email': None,
+            'direccion': '',
+            'estado': True,
+        },
+    )
+    return cliente
+
 
 class ContactoCliente(Persona):
     cliente = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name='contactos')
@@ -100,6 +131,7 @@ class Pedido(models.Model):
         ('buscando', 'Buscando'),
         ('espera_aprovacion', 'Espera de Aprobación'),
         ('seleccion_pendiente', 'Pendiente de Selección de Producto'),
+        ('lista_propuesta_cliente', 'Lista de Vehículos Propuesta al Cliente'),
         ('seleccion_confirmada', 'Selección Confirmada'),
         ('buqueda_concluida_aprobada', 'Búsqueda Concluida/Aprobada'),
         ('precio_enviado_cliente', 'Precio Enviado al Cliente'),
@@ -235,13 +267,25 @@ class Pedido(models.Model):
     def get_available_state_transitions(self):
         return self.get_available_estado_transitions()
 
-    @transition(field='estado', source=['aprobado', 'cobranzas', 'pendiente_cobro'], target='facturado_contado')
+    @transition(
+        field='estado',
+        # `pagado` se agrega para emitir la factura después de cobrar (flujo nuevo).
+        # Los demás sources se conservan por compatibilidad con pedidos antiguos.
+        source=['aprobado', 'cobranzas', 'pendiente_cobro', 'pagado'],
+        target='facturado_contado',
+    )
     def facturar_pedido_venta_contado(self):
         """
         Método para facturar el pedido de venta contado.
         """
         if self.tipo != 'venta':
             raise ValidationError('Solo se puede facturar un pedido de venta contado.')
+
+        if self.cliente and self.cliente.es_sin_nombre:
+            raise ValidationError(
+                'Asigná un cliente registrado antes de emitir la factura. '
+                'El pedido está a nombre de SIN NOMBRE.'
+            )
 
         if self.venta_tipo_inferido == 'repuesto':
             for item in self.items.filter(tipo_producto='repuesto'):
@@ -556,6 +600,32 @@ class Pedido(models.Model):
             self.save(update_fields=['estado'])
         return self
 
+    @transition(field='estado', source=['buscando', 'seleccion_pendiente'], target='lista_propuesta_cliente')
+    def enviar_lista_cliente(self, motivo=None):
+        """El encargado propone al cliente la lista de vehículos candidatos."""
+        if self.tipo != 'busqueda':
+            raise ValidationError('Solo se pueden proponer listas en pedidos de búsqueda.')
+        if motivo:
+            self.motivo_cancelacion = motivo
+        self.estado = 'lista_propuesta_cliente'
+        self.save(update_fields=['estado', 'motivo_cancelacion'])
+        return self
+
+    @transition(field='estado', source='lista_propuesta_cliente', target='seleccion_pendiente')
+    def aceptar_lista_cliente(self):
+        """El cliente acepta la lista y continúa con la selección y el precio."""
+        self.estado = 'seleccion_pendiente'
+        self.save(update_fields=['estado'])
+        return self
+
+    @transition(field='estado', source='lista_propuesta_cliente', target='buscando')
+    def rechazar_lista_cliente(self, motivo=None):
+        """El cliente rechaza la lista; el encargado puede proponer otra."""
+        self.motivo_cancelacion = motivo or self.motivo_cancelacion
+        self.estado = 'buscando'
+        self.save(update_fields=['estado', 'motivo_cancelacion'])
+        return self
+
     def enviar_precio_cliente(self):
         """Envía el precio confirmado al cliente."""
         if self.estado == 'seleccion_confirmada':
@@ -864,6 +934,20 @@ class ProductoBuscado(models.Model):
         ('vehiculo', 'Vehículo'),
         ('repuesto', 'Repuesto'),
     )
+    # Espejo de Vehiculo.TIPO_COMBUSTIBLE. Se replica aquí para no acoplar
+    # las choices del modelo al import de otro app (que podría ser cíclico).
+    COMBUSTIBLE_CHOICES = (
+        ('nafta', 'Nafta'),
+        ('diesel', 'Diésel'),
+        ('electrico', 'Eléctrico'),
+        ('hibrido', 'Híbrido'),
+        ('otro', 'Otro'),
+    )
+    VOLANTE_CHOICES = (
+        ('', 'Indiferente'),
+        ('si', 'Volante a la derecha'),
+        ('no', 'Volante a la izquierda'),
+    )
 
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name='productos_buscados')
     tipo_producto = models.CharField(max_length=10, choices=TIPO_PRODUCTO_CHOICES, default='vehiculo')
@@ -873,9 +957,36 @@ class ProductoBuscado(models.Model):
                                  related_name='productos_buscados_repuesto')
     descripcion = models.TextField(verbose_name="Descripción del Producto Buscado")
     cantidad = models.PositiveIntegerField(default=1)
+    # Enlace del anuncio, catálogo o cotización que el cliente quiere traer.
+    # Solo se admiten esquemas web para no renderar URLs ejecutables.
+    enlace = models.URLField(
+        max_length=500, blank=True, default='',
+        verbose_name='Enlace del vehículo o repuesto',
+        validators=[URLValidator(schemes=['http', 'https'])],
+    )
+    # `marca` y `modelo` se conservan como texto legado. Las características
+    # técnicas nuevas son las que usa el encargado para proponer vehículos.
     marca = models.CharField(max_length=100, blank=True, null=True)
     modelo = models.CharField(max_length=100, blank=True, null=True)
     especificaciones = models.TextField(blank=True, null=True, verbose_name="Especificaciones Adicionales")
+
+    marca_vehiculo = models.ForeignKey(
+        'inventario.MarcaVehiculo', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='productos_buscados_marca', verbose_name='Marca del vehículo buscado',
+    )
+    anio_desde = models.PositiveIntegerField(null=True, blank=True, verbose_name='Año desde')
+    anio_hasta = models.PositiveIntegerField(null=True, blank=True, verbose_name='Año hasta')
+    combustible = models.CharField(max_length=20, choices=COMBUSTIBLE_CHOICES, blank=True,
+                                   verbose_name='Combustible')
+    transmision = models.ForeignKey(
+        'inventario.TipoTransmision', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='productos_buscados_transmision', verbose_name='Transmisión',
+    )
+    cilindrada_desde = models.PositiveIntegerField(null=True, blank=True, verbose_name='Cilindrada desde (cc)')
+    cilindrada_hasta = models.PositiveIntegerField(null=True, blank=True, verbose_name='Cilindrada hasta (cc)')
+    volante_derecha = models.CharField(max_length=10, choices=VOLANTE_CHOICES, blank=True, default='',
+                                       verbose_name='Volante')
+
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -885,6 +996,73 @@ class ProductoBuscado(models.Model):
 
     def __str__(self):
         return f"{self.descripcion} (Pedido #{self.pedido.id})"
+
+    def resumen_especificaciones(self):
+        """Devuelve las características técnicas legibles del vehículo buscado."""
+        partes = []
+        marca = getattr(self.marca_vehiculo, 'nombre', None) or (self.marca or '')
+        if marca:
+            partes.append(f'Marca {marca}')
+        if self.anio_desde or self.anio_hasta:
+            if self.anio_desde and self.anio_hasta:
+                partes.append(f'Año {self.anio_desde}-{self.anio_hasta}')
+            else:
+                partes.append(f'Año {self.anio_desde or self.anio_hasta}')
+        if self.combustible:
+            partes.append(f'Combustible {self.get_combustible_display()}')
+        if self.transmision_id:
+            partes.append(f'Transmisión {self.transmision}')
+        if self.cilindrada_desde or self.cilindrada_hasta:
+            desde = self.cilindrada_desde or self.cilindrada_hasta
+            hasta = self.cilindrada_hasta or self.cilindrada_desde
+            partes.append(f'Cilindrada {desde}-{hasta} cc' if desde != hasta else f'Cilindrada {desde} cc')
+        if self.volante_derecha:
+            partes.append(self.get_volante_derecha_display())
+        if self.especificaciones:
+            partes.append(self.especificaciones)
+        return '; '.join(partes)
+
+
+class CandidatoVehiculoBuscado(models.Model):
+    """Vehículo propuesto por el encargado para un producto buscado.
+
+    Se mantiene separado de ``SeleccionProductoBuscado`` (OneToOne) para que
+    una misma búsqueda pueda tener varios candidatos antes de que el cliente
+    acepte o rechace la lista.
+    """
+
+    ESTADO_CANDIDATO = (
+        ('propuesto', 'Propuesto'),
+        ('aceptado', 'Aceptado'),
+        ('rechazado', 'Rechazado'),
+    )
+
+    producto_buscado = models.ForeignKey(
+        ProductoBuscado, on_delete=models.CASCADE, related_name='candidatos'
+    )
+    vehiculo = models.ForeignKey(
+        'inventario.Vehiculo', on_delete=models.SET_NULL, null=True,
+        related_name='candidatos_busqueda',
+    )
+    precio_unitario = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    observaciones = models.TextField(blank=True, null=True)
+    resumen_especificaciones = models.TextField(blank=True, null=True,
+                                                verbose_name='Características al proponerlo')
+    estado = models.CharField(max_length=10, choices=ESTADO_CANDIDATO, default='propuesto')
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Candidato de vehículo buscado'
+        verbose_name_plural = 'Candidatos de vehículos buscados'
+        ordering = ['fecha_creacion', 'pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['producto_buscado', 'vehiculo'], name='uniq_candidato_por_producto_vehiculo'
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.vehiculo or "Vehículo"} -> {self.producto_buscado}'
 
 
 # --------------------------------------------------------------------------
@@ -995,10 +1173,62 @@ class Cotizacion(models.Model):
     monto_estimado = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fecha_validez = models.DateField(verbose_name="Fecha de Validez de la Cotización", null=True, blank=True)
 
+    # Desglose orientativo de importación. Es un estimado previo al embarque:
+    # el costo definitivo se calcula en importaciones.cierre al cerrar el embarque.
+    fob_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='FOB (USD)')
+    flete_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Flete (USD)')
+    seguro_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Seguro (USD)')
+    comision_bancaria_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Comisión bancaria (USD)')
+    otros_usd = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Otros gastos (USD)')
+    arancel_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=0, verbose_name='Arancel (%)')
+    iva_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=0, verbose_name='IVA (%)')
+    tasa_cambio = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True,
+                                      verbose_name='Tasa de cambio USD/PYG aplicada al estimado')
+    fecha_tasa = models.DateField(null=True, blank=True, verbose_name='Fecha de la tasa de cambio')
+    es_oficial = models.BooleanField(default=False, verbose_name='Costo oficial confirmado')
+
     class Meta:
         verbose_name = "Cotización"
         verbose_name_plural = "Cotizaciones"
         ordering = ['-fecha_cotizacion']
+
+    @property
+    def subtotal_usd(self):
+        """FOB + gastos directos en USD, antes de arancel e IVA."""
+        return sum((
+            self.fob_usd or Decimal('0'),
+            self.flete_usd or Decimal('0'),
+            self.seguro_usd or Decimal('0'),
+            self.comision_bancaria_usd or Decimal('0'),
+            self.otros_usd or Decimal('0'),
+        ), Decimal('0'))
+
+    @property
+    def arancel_usd(self):
+        return (self.subtotal_usd * (self.arancel_porcentaje or Decimal('0')) / Decimal('100')).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+
+    @property
+    def iva_usd(self):
+        base = self.subtotal_usd + self.arancel_usd
+        return (base * (self.iva_porcentaje or Decimal('0')) / Decimal('100')).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+
+    @property
+    def total_estimado_usd(self):
+        return (self.subtotal_usd + self.arancel_usd + self.iva_usd).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+
+    @property
+    def total_estimado_pyg(self):
+        if not self.tasa_cambio:
+            return None
+        return (self.total_estimado_usd * self.tasa_cambio).quantize(
+            Decimal('1'), rounding=ROUND_HALF_UP
+        )
 
     def __str__(self):
         if self.pedido and self.pedido.cliente:

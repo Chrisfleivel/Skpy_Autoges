@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Resumen de Lista de Vehículos{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-xl-10">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+          <div>
+            <h5 class="mb-0 fw-bold">Resumen de la lista de vehículos propuesta</h5>
+            <p class="text-muted mb-0">Pedido #{{ pedido.id }} · {{ pedido.cliente }}</p>
+          </div>
+          <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-2"></i>Volver
+          </a>
+        </div>
+        <div class="card-body">
+          <span class="badge bg-info text-dark">{{ pedido.get_estado_display }}</span>
+          {% if pedido.motivo_cancelacion %}
+          <p class="text-muted small mt-2 mb-0">Último motivo registrado: {{ pedido.motivo_cancelacion }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-list-check text-primary me-2"></i>Lo que buscó el cliente</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Descripción</th><th>Características técnicas</th><th>Enlace</th><th>Cantidad</th></tr>
+              </thead>
+              <tbody>
+                {% for producto in productos %}
+                <tr>
+                  <td>{{ producto.descripcion }}</td>
+                  <td>{{ producto.resumen_especificaciones|default:'-' }}</td>
+                  <td>
+                    {% if producto.enlace %}
+                    <a href="{{ producto.enlace }}" target="_blank" rel="noopener noreferrer" title="{{ producto.enlace }}" class="small">
+                      <i class="bi bi-box-arrow-up-right me-1"></i>{{ producto.enlace|truncatechars:50 }}
+                    </a>
+                    {% else %}
+                    <span class="text-muted">-</span>
+                    {% endif %}
+                  </td>
+                  <td>x{{ producto.cantidad }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No hay productos buscados.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-car-front text-primary me-2"></i>Vehículos propuestos por el encargado</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Producto buscado</th><th>Vehículo</th><th>Características al proponerlo</th><th>Precio (USD)</th><th>Observaciones</th></tr>
+              </thead>
+              <tbody>
+                {% for candidato in candidatos %}
+                <tr>
+                  <td>{{ candidato.producto_buscado.descripcion|truncatewords:6 }}</td>
+                  <td>
+                    <strong>{{ candidato.vehiculo.nombre|default:'-' }}</strong>
+                    {% if candidato.vehiculo.marca %}<br><small class="text-muted">{{ candidato.vehiculo.marca }}</small>{% endif %}
+                  </td>
+                  <td><small>{{ candidato.resumen_especificaciones|default:'-' }}</small></td>
+                  <td>{{ candidato.precio_unitario|default:'-' }}</td>
+                  <td><small>{{ candidato.observaciones|default:'-' }}</small></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">El encargado todavía no propuso vehículos.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-light border-0 py-3">
+          <div class="d-flex justify-content-end">
+            <strong>Total de la lista: {{ moneda_codigo }} {{ total_candidatos }}</strong>
+          </div>
+          {% if cotizacion %}
+          <div class="d-flex justify-content-end mt-1">
+            <small class="text-muted">Estimado de importación registrado: USD {{ cotizacion.total_estimado_usd }}</small>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if pedido.estado == 'lista_propuesta_cliente' %}
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-check2-square text-primary me-2"></i>Decisión del cliente</h6>
+        </div>
+        <div class="card-body">
+          <p class="text-muted">Si acepta, el pedido continúa con la selección del vehículo y el precio. Si rechaza, vuelve a búsqueda para que el encargado proponga otra lista.</p>
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="motivo">Motivo (obligatorio si rechaza)</label>
+              <textarea id="motivo" name="motivo" class="form-control" rows="3" placeholder="Ej. Ninguno coincide con el año solicitado"></textarea>
+            </div>
+            <div class="d-flex gap-2 justify-content-end">
+              <button type="submit" name="accion" value="rechazar" class="btn btn-outline-danger">
+                <i class="bi bi-x-circle me-2"></i>Rechazar lista
+              </button>
+              <button type="submit" name="accion" value="aceptar" class="btn btn-success">
+                <i class="bi bi-check-circle me-2"></i>Aceptar lista
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

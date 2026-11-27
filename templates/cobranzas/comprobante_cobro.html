@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Comprobante de cobro - Pedido #{{ pedido.id }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #222; margin: 32px; }
+    .encabezado { border-bottom: 2px solid #198754; padding-bottom: 12px; margin-bottom: 20px; }
+    .encabezado h1 { font-size: 20px; margin: 0; color: #198754; }
+    .muted { color: #666; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f2f2f2; }
+    .texto-derecha { text-align: right; }
+    .totales { margin-left: auto; width: 320px; }
+    .totales td { border: none; padding: 4px 8px; }
+    .totales .resaltado { font-weight: bold; border-top: 1px solid #222; }
+    .acciones { margin-bottom: 18px; }
+    button { padding: 8px 16px; cursor: pointer; }
+    @media print { .acciones { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="acciones">
+    <button type="button" onclick="window.print()">Imprimir comprobante</button>
+    <a href="{% url 'detalle_pedido' pedido.id %}">Volver al pedido</a>
+  </div>
+
+  <div class="encabezado">
+    <h1>Comprobante de cobro</h1>
+    <div class="muted">
+      {% if empresa %}{{ empresa.nombre }}{% if empresa.ruc %} - RUC {{ empresa.ruc }}{% endif %}<br>{% endif %}
+      Pedido #{{ pedido.id }} &middot; {{ cobro.fecha|date:'d/m/Y H:i' }}
+    </div>
+  </div>
+
+  <table>
+    <tr>
+      <th>Cliente</th>
+      <td>{{ pedido.cliente }}</td>
+      <th>Tipo de pedido</th>
+      <td>{{ pedido.get_tipo_display }}</td>
+    </tr>
+    <tr>
+      <th>Sucursal</th>
+      <td>{{ cobro.sucursal|default:'-' }}</td>
+      <th>Caja</th>
+      <td>{{ cobro.caja|default:'-' }}</td>
+    </tr>
+    <tr>
+      <th>Empleado</th>
+      <td colspan="3">{{ cobro.empleado|default:'-' }}</td>
+    </tr>
+  </table>
+
+  <h2>Detalle de los métodos de pago</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Método</th>
+        <th class="texto-derecha">Monto aplicado</th>
+        <th class="texto-derecha">Monto entregado</th>
+        <th class="texto-derecha">Vuelto</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pago in cobro.pagos %}
+      <tr>
+        <td>{{ pago.metodo_pago }}</td>
+        <td class="texto-derecha">Gs. {{ pago.monto }}</td>
+        <td class="texto-derecha">Gs. {{ pago.monto_recibido }}</td>
+        <td class="texto-derecha">Gs. {{ pago.vuelto }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="totales">
+    <tr><td>Total del pedido:</td><td class="texto-derecha">Gs. {{ cobro.total }}</td></tr>
+    <tr><td>Total entregado:</td><td class="texto-derecha">Gs. {{ cobro.recibido }}</td></tr>
+    <tr class="resaltado"><td>Vuelto devuelto:</td><td class="texto-derecha">Gs. {{ cobro.vuelto }}</td></tr>
+  </table>
+
+  {% if factura %}
+  <p>
+    <strong>Factura fiscal:</strong> {{ factura.numero_factura }}
+    {% if factura.pdf %} &middot; <a href="{{ factura.pdf.url }}">Descargar factura</a>{% endif %}
+  </p>
+  {% else %}
+  <p class="muted">La factura fiscal se emite después de confirmado el cobro.</p>
+  {% endif %}
+
+  <p class="muted">Comprobante generado por SKPY AutoGest.</p>
+</body>
+</html>

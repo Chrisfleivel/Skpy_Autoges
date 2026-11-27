@@ -1,0 +1,26 @@
+{% if pedido.es_venta_repuesto %}
+  <form method="post" action="{% url 'confirmar_entrega_repuesto' pedido.id %}" class="d-inline">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-success btn-sm">
+      <i class="bi bi-truck me-1"></i>Confirmar entrega repuesto
+    </button>
+  </form>
+{% elif pedido.es_venta_vehiculo %}
+  {% if not pedido.fecha_transferencia %}
+    <form method="post" action="{% url 'programar_transferencia' pedido.id %}" class="d-inline">
+      {% csrf_token %}
+      <input type="datetime-local" name="fecha_transferencia" class="form-control form-control-sm d-inline-block" style="width: 220px;" />
+      <button type="submit" class="btn btn-primary btn-sm mt-1">
+        <i class="bi bi-calendar-check me-1"></i>Programar transferencia
+      </button>
+    </form>
+  {% else %}
+    <span class="badge bg-info text-dark">Transferencia programada: {{ pedido.fecha_transferencia|date:'d/m/Y H:i' }}</span>
+    <form method="post" action="{% url 'iniciar_transferencia' pedido.id %}" class="d-inline">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-warning btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i>Iniciar transferencia
+      </button>
+    </form>
+  {% endif %}
+{% endif %}

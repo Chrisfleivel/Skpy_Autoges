@@ -11,17 +11,28 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from io import BytesIO
 from datetime import datetime, timedelta
 
-from .models import Cliente, Pedido, ItemPedido, ProductoBuscado, SeleccionProductoBuscado
+from .models import (
+    CandidatoVehiculoBuscado, Cliente, Pedido, ItemPedido, ProductoBuscado,
+    SeleccionProductoBuscado, obtener_cliente_sin_nombre, CLIENTE_SIN_NOMBRE,
+)
 from configuraciones_maestras.models import Empresa, Moneda, Sucursal
-from django.db import OperationalError
-from inventario.models import Vehiculo, Repuesto
-from .forms import ClienteForm, ContactoClienteFormSet, PedidoForm, PedidoCreateForm, ItemPedidoFormSet, ProductoBuscadoFormSet, FacturaPedidoForm
-from seguridad_usuarios.decorators import revisar_permiso
+from inventario.models import MarcaVehiculo, TipoTransmision, Vehiculo, Repuesto
+from .forms import (
+    CandidatoVehiculoBuscadoForm, ClienteForm, ContactoClienteFormSet, PedidoForm,
+    PedidoCreateForm, ItemPedidoFormSet, ProductoBuscadoFormSet, FacturaPedidoForm,
+    CotizacionEstimadaForm,
+)
+from .services import (
+    calcular_estimado_importacion, guardar_estimado,
+    recomendar_vehiculos_por_especificaciones, resumen_desde_filtros,
+)
+from seguridad_usuarios.decorators import revisar_permiso, revisar_permisos_roles
 from seguridad_usuarios.models import Empleado
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django_fsm import TransitionNotAllowed
 from django.utils.dateparse import parse_date, parse_datetime
 import unicodedata
 
@@ -86,7 +97,7 @@ def _limpiar_formset_vacio(post_data, formset_prefix, campos_relevantes):
     return cleaned_post
 
 
-def _realizar_pedido_por_tipo(request, cliente, tipo):
+def _realizar_pedido_por_tipo(request, cliente, tipo, venta_tipo=None, es_venta_rapida=False):
     empleado = _obtener_empleado_vendedor(request)
 
     # Seleccionar el formset según el tipo de pedido
@@ -104,21 +115,39 @@ def _realizar_pedido_por_tipo(request, cliente, tipo):
 
         campos_relevantes = ['vehiculo', 'repuesto', 'cantidad', 'precio_unitario']
         if tipo == 'busqueda':
-            campos_relevantes = ['descripcion', 'vehiculo', 'repuesto', 'cantidad', 'marca', 'modelo', 'especificaciones']
+            # `tipo_producto` y `cantidad` tienen valores por defecto: no prueban
+            # que el usuario haya cargado un producto. Se excluyen para que una
+            # fila vacía no pase la validación del formset.
+            campos_relevantes = [
+                'descripcion', 'vehiculo', 'repuesto', 'marca', 'modelo',
+                'especificaciones', 'enlace', 'marca_vehiculo', 'anio_desde',
+                'anio_hasta', 'combustible', 'transmision', 'cilindrada_desde',
+                'cilindrada_hasta', 'volante_derecha',
+            ]
 
+        total_enviado = int(request.POST.get(f'{formset_prefix}-TOTAL_FORMS', '0') or 0)
         post_data = _limpiar_formset_vacio(post_data, formset_prefix, campos_relevantes)
+        total_conservado = int(post_data.get(f'{formset_prefix}-TOTAL_FORMS', '0') or 0)
+        # En búsqueda, una fila vacía (sin descripción ni enlace) no debe crear un pedido.
+        busqueda_sin_productos = (
+            tipo == 'busqueda' and total_enviado > 0 and total_conservado == 0
+        )
+        if busqueda_sin_productos:
+            messages.error(request, 'Indique una descripción o un enlace para el producto buscado.')
 
         pedido_form = PedidoCreateForm(post_data)
         has_formset_management = bool(post_data.get(f'{formset_prefix}-TOTAL_FORMS') or post_data.get(f'{formset_prefix}-INITIAL_FORMS'))
         # Solo pasar `form_kwargs` cuando el formset lo espere (ItemPedidoFormSet)
         formset_kwargs = {'prefix': formset_prefix, 'form_kwargs': {'pedido_tipo': tipo}}
         formset = FormsetClass(post_data, **formset_kwargs) if has_formset_management else FormsetClass(**formset_kwargs)
-        formset_valid = formset.is_valid() or formset.total_form_count() == 0
+        formset_valid = (formset.is_valid() or formset.total_form_count() == 0) and not busqueda_sin_productos
         if pedido_form.is_valid() and formset_valid:
             pedido = pedido_form.save(commit=False)
             pedido.cliente = cliente
             pedido.vendedor = empleado
             pedido.tipo = tipo
+            if tipo == 'venta' and venta_tipo:
+                pedido.venta_tipo = venta_tipo
             if pedido.sucursal_id is None and empleado is not None:
                 # Si el pedido no indica sucursal, se toma la del vendedor.
                 pedido.sucursal = empleado.sucursal
@@ -148,7 +177,11 @@ def _realizar_pedido_por_tipo(request, cliente, tipo):
         'vehiculos': vehiculos,
         'repuestos': repuestos,
         'monedas': monedas,
+        'marcas': MarcaVehiculo.objects.all().order_by('nombre'),
+        'transmisiones': TipoTransmision.objects.all().order_by('nombre'),
         'es_busqueda': tipo == 'busqueda',
+        'es_venta_rapida': es_venta_rapida,
+        'venta_tipo': venta_tipo,
         'formset_prefix': formset_prefix,
     })
 
@@ -156,6 +189,25 @@ def _realizar_pedido_por_tipo(request, cliente, tipo):
 def realizar_pedido(request, cliente_id):
     cliente = get_object_or_404(Cliente, pk=cliente_id)
     return _realizar_pedido_por_tipo(request, cliente, 'venta')
+
+
+@revisar_permiso('clientes_pedidos.realizar_pedido') # Permiso 1
+def crear_pedido_venta(request):
+    """Botón 'Venta': abre un pedido de venta a nombre de SIN NOMBRE (cliente reasignable)."""
+    cliente = obtener_cliente_sin_nombre()
+    venta_tipo = 'repuesto'
+    if request.method == 'POST':
+        valor = (request.POST.get('venta_tipo') or '').strip().lower()
+        if valor in ('repuesto', 'vehiculo'):
+            venta_tipo = valor
+    else:
+        valor = (request.GET.get('venta_tipo') or '').strip().lower()
+        if valor in ('repuesto', 'vehiculo'):
+            venta_tipo = valor
+    return _realizar_pedido_por_tipo(
+        request, cliente, 'venta',
+        venta_tipo=venta_tipo, es_venta_rapida=True,
+    )
 
 @revisar_permiso('clientes_pedidos.realizar_pedido_busqueda') # Permiso 2
 def realizar_pedido_busqueda(request, cliente_id):
@@ -274,6 +326,73 @@ def facturar_pedido_contado(request, pedido_id):
     return redirect('detalle_pedido', pedido_id=pedido.id)
 
 
+@revisar_permisos_roles(['clientes_pedidos.editar_pedido', 'clientes_pedidos.agregar_cliente'])
+def asignar_cliente_pedido(request, pedido_id):
+    """Asignar un cliente existente o registrar uno nuevo y asignarlo al pedido."""
+    pedido = get_object_or_404(Pedido, pk=pedido_id)
+    ya_facturado = pedido.facturas_emitidas.exists()
+    clientes = Cliente.objects.filter(estado=True).order_by('nombre', 'apellidos', 'razon_social').exclude(
+        razon_social__iexact=CLIENTE_SIN_NOMBRE,
+    )
+
+    def renderizar(form_cliente=None, clientes_seleccionables=None, query=''):
+        return render(request, 'clientes_pedidos/asignar_cliente_pedido.html', {
+            'pedido': pedido,
+            'ya_facturado': ya_facturado,
+            'clientes': clientes_seleccionables if clientes_seleccionables is not None else clientes,
+            'query': query,
+            'form_cliente': form_cliente if form_cliente is not None else ClienteForm(),
+        })
+
+    if request.method == 'POST':
+        accion = (request.POST.get('accion') or '').strip()
+
+        if ya_facturado:
+            messages.error(
+                request,
+                'No se puede cambiar el cliente de un pedido facturado. '
+                'Anulá la factura y emití una nueva si necesitás corregir el receptor.',
+            )
+            return redirect('detalle_pedido', pedido_id=pedido.id)
+
+        if accion == 'asignar':
+            cliente = get_object_or_404(
+                Cliente.objects.filter(estado=True).exclude(razon_social__iexact=CLIENTE_SIN_NOMBRE),
+                pk=request.POST.get('cliente'),
+            )
+            pedido.cliente = cliente
+            pedido.save(update_fields=['cliente'])
+            messages.success(request, f'Cliente asignado: {cliente}.')
+            return redirect('detalle_pedido', pedido_id=pedido.id)
+
+        if accion == 'crear':
+            form_cliente = ClienteForm(request.POST, instance=Cliente())
+            if form_cliente.is_valid():
+                nuevo_cliente = form_cliente.save(commit=False)
+                nuevo_cliente.fecha_registro = timezone.now()
+                nuevo_cliente.save()
+                pedido.cliente = nuevo_cliente
+                pedido.save(update_fields=['cliente'])
+                messages.success(request, f'Cliente registrado y asignado: {nuevo_cliente}.')
+                return redirect('detalle_pedido', pedido_id=pedido.id)
+            return renderizar(form_cliente=form_cliente)
+
+        messages.error(request, 'Acción no válida.')
+        return redirect('asignar_cliente_pedido', pedido_id=pedido.id)
+
+    query = (request.GET.get('q') or '').strip()
+    clientes_seleccionables = clientes
+    if query:
+        clientes_seleccionables = clientes.filter(
+            Q(nombre__icontains=query)
+            | Q(apellidos__icontains=query)
+            | Q(razon_social__icontains=query)
+            | Q(ruc__icontains=query)
+            | Q(documento_identidad__icontains=query)
+        )
+    return renderizar(clientes_seleccionables=clientes_seleccionables, query=query)
+
+
 @revisar_permiso('clientes_pedidos.editar_pedido.confirmar_entrega_repuesto') # Permiso 11
 def confirmar_entrega_repuesto(request, pedido_id):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
@@ -349,8 +468,24 @@ def avanzar_pedido_busqueda(request, pedido_id, accion):
         motivo = (request.POST.get('motivo_cancelacion') or '').strip()
         producto = None
         producto_id = request.POST.get('producto_id') or request.POST.get('vehiculo_id')
-        if producto_id:
-            producto = get_object_or_404(Vehiculo, pk=producto_id)
+        producto_buscado_id = request.POST.get('producto_buscado_id')
+        if producto_buscado_id:
+            producto_buscado = get_object_or_404(ProductoBuscado, pk=producto_buscado_id, pedido=pedido)
+            if producto_buscado.tipo_producto == 'repuesto':
+                producto = producto_buscado.repuesto
+            else:
+                producto = producto_buscado.vehiculo
+        elif producto_id:
+            # Compatibilidad con el parámetro histórico: según la acción se
+            # resolvía siempre como vehículo; ahora respeta el tipo del buscado.
+            productos = pedido.productos_buscados.filter(
+                vehiculo_id=producto_id
+            ) | pedido.productos_buscados.filter(repuesto_id=producto_id)
+            producto_buscado = productos.first()
+            if producto_buscado and producto_buscado.tipo_producto == 'repuesto':
+                producto = get_object_or_404(Repuesto, pk=producto_id)
+            else:
+                producto = get_object_or_404(Vehiculo, pk=producto_id)
         try:
             if accion == 'buscar':
                 pedido.buscar()
@@ -366,7 +501,9 @@ def avanzar_pedido_busqueda(request, pedido_id, accion):
                 pedido.cancelar_busqueda(motivo=motivo)
             elif accion == 'rechazar_busqueda':
                 pedido.rechazar_busqueda(motivo=motivo)
-        except ValidationError as exc:
+        except (ValidationError, TransitionNotAllowed) as exc:
+            # Una acción fuera de secuencia no debe romper la vista: se avisa
+            # al operador y el pedido conserva su estado anterior.
             messages.error(request, str(exc))
     return redirect('detalle_pedido', pedido_id=pedido.id)
 
@@ -593,7 +730,7 @@ def lista_pedidos(request):
     })
 
 
-@revisar_permiso('clientes_pedidos.listar_pedidos') # Permiso 20
+@revisar_permiso('clientes_pedidos.lista_pedidos_abastecimiento') # Permiso 20
 def lista_pedidos_abastecimiento(request):
     pedidos = Pedido.objects.filter(tipo='abastecimiento').select_related('cliente').order_by('-fecha_pedido')
     search_query = (request.GET.get('search_query') or '').strip()
@@ -645,7 +782,13 @@ def lista_pedidos_cliente(request, cliente_id):
 def detalle_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     items = pedido.items.all()
-    return render(request, 'clientes_pedidos/detalle_pedido.html', {'pedido': pedido, 'items': items})
+    # Import local para no acoplar la carga del módulo de pedidos con cobranzas.
+    from cobranzas.services import obtener_ultimo_cobro
+    return render(request, 'clientes_pedidos/detalle_pedido.html', {
+        'pedido': pedido,
+        'items': items,
+        'cobro': obtener_ultimo_cobro(pedido),
+    })
 
 
 @revisar_permiso('clientes_pedidos.editar_pedido.cargar_factura') # Permiso 22
@@ -677,7 +820,13 @@ def cargar_factura_pedido(request, pedido_id):
 @revisar_permiso('clientes_pedidos.exportar_pedido_pdf') # Permiso 23
 def exportar_pedido_pdf(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    html = render_to_string('clientes_pedidos/pedido_pdf.html', {'pedido': pedido})
+    selecciones = SeleccionProductoBuscado.objects.filter(
+        producto_buscado__pedido=pedido
+    ).select_related('producto_buscado', 'repuesto', 'vehiculo')
+    html = render_to_string('clientes_pedidos/pedido_pdf.html', {
+        'pedido': pedido,
+        'selecciones': selecciones,
+    })
     if pisa is None:
         return HttpResponse(
             'Para exportar en PDF se requiere el paquete opcional xhtml2pdf.',
@@ -720,7 +869,7 @@ def agregar_cliente(request):
     return render(request, 'clientes_pedidos/agregar_cliente.html', {'form': form, 'contact_formset': contact_formset})
 
 def _obtener_clientes_filtrados(request):
-    clientes = Cliente.objects.all().order_by('nombre', 'apellidos', 'razon_social')
+    clientes = Cliente.objects.exclude(razon_social__iexact=CLIENTE_SIN_NOMBRE).order_by('nombre', 'apellidos', 'razon_social')
 
     tipo_persona = (request.GET.get('tipo_persona') or '').strip()
     estado = (request.GET.get('estado') or '').strip()
@@ -983,6 +1132,23 @@ def buscar_productos_api(request):
     return JsonResponse({'results': results})
 
 
+@login_required
+def recomendar_vehiculos_api(request):
+    """Devuelve vehículos disponibles o encontrados según características técnicas."""
+    resultados, aviso = recomendar_vehiculos_por_especificaciones(
+        pedido_tipo=request.GET.get('pedido_tipo', 'busqueda'),
+        marca_id=request.GET.get('marca_vehiculo') or request.GET.get('marca_id'),
+        anio_desde=request.GET.get('anio_desde'),
+        anio_hasta=request.GET.get('anio_hasta'),
+        combustible=request.GET.get('combustible'),
+        transmision_id=request.GET.get('transmision') or request.GET.get('transmision_id'),
+        cilindrada_desde=request.GET.get('cilindrada_desde'),
+        cilindrada_hasta=request.GET.get('cilindrada_hasta'),
+        volante_derecha=request.GET.get('volante_derecha', ''),
+    )
+    return JsonResponse({'results': resultados, 'aviso': aviso})
+
+
 @revisar_permiso('clientes_pedidos.detalle_carrito') # Permiso 39
 def detalle_carrito(request):
     usuario = request.user
@@ -1028,7 +1194,12 @@ def agregar_al_carrito(request, producto_id, cliente_id = None, cantidad=1):
 def enviar_a_seleccion(request, pedido_id):
     """Envía un pedido de búsqueda o abastecimiento al encargado de selección de producto."""
     pedido = get_object_or_404(Pedido, pk=pedido_id)
-    if request.method == 'POST' and pedido.tipo in {'busqueda', 'abastecimiento'}:
+    estados_permitidos = {
+        'busqueda': {'pendiente', 'espera_de_busqueda', 'buscando'},
+        'abastecimiento': {'pendiente', 'busqueda_abastecimiento'},
+    }
+    if (request.method == 'POST'
+            and pedido.estado in estados_permitidos.get(pedido.tipo, set())):
         pedido.enviar_a_seleccion()
     return redirect('detalle_pedido', pedido_id=pedido.id)
 
@@ -1057,14 +1228,35 @@ def confirmar_producto_buscado(request, pedido_id, producto_buscado_id):
         
         if (repuesto_id or vehiculo_id) and precio_unitario:
             from decimal import Decimal
-            precio = Decimal(precio_unitario)
-            
+            try:
+                precio = Decimal(precio_unitario)
+            except (TypeError, ValueError):
+                messages.error(request, 'El precio unitario debe ser un número válido.')
+                return redirect('confirmar_producto_buscado', pedido_id=pedido.id,
+                                producto_buscado_id=producto.pk)
+
+            # Validar en servidor que el producto corresponda al tipo buscado.
+            repuesto = None
+            vehiculo = None
+            if producto.tipo_producto == 'repuesto':
+                if not repuesto_id or vehiculo_id:
+                    messages.error(request, 'Para un repuesto buscado debe seleccionar un repuesto.')
+                    return redirect('confirmar_producto_buscado', pedido_id=pedido.id,
+                                    producto_buscado_id=producto.pk)
+                repuesto = get_object_or_404(Repuesto, pk=repuesto_id)
+            else:
+                if not vehiculo_id or repuesto_id:
+                    messages.error(request, 'Para un vehículo buscado debe seleccionar un vehículo.')
+                    return redirect('confirmar_producto_buscado', pedido_id=pedido.id,
+                                    producto_buscado_id=producto.pk)
+                vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+
             # Crear o actualizar la selección del producto
             seleccion, created = SeleccionProductoBuscado.objects.get_or_create(
                 producto_buscado=producto
             )
-            seleccion.repuesto = get_object_or_404(Repuesto, pk=repuesto_id) if repuesto_id else None
-            seleccion.vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id) if vehiculo_id else None
+            seleccion.repuesto = repuesto
+            seleccion.vehiculo = vehiculo
             seleccion.precio_unitario = precio
             seleccion.estado = 'encontrado'
             seleccion.aprobado_seo = aprobado_seo
@@ -1086,13 +1278,16 @@ def confirmar_producto_buscado(request, pedido_id, producto_buscado_id):
                           producto_buscado_id=producto_buscado_id)
     
     repuestos = Repuesto.objects.only('id', 'nombre', 'codigo_repuesto')
+    vehiculos = Vehiculo.objects.select_related('modelo').only('id', 'nombre', 'modelo', 'precio_venta')
     seleccion = getattr(producto, 'seleccion', None)
-    
+
     return render(request, 'clientes_pedidos/confirmar_producto_buscado.html', {
         'pedido': pedido,
         'producto': producto,
         'repuestos': repuestos,
-        'seleccion': seleccion
+        'vehiculos': vehiculos,
+        'seleccion': seleccion,
+        'moneda_codigo': getattr(pedido.moneda, 'codigo', '') or 'Gs.',
     })
 
 
@@ -1106,6 +1301,152 @@ def imprimir_producto_buscado(request, pedido_id, producto_buscado_id):
         'pedido': pedido,
         'producto': producto,
         'seleccion': seleccion,
+    })
+
+
+def _filtros_desde_producto(producto):
+    """Extrae las características guardadas de un producto buscado."""
+    return {
+        'marca_id': producto.marca_vehiculo_id,
+        'marca_nombre': getattr(producto.marca_vehiculo, 'nombre', '') or producto.marca or '',
+        'anio_desde': producto.anio_desde,
+        'anio_hasta': producto.anio_hasta,
+        'combustible': producto.combustible,
+        'transmision_id': producto.transmision_id,
+        'transmision_nombre': str(producto.transmision) if producto.transmision_id else '',
+        'cilindrada_desde': producto.cilindrada_desde,
+        'cilindrada_hasta': producto.cilindrada_hasta,
+        'volante_derecha': producto.volante_derecha,
+        'observaciones': producto.especificaciones or '',
+    }
+
+
+@revisar_permiso('clientes_pedidos.editar_pedido.gestionar_candidatos')
+def gestionar_candidatos(request, pedido_id, producto_buscado_id):
+    """El encargado en Corea arma la lista de vehículos candidatos."""
+    pedido = get_object_or_404(Pedido, pk=pedido_id, tipo='busqueda')
+    producto = get_object_or_404(ProductoBuscado, pk=producto_buscado_id, pedido=pedido)
+
+    if pedido.estado not in {'buscando', 'lista_propuesta_cliente'}:
+        messages.error(request, 'La lista solo se puede gestionar mientras el pedido está en búsqueda.')
+        return redirect('detalle_pedido', pedido_id=pedido.id)
+
+    encontrados = SeleccionProductoBuscado.objects.filter(
+        estado='encontrado', vehiculo__isnull=False,
+    ).values_list('vehiculo_id', flat=True)
+    vehiculos_qs = Vehiculo.objects.filter(
+        Q(estado='elegible_importacion') | Q(id__in=encontrados)
+    ).select_related('marca', 'modelo').distinct().order_by('nombre')
+    candidatos = producto.candidatos.select_related(
+        'vehiculo__marca', 'vehiculo__modelo',
+    ).all()
+    filtros = _filtros_desde_producto(producto)
+    resultados, aviso = recomendar_vehiculos_por_especificaciones(
+        pedido_tipo=pedido.tipo,
+        marca_id=filtros['marca_id'],
+        anio_desde=filtros['anio_desde'],
+        anio_hasta=filtros['anio_hasta'],
+        combustible=filtros['combustible'],
+        transmision_id=filtros['transmision_id'],
+        cilindrada_desde=filtros['cilindrada_desde'],
+        cilindrada_hasta=filtros['cilindrada_hasta'],
+        volante_derecha=filtros['volante_derecha'],
+    )
+
+    if request.method == 'POST':
+        accion = (request.POST.get('accion') or '').strip()
+        if accion == 'agregar':
+            form = CandidatoVehiculoBuscadoForm(request.POST)
+            form.fields['vehiculo'].queryset = vehiculos_qs
+            if form.is_valid():
+                vehiculo = form.cleaned_data['vehiculo']
+                candidato, _ = CandidatoVehiculoBuscado.objects.get_or_create(
+                    producto_buscado=producto, vehiculo=vehiculo,
+                )
+                candidato.precio_unitario = form.cleaned_data.get('precio_unitario')
+                candidato.observaciones = form.cleaned_data.get('observaciones') or ''
+                candidato.resumen_especificaciones = resumen_desde_filtros(filtros)
+                candidato.estado = 'propuesto'
+                candidato.save()
+                messages.success(request, 'Vehículo agregado a la lista de candidatos.')
+            else:
+                messages.error(request, 'No se pudo agregar el candidato. Revise los datos.')
+        elif accion == 'eliminar':
+            candidato_id = request.POST.get('candidato_id')
+            eliminados, _ = CandidatoVehiculoBuscado.objects.filter(
+                pk=candidato_id, producto_buscado=producto,
+            ).delete()
+            if eliminados:
+                messages.success(request, 'Candidato eliminado de la lista.')
+        elif accion == 'enviar_lista':
+            if not candidatos.exists():
+                messages.error(request, 'Agregue al menos un vehículo antes de proponer la lista.')
+            else:
+                candidatos.update(estado='propuesto')
+                try:
+                    pedido.enviar_lista_cliente()
+                except (ValidationError, TransitionNotAllowed) as exc:
+                    messages.error(request, str(exc))
+                else:
+                    messages.success(request, 'Lista propuesta al cliente. Ya puede ver el resumen.')
+                    return redirect('resumen_lista_vehiculos', pedido_id=pedido.id)
+        return redirect('gestionar_candidatos', pedido_id=pedido.id, producto_buscado_id=producto.id)
+
+    return render(request, 'clientes_pedidos/gestionar_candidatos.html', {
+        'pedido': pedido,
+        'producto': producto,
+        'candidatos': candidatos,
+        'vehiculos': vehiculos_qs,
+        'recomendados': resultados,
+        'aviso_recomendacion': aviso,
+        'marcas': MarcaVehiculo.objects.all().order_by('nombre'),
+        'transmisiones': TipoTransmision.objects.all().order_by('nombre'),
+        'filtros': filtros,
+        'resumen_especificaciones': producto.resumen_especificaciones(),
+        'form': CandidatoVehiculoBuscadoForm(),
+    })
+
+
+@revisar_permiso('clientes_pedidos.detallar_pedido.resumen_lista_vehiculos')
+def resumen_lista_vehiculos(request, pedido_id):
+    """Muestra al cliente la lista propuesta y registra su decisión."""
+    pedido = get_object_or_404(Pedido, pk=pedido_id, tipo='busqueda')
+    productos = pedido.productos_buscados.prefetch_related('candidatos__vehiculo').all()
+    candidatos = CandidatoVehiculoBuscado.objects.filter(
+        producto_buscado__pedido=pedido,
+    ).select_related('vehiculo__marca', 'vehiculo__modelo', 'producto_buscado')
+
+    if request.method == 'POST':
+        accion = (request.POST.get('accion') or '').strip()
+        try:
+            if accion == 'aceptar':
+                pedido.aceptar_lista_cliente()
+                candidatos.update(estado='aceptado')
+                messages.success(request, 'Lista aceptada. Continúe con la selección y el precio.')
+                return redirect('detalle_pedido', pedido_id=pedido.id)
+            if accion == 'rechazar':
+                motivo = (request.POST.get('motivo') or '').strip()
+                if not motivo:
+                    messages.error(request, 'Indique el motivo del rechazo.')
+                else:
+                    pedido.rechazar_lista_cliente(motivo=motivo)
+                    candidatos.update(estado='rechazado')
+                    messages.success(request, 'Lista rechazada. El encargado propondrá otra.')
+                    return redirect('detalle_pedido', pedido_id=pedido.id)
+            else:
+                messages.error(request, 'Acción no válida.')
+        except (ValidationError, TransitionNotAllowed) as exc:
+            messages.error(request, str(exc))
+        return redirect('resumen_lista_vehiculos', pedido_id=pedido.id)
+
+    total_candidatos = sum((c.precio_unitario or Decimal('0') for c in candidatos), Decimal('0'))
+    return render(request, 'clientes_pedidos/resumen_lista_vehiculos.html', {
+        'pedido': pedido,
+        'productos': productos,
+        'candidatos': candidatos,
+        'total_candidatos': total_candidatos,
+        'cotizacion': getattr(pedido, 'cotizacion', None),
+        'moneda_codigo': getattr(pedido.moneda, 'codigo', '') or 'Gs.',
     })
 
 
@@ -1124,10 +1465,63 @@ def enviar_precio_cliente(request, pedido_id):
         estado='encontrado'
     )
     
+    moneda_codigo = getattr(pedido.moneda, 'codigo', '') or 'Gs.'
     return render(request, 'clientes_pedidos/enviar_precio_cliente.html', {
         'pedido': pedido,
         'selecciones': selecciones,
-        'monto_total': sum([s.precio_total or 0 for s in selecciones])
+        'monto_total': sum([s.precio_total or 0 for s in selecciones]),
+        'moneda_codigo': moneda_codigo,
+        'cotizacion': getattr(pedido, 'cotizacion', None),
+    })
+
+
+@revisar_permiso('clientes_pedidos.editar_pedido.cotizar_estimado')
+def cotizar_estimado(request, pedido_id):
+    """Genera un desglose estimado de importación (no oficial) para el pedido."""
+    pedido = get_object_or_404(Pedido, pk=pedido_id)
+    cotizacion = getattr(pedido, 'cotizacion', None)
+    form = CotizacionEstimadaForm(request.POST or None, instance=cotizacion)
+    estimado = None
+
+    if request.method == 'POST' and form.is_valid():
+        cleaned = form.cleaned_data
+        estimado = calcular_estimado_importacion(
+            pedido,
+            flete_usd=cleaned.get('flete_usd'),
+            seguro_usd=cleaned.get('seguro_usd'),
+            comision_bancaria_usd=cleaned.get('comision_bancaria_usd'),
+            otros_usd=cleaned.get('otros_usd'),
+            arancel_porcentaje=cleaned.get('arancel_porcentaje'),
+            iva_porcentaje=cleaned.get('iva_porcentaje'),
+        )
+        cotizacion = guardar_estimado(
+            pedido, estimado,
+            descripcion_solicitud=cleaned.get('descripcion_solicitud') or '',
+            estado='enviada' if request.POST.get('enviar_cliente') else (cotizacion.estado if cotizacion else 'solicitada'),
+            fecha_validez=cleaned.get('fecha_validez'),
+        )
+        messages.success(request, 'Estimado de importación guardado. El costo final se confirma al cerrar el embarque.')
+        return redirect('detalle_pedido', pedido_id=pedido.id)
+
+    if cotizacion is None:
+        estimado = calcular_estimado_importacion(pedido)
+    else:
+        estimado = calcular_estimado_importacion(
+            pedido,
+            flete_usd=cotizacion.flete_usd,
+            seguro_usd=cotizacion.seguro_usd,
+            comision_bancaria_usd=cotizacion.comision_bancaria_usd,
+            otros_usd=cotizacion.otros_usd,
+            arancel_porcentaje=cotizacion.arancel_porcentaje,
+            iva_porcentaje=cotizacion.iva_porcentaje,
+        )
+
+    return render(request, 'clientes_pedidos/cotizar_estimado.html', {
+        'pedido': pedido,
+        'form': form,
+        'estimado': estimado,
+        'cotizacion': cotizacion,
+        'moneda_codigo': getattr(pedido.moneda, 'codigo', '') or 'Gs.',
     })
 
 
@@ -1162,7 +1556,9 @@ def confirmar_precio_cliente(request, pedido_id):
     return render(request, 'clientes_pedidos/confirmar_precio_cliente.html', {
         'pedido': pedido,
         'selecciones': selecciones,
-        'monto_total': sum([s.precio_total or 0 for s in selecciones])
+        'monto_total': sum([s.precio_total or 0 for s in selecciones]),
+        'moneda_codigo': getattr(pedido.moneda, 'codigo', '') or 'Gs.',
+        'cotizacion': getattr(pedido, 'cotizacion', None),
     })
 
 

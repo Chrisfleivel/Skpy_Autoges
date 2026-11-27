@@ -445,8 +445,11 @@ class TallerForm(forms.ModelForm):
 
 
 class DepositoForm(forms.ModelForm):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, usuario=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Importación local para evitar ciclos `forms` ↔ `services`.
+        from inventario.services import sucursal_de_usuario
+
         for nombre, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.update({'class': 'form-check-input'})
@@ -454,8 +457,22 @@ class DepositoForm(forms.ModelForm):
                 field.widget.attrs.update({'class': 'form-select'})
             else:
                 field.widget.attrs.update({'class': 'form-control'})
-        self.fields['sucursal'].queryset = self.fields['sucursal'].queryset.order_by('nombre')
-        self.fields['sucursal'].empty_label = 'Central (sin sucursal)'
+
+        sucursal = sucursal_de_usuario(usuario)
+        if sucursal is not None:
+            # Usuario con sucursal: solo puede asignar depósitos a su sucursal
+            # (no crear depósitos centrales ni en otra sucursal) y no puede
+            # elegir el depósito principal (es una decisión global).
+            self.fields['sucursal'].queryset = (
+                self.fields['sucursal'].queryset.filter(pk=sucursal.pk)
+            )
+            self.fields['sucursal'].empty_label = None
+            self.fields['sucursal'].initial = sucursal
+            self.fields.pop('es_principal', None)
+        else:
+            self.fields['sucursal'].queryset = self.fields['sucursal'].queryset.order_by('nombre')
+            self.fields['sucursal'].empty_label = 'Central (sin sucursal)'
+
         self.fields['codigo'].widget.attrs.update({
             'placeholder': 'Ej: DEP-01',
             'style': 'text-transform: uppercase;',

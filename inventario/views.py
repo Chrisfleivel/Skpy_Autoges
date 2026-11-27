@@ -998,19 +998,29 @@ def cambiar_estado_mantenimiento(request, mantenimiento_id):
 @revisar_permiso('inventario.agregar_deposito')
 def agregar_deposito(request):
     if request.method == 'POST':
-        form = DepositoForm(request.POST)
+        form = DepositoForm(request.POST, usuario=request.user)
         if form.is_valid():
-            form.save()
-            return redirect('lista_depositos')  # Redirige a la lista de depósitos (debes crear esta vista y url)
+            try:
+                deposito = form.save()
+            except ValidationError as exc:
+                messages.error(request, ' '.join(getattr(exc, 'messages', [str(exc)])))
+                return render(request, 'inventario/agregar_deposito.html', {'form': form})
+            messages.success(request, f'Depósito «{deposito.nombre}» registrado correctamente.')
+            return redirect('detalle_deposito', deposito_id=deposito.id)
     else:
-        form = DepositoForm()
+        form = DepositoForm(usuario=request.user)
     return render(request, 'inventario/agregar_deposito.html', {'form': form})
 
 @revisar_permiso('inventario.listar_depositos')
 def lista_depositos(request):
-    """Listado de depósitos con su sucursal y el stock que alojan."""
+    """Listado de depósitos con su sucursal y el stock que alojan.
+
+    Filtra por visibilidad de sucursal (propia + centrales) salvo que el
+    usuario no tenga restricción (admin sin empleado/superusuario).
+    """
+    visibles = depositos_visibles(usuario=request.user)
     depositos = (
-        Deposito.objects
+        visibles
         .select_related('sucursal')
         .annotate(
             total_fisico=models.Sum('stocks__cantidad'),
@@ -1047,7 +1057,7 @@ def lista_depositos(request):
     elif sucursal_filtro:
         depositos = depositos.filter(sucursal_id=sucursal_filtro)
 
-    todos = Deposito.objects.all()
+    todos = visibles
     totales = todos.aggregate(
         fisico=models.Sum('stocks__cantidad'),
         reservado=models.Sum('stocks__reservado'),
@@ -1075,7 +1085,10 @@ def lista_depositos(request):
 @revisar_permiso('inventario.detallar_deposito')
 def detalle_deposito(request, deposito_id):
     """Detalle del depósito con su sucursal y el inventario que contiene."""
-    deposito = get_object_or_404(Deposito.objects.select_related('sucursal'), id=deposito_id)
+    deposito = get_object_or_404(
+        depositos_visibles(usuario=request.user).select_related('sucursal'),
+        id=deposito_id,
+    )
     stocks = (
         deposito.stocks
         .select_related('repuesto', 'repuesto__categoria')
@@ -1099,11 +1112,18 @@ def detalle_deposito(request, deposito_id):
 
 @revisar_permiso('inventario.eliminar_deposito')
 def eliminar_deposito(request, deposito_id):
-    deposito = get_object_or_404(Deposito, id=deposito_id)
+    """Confirma y elimina un depósito. La baja se hace siempre por POST."""
+    deposito = get_object_or_404(depositos_visibles(usuario=request.user), id=deposito_id)
+
+    if request.method != 'POST':
+        # GET muestra la confirmación; nunca borra (defensa CSRF).
+        return render(request, 'inventario/eliminar_deposito.html', {'deposito': deposito})
+
+    nombre = deposito.nombre
     if deposito.eliminarable():
         try:
             deposito.delete()
-            messages.success(request, f'Depósito «{deposito.nombre}» eliminado.')
+            messages.success(request, f'Depósito «{nombre}» eliminado.')
         except ProtectedError:
             messages.error(request, 'No se puede eliminar este depósito porque tiene movimientos o reservas asociados.')
     else:
@@ -1112,14 +1132,19 @@ def eliminar_deposito(request, deposito_id):
 
 @revisar_permiso('inventario.editar_deposito')
 def editar_deposito(request, deposito_id):
-    deposito = get_object_or_404(Deposito, id=deposito_id)
+    deposito = get_object_or_404(depositos_visibles(usuario=request.user), id=deposito_id)
     if request.method == 'POST':
-        form = DepositoForm(request.POST, instance=deposito)
+        form = DepositoForm(request.POST, instance=deposito, usuario=request.user)
         if form.is_valid():
-            form.save()
+            try:
+                form.save()
+            except ValidationError as exc:
+                messages.error(request, ' '.join(getattr(exc, 'messages', [str(exc)])))
+                return render(request, 'inventario/editar_deposito.html', {'form': form, 'deposito': deposito})
+            messages.success(request, f'Depósito «{deposito.nombre}» actualizado correctamente.')
             return redirect('detalle_deposito', deposito_id=deposito.id)
     else:
-        form = DepositoForm(instance=deposito)
+        form = DepositoForm(instance=deposito, usuario=request.user)
     return render(request, 'inventario/editar_deposito.html', {'form': form, 'deposito': deposito})
 
 

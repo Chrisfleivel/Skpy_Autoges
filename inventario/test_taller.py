@@ -21,6 +21,7 @@ from inventario.models import (
     Deposito,
     MantenimientoRepuesto,
     MantenimientoVehiculo,
+    Taller,
     MarcaVehiculo,
     ModeloVehiculo,
     MovimientoStock,
@@ -302,3 +303,14 @@ class TallerTestCase(TestCase):
         contenido = respuesta.content.decode()
         self.assertIn(reverse('lista_mantenimientos'), contenido)
         self.assertIn('Taller', contenido)
+
+    def test_un_get_a_eliminar_taller_no_borra_solo_el_post_borra(self):
+        taller = Taller.objects.create(nombre='Taller Eliminable', activo=True)
+
+        respuesta = self.client.get(reverse('eliminar_taller', args=[taller.pk]))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(Taller.objects.filter(pk=taller.pk).exists())
+
+        respuesta = self.client.post(reverse('eliminar_taller', args=[taller.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(Taller.objects.filter(pk=taller.pk).exists())

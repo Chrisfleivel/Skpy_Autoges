@@ -136,6 +136,12 @@ def generar_permisos_iniciales_cobranzas():
         'nombre': 'Anular Factura Emitida',
         'descripcion': 'Permite anular una factura emitida. El número fiscal queda consumido.',
         'sector': 'Cobranzas'
+    },
+    {
+        'codename': 'cobranzas.imprimir_comprobante_cobro',
+        'nombre': 'Imprimir Comprobante de Cobro',
+        'descripcion': 'Permite imprimir el resumen de cobro de un pedido con sus métodos de pago y vuelto.',
+        'sector': 'Cobranzas'
     }
 
 ]

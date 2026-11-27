@@ -12,6 +12,11 @@ DEFAULT_ROLES = [
         'permisos': 'all',
     },
     {
+        'nombre': 'administrador_2',
+        'descripcion': 'Acceso completo a todas las funcionalidades del sistema, incluidos los permisos recién cargados.',
+        'permisos': 'all',
+    },
+    {
         'nombre': 'Seguridad',
         'descripcion': 'Gestiona usuarios, roles y permisos.',
         'prefijos': ['seguridad_usuarios.'],

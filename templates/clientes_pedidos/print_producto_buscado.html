@@ -56,6 +56,14 @@
               <p class="fw-semibold">{{ producto.especificaciones }}</p>
             </div>
             {% endif %}
+            {% if producto.enlace %}
+            <div class="mb-3">
+              <p class="small text-muted mb-1">Enlace aportado por el cliente</p>
+              <p class="fw-semibold mb-0" style="word-break: break-all;">
+                <a href="{{ producto.enlace }}" target="_blank" rel="noopener noreferrer">{{ producto.enlace }}</a>
+              </p>
+            </div>
+            {% endif %}
           </div>
 
           {% if seleccion %}

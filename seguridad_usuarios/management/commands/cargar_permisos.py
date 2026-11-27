@@ -11,6 +11,7 @@ from clientes_pedidos.permisos import generar_permisos_iniciales_clientes_pedido
 from importaciones.permisos import generar_permisos_iniciales_importaciones
 from compras.permisos import generar_permisos_iniciales_compras
 from ventas.permisos import generar_permisos_iniciales_ventas
+from reposicion_stock.permisos import generar_permisos_iniciales_reposicion_stock
 
 
 class Command(BaseCommand):
@@ -65,5 +66,6 @@ def buscar_permisos():
     permisos.extend(generar_permisos_iniciales_importaciones())
     permisos.extend(generar_permisos_iniciales_compras())
     permisos.extend(generar_permisos_iniciales_ventas())
-    
+    permisos.extend(generar_permisos_iniciales_reposicion_stock())
+
     return permisos

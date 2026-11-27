@@ -142,6 +142,12 @@ class Pago(models.Model):
     fecha_pago = models.DateTimeField(default=timezone.now, verbose_name="Fecha y Hora del Pago")
     metodo_pago = models.CharField(max_length=50, verbose_name="Método de Pago")
     estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='confirmado', verbose_name='Estado')
+    # Identificador del cobro al que pertenecen todas las líneas de pago de una
+    # misma operación (por ejemplo, transferencia + efectivo).
+    grupo_cobro = models.CharField(
+        max_length=40, blank=True, default='', db_index=True,
+        verbose_name='Grupo de cobro',
+    )
     observaciones = models.TextField(blank=True, null=True, verbose_name="Observaciones")
 
     class Meta:

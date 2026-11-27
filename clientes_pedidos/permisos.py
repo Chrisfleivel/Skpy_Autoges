@@ -47,6 +47,12 @@ def generar_permisos_iniciales_clientes_pedidos():
             'sector': 'Clientes y Pedidos'
         },
         {
+            'codename': 'clientes_pedidos.lista_pedidos_abastecimiento',
+            'nombre': 'Listar Pedidos de Abastecimiento',
+            'descripcion': 'Permite ver la lista de todos los Pedidos de Abastecimiento.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
             'codename': 'clientes_pedidos.detallar_pedido',
             'nombre': 'Detalle de Pedido',
             'descripcion': 'Permite ver los detalles de un Pedido específico.',
@@ -134,6 +140,24 @@ def generar_permisos_iniciales_clientes_pedidos():
             'codename': 'clientes_pedidos.detallar_pedido.confirmar_precio_cliente',
             'nombre': 'Confirmar Precio por Cliente',
             'descripcion': 'Permite al cliente confirmar el precio y convertir el pedido en un pedido de importación.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
+            'codename': 'clientes_pedidos.editar_pedido.cotizar_estimado',
+            'nombre': 'Cotizar Estimado de Importación',
+            'descripcion': 'Permite generar un desglose orientativo de costos de importación antes del embarque.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
+            'codename': 'clientes_pedidos.editar_pedido.gestionar_candidatos',
+            'nombre': 'Gestionar Lista de Vehículos Candidatos',
+            'descripcion': 'Permite al encargado de búsqueda proponer vehículos según las características indicadas por el cliente.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
+            'codename': 'clientes_pedidos.detallar_pedido.resumen_lista_vehiculos',
+            'nombre': 'Resumen de Lista de Vehículos',
+            'descripcion': 'Permite ver la lista propuesta y aceptarla o rechazarla con motivo.',
             'sector': 'Clientes y Pedidos'
         },
         {

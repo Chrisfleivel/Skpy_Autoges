@@ -1,0 +1,263 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestionar Lista de Vehículos{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-xl-10">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+          <div>
+            <h5 class="mb-0 fw-bold">Lista de vehículos candidatos</h5>
+            <p class="text-muted mb-0">Pedido #{{ pedido.id }} · {{ pedido.cliente }} · {{ producto.descripcion }}</p>
+          </div>
+          <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-2"></i>Volver
+          </a>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-list-check text-primary me-2"></i>Características indicadas por el cliente</h6>
+        </div>
+        <div class="card-body">
+          <p class="mb-2">{{ resumen_especificaciones|default:'El cliente no cargó características técnicas; describa el vehículo buscado con los datos disponibles.' }}</p>
+          {% if producto.marca or producto.modelo %}
+          <p class="text-muted small mb-0">Marca/modelo declarado: {{ producto.marca|default:'-' }} {{ producto.modelo|default:'' }}</p>
+          {% endif %}
+          {% if producto.enlace %}
+          <p class="small mb-0 mt-2" style="word-break: break-all;">
+            <span class="text-muted">Enlace para investigar y negociar:</span>
+            <a href="{{ producto.enlace }}" target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-box-arrow-up-right me-1"></i>{{ producto.enlace }}
+            </a>
+          </p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-search text-primary me-2"></i>Recomendaciones según especificaciones</h6>
+        </div>
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold" for="g-anio-desde">Año desde</label>
+              <input type="number" id="g-anio-desde" class="form-control" value="{{ filtros.anio_desde|default_if_none:'' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold" for="g-anio-hasta">Año hasta</label>
+              <input type="number" id="g-anio-hasta" class="form-control" value="{{ filtros.anio_hasta|default_if_none:'' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold" for="g-combustible">Combustible</label>
+              <select id="g-combustible" class="form-select">
+                <option value="">Indiferente</option>
+                <option value="nafta" {% if filtros.combustible == 'nafta' %}selected{% endif %}>Nafta</option>
+                <option value="diesel" {% if filtros.combustible == 'diesel' %}selected{% endif %}>Diésel</option>
+                <option value="electrico" {% if filtros.combustible == 'electrico' %}selected{% endif %}>Eléctrico</option>
+                <option value="hibrido" {% if filtros.combustible == 'hibrido' %}selected{% endif %}>Híbrido</option>
+                <option value="otro" {% if filtros.combustible == 'otro' %}selected{% endif %}>Otro</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold" for="g-cil-desde">Cc. desde</label>
+              <input type="number" id="g-cil-desde" class="form-control" value="{{ filtros.cilindrada_desde|default_if_none:'' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold" for="g-cil-hasta">Cc. hasta</label>
+              <input type="number" id="g-cil-hasta" class="form-control" value="{{ filtros.cilindrada_hasta|default_if_none:'' }}">
+            </div>
+            <div class="col-md-2">
+              <button type="button" id="g-buscar" class="btn btn-primary w-100"><i class="bi bi-search me-1"></i>Buscar</button>
+            </div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold" for="g-marca">Marca</label>
+              <select id="g-marca" class="form-select">
+                <option value="">Indiferente</option>
+                {% for marca in marcas %}
+                <option value="{{ marca.id }}" {% if filtros.marca_id == marca.id %}selected{% endif %}>{{ marca.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold" for="g-transmision">Transmisión</label>
+              <select id="g-transmision" class="form-select">
+                <option value="">Indiferente</option>
+                {% for transmision in transmisiones %}
+                <option value="{{ transmision.id }}" {% if filtros.transmision_id == transmision.id %}selected{% endif %}>{{ transmision.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold" for="g-volante">Volante</label>
+              <select id="g-volante" class="form-select">
+                <option value="">Indiferente</option>
+                <option value="si" {% if filtros.volante_derecha == 'si' %}selected{% endif %}>Derecha</option>
+                <option value="no" {% if filtros.volante_derecha == 'no' %}selected{% endif %}>Izquierda</option>
+              </select>
+            </div>
+          </div>
+          <div id="g-aviso" class="alert alert-light mt-3 {% if not aviso_recomendacion %}d-none{% endif %}">{{ aviso_recomendacion }}</div>
+          <div id="g-resultados" class="list-group mt-3">
+            {% for item in recomendados %}
+            <button type="button" class="list-group-item list-group-item-action recomendacion-item" data-id="{{ item.id }}" data-nombre="{{ item.nombre }}">
+              <div class="fw-semibold">{{ item.nombre }}{% if item.anio %} · {{ item.anio }}{% endif %}</div>
+              <div class="small text-muted">{{ item.marca }} {{ item.modelo }} {{ item.codigo }}</div>
+              <span class="badge bg-light text-dark">{% if item.origen == 'encontrado' %}Encontrado{% else %}Disponible{% endif %}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Agregar vehículo a la lista</h6>
+        </div>
+        <div class="card-body">
+          <form method="post" action="{% url 'gestionar_candidatos' pedido.id producto.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="agregar">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-5">
+                <label class="form-label fw-semibold" for="{{ form.vehiculo.id_for_label }}">Vehículo</label>
+                {{ form.vehiculo }}
+                {% if form.vehiculo.errors %}<div class="text-danger small">{{ form.vehiculo.errors|join:', ' }}</div>{% endif %}
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-semibold" for="{{ form.precio_unitario.id_for_label }}">Precio unitario (USD)</label>
+                {{ form.precio_unitario }}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ form.observaciones.id_for_label }}">Observaciones</label>
+                {{ form.observaciones }}
+              </div>
+              <div class="col-md-1">
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-plus-lg"></i></button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light border-0 py-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-list-ul text-primary me-2"></i>Candidatos propuestos ({{ candidatos.count }})</h6>
+          {% if candidatos %}
+          <form method="post" action="{% url 'gestionar_candidatos' pedido.id producto.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="enviar_lista">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i>Proponer lista al cliente</button>
+          </form>
+          {% endif %}
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Vehículo</th><th>Especificaciones al proponerlo</th><th>Precio (USD)</th><th>Observaciones</th><th></th></tr>
+              </thead>
+              <tbody>
+                {% for candidato in candidatos %}
+                <tr>
+                  <td><strong>{{ candidato.vehiculo.nombre|default:'-' }}</strong>{% if candidato.vehiculo.modelo %}<br><small class="text-muted">{{ candidato.vehiculo.modelo }}</small>{% endif %}</td>
+                  <td><small>{{ candidato.resumen_especificaciones|default:'-' }}</small></td>
+                  <td>{{ candidato.precio_unitario|default:'-' }}</td>
+                  <td><small>{{ candidato.observaciones|default:'-' }}</small></td>
+                  <td>
+                    <form method="post" action="{% url 'gestionar_candidatos' pedido.id producto.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="accion" value="eliminar">
+                      <input type="hidden" name="candidato_id" value="{{ candidato.id }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">Todavía no se agregaron vehículos a la lista.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const botonBuscar = document.getElementById('g-buscar');
+  const resultados = document.getElementById('g-resultados');
+  const aviso = document.getElementById('g-aviso');
+
+  function valores() {
+    return {
+      'pedido_tipo': '{{ pedido.tipo }}',
+      'marca_vehiculo': document.getElementById('g-marca').value,
+      'anio_desde': document.getElementById('g-anio-desde').value,
+      'anio_hasta': document.getElementById('g-anio-hasta').value,
+      'combustible': document.getElementById('g-combustible').value,
+      'transmision': document.getElementById('g-transmision').value,
+      'cilindrada_desde': document.getElementById('g-cil-desde').value,
+      'cilindrada_hasta': document.getElementById('g-cil-hasta').value,
+      'volante_derecha': document.getElementById('g-volante').value,
+    };
+  }
+
+  if (botonBuscar) {
+    botonBuscar.addEventListener('click', function() {
+      const parametros = new URLSearchParams();
+      Object.entries(valores()).forEach(([clave, valor]) => {
+        if (valor) parametros.append(clave, valor);
+      });
+      fetch('/clientes_pedidos/api/vehiculos/recomendar/?' + parametros.toString())
+        .then(response => response.json())
+        .then(data => {
+          resultados.innerHTML = '';
+          aviso.textContent = data.aviso || '';
+          aviso.classList.toggle('d-none', !data.aviso);
+          (data.results || []).forEach(item => {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'list-group-item list-group-item-action recomendacion-item';
+            boton.dataset.id = item.id;
+            boton.dataset.nombre = item.nombre;
+            const titulo = document.createElement('div');
+            titulo.className = 'fw-semibold';
+            titulo.textContent = item.nombre + (item.anio ? ' · ' + item.anio : '');
+            const detalle = document.createElement('div');
+            detalle.className = 'small text-muted';
+            detalle.textContent = (item.marca || '') + ' ' + (item.modelo || '') + ' ' + (item.codigo || '');
+            boton.append(titulo, detalle);
+            boton.addEventListener('click', function() {
+              const select = document.getElementById('id_vehiculo');
+              if (select) select.value = item.id;
+              select.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+            resultados.appendChild(boton);
+          });
+        })
+        .catch(error => {
+          console.error('Error al recomendar vehículos:', error);
+          aviso.textContent = 'No se pudieron cargar las recomendaciones.';
+          aviso.classList.remove('d-none');
+        });
+    });
+  }
+
+  document.querySelectorAll('.recomendacion-item').forEach(boton => {
+    boton.addEventListener('click', function() {
+      const select = document.getElementById('id_vehiculo');
+      if (select) select.value = this.dataset.id;
+    });
+  });
+});
+</script>
+{% endblock %}

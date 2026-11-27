@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Estimado de Importación{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-xl-10">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+          <div>
+            <h5 class="mb-0 fw-bold">Estimado de Importación (no oficial)</h5>
+            <p class="text-muted mb-0">Pedido #{{ pedido.id }} · {{ pedido.cliente.nombre }}</p>
+          </div>
+          <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Volver
+          </a>
+        </div>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="card-body">
+            <div class="alert alert-warning border-0">
+              <i class="bi bi-exclamation-triangle me-2"></i>
+              <strong>Estimado orientativo:</strong> sirve para que el cliente evalúe si prosigue con el embarque.
+              El costo definitivo se calcula al cerrar el embarque con la factura y la tasa de cambio reales.
+              No modifica las tasas históricas del sistema.
+            </div>
+
+            <div class="row g-3">
+              {% for field in form %}
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="card-footer bg-light border-0 py-3 d-flex justify-content-end gap-2">
+            <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-calculator me-2"></i>Guardar estimado
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {% if cotizacion %}
+        {% include 'clientes_pedidos/_estimado_importacion.html' with pedido=pedido cotizacion=cotizacion %}
+      {% elif estimado %}
+      <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-light border-0 py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-calculator text-primary me-2"></i>Vista previa del estimado</h6>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small">Complete los supuestos y guarde para dejar el estimado registrado en el pedido.</p>
+          <table class="table table-sm mb-0">
+            <tr><td>FOB (USD)</td><td class="text-end">{{ estimado.fob_usd }}</td></tr>
+            <tr><td>Subtotal con gastos (USD)</td><td class="text-end">{{ estimado.subtotal_usd }}</td></tr>
+            <tr><td>Arancel ({{ estimado.arancel_porcentaje }}%)</td><td class="text-end">{{ estimado.arancel_usd }}</td></tr>
+            <tr><td>IVA ({{ estimado.iva_porcentaje }}%)</td><td class="text-end">{{ estimado.iva_usd }}</td></tr>
+            <tr class="table-primary"><td class="fw-bold">Total estimado (USD)</td><td class="text-end fw-bold">{{ estimado.total_usd }}</td></tr>
+            {% if estimado.total_pyg %}<tr class="table-primary"><td class="fw-bold">Total estimado (PYG)</td><td class="text-end fw-bold">{{ estimado.total_pyg }}</td></tr>{% endif %}
+          </table>
+          {% for aviso in estimado.avisos %}<p class="small text-muted mb-1"><i class="bi bi-info-circle me-1"></i>{{ aviso }}</p>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

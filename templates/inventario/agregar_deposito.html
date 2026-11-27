@@ -84,12 +84,14 @@
                                     </div>
                                 </div>
                                 <div class="col-md-6">
+                                    {% if form.es_principal %}
                                     <div class="form-check form-switch">
                                         {{ form.es_principal }}
                                         <label class="form-check-label" for="{{ form.es_principal.id_for_label }}">Depósito principal</label>
                                     </div>
                                     <div class="form-text">Solo puede existir un depósito principal en el sistema.</div>
                                     {% for error in form.es_principal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                    {% endif %}
                                 </div>
                             </div>
 

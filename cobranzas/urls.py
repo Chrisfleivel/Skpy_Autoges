@@ -28,6 +28,11 @@ urlpatterns = [
     path('pedidos/<int:pedido_id>/preview-factura/', views.previsualizar_factura_cobranzas, name='previsualizar_factura_cobranzas'),
     path('pedidos/<int:pedido_id>/descargar-factura/', views.descargar_factura_cobranzas, name='descargar_factura_cobranzas'),
     path('pedidos/<int:pedido_id>/cobrar/', views.cobrar_pedido, name='cobrar_pedido'),
+    path(
+        'pedidos/<int:pedido_id>/comprobante-cobro/',
+        views.imprimir_comprobante_cobro,
+        name='imprimir_comprobante_cobro',
+    ),
     # Libro de facturas emitidas
     path('facturas/', views.lista_facturas, name='lista_facturas'),
     path('facturas/<int:factura_id>/', views.detalle_factura, name='detalle_factura'),

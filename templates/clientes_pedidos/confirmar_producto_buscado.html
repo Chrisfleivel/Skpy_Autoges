@@ -50,12 +50,62 @@
                 <p class="small">{{ producto.especificaciones }}</p>
               </div>
               {% endif %}
+              {% if producto.resumen_especificaciones %}
+              <div class="mt-2">
+                <p class="small text-muted mb-1">Características técnicas</p>
+                <p class="small">{{ producto.resumen_especificaciones }}</p>
+              </div>
+              {% endif %}
+              {% if producto.enlace %}
+              <div class="mt-2">
+                <p class="small text-muted mb-1">Enlace aportado por el cliente</p>
+                <p class="small mb-0" style="word-break: break-all;">
+                  <a href="{{ producto.enlace }}" target="_blank" rel="noopener noreferrer">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>{{ producto.enlace }}
+                  </a>
+                </p>
+              </div>
+              {% endif %}
             </div>
+
+            {% if producto.candidatos.exists %}
+            <div class="alert alert-light border mb-4">
+              <p class="small fw-semibold mb-2">Lista propuesta por el encargado ({{ producto.candidatos.count }})</p>
+              <ul class="small mb-2">
+                {% for candidato in producto.candidatos.all %}
+                <li>{{ candidato.vehiculo.nombre|default:'-' }} — {{ candidato.precio_unitario|default:'-' }} USD ({{ candidato.get_estado_display }})</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+            {% if pedido.estado == 'buscando' or pedido.estado == 'lista_propuesta_cliente' %}
+            <a href="{% url 'gestionar_candidatos' pedido.id producto.id %}" class="btn btn-outline-primary btn-sm mb-4">
+              <i class="bi bi-list-check me-1"></i>Gestionar lista de vehículos
+            </a>
+            {% endif %}
 
             <hr class="my-4">
 
             <h6 class="mb-3 fw-semibold text-primary">Seleccionar Producto Encontrado</h6>
             
+            {% if producto.tipo_producto == 'vehiculo' %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="id_vehiculo">Vehículo Encontrado</label>
+              <select name="vehiculo_id" id="id_vehiculo" class="form-select form-control" required>
+                <option value="">-- Selecciona un vehículo --</option>
+                {% for vehiculo in vehiculos %}
+                  <option value="{{ vehiculo.id }}"
+                    {% if seleccion.vehiculo.id == vehiculo.id %}selected{% endif %}>
+                    {{ vehiculo.nombre }}{% if vehiculo.modelo %} ({{ vehiculo.modelo }}){% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+              <small class="text-muted d-block mt-1">
+                <i class="bi bi-info-circle me-1"></i>
+                Selecciona el vehículo que mejor se adapte al producto buscado
+              </small>
+            </div>
+            {% else %}
             <div class="mb-3">
               <label class="form-label fw-semibold" for="id_repuesto">Repuesto Encontrado</label>
               <select name="repuesto_id" id="id_repuesto" class="form-select form-control" required>
@@ -63,7 +113,7 @@
                 {% for repuesto in repuestos %}
                   <option value="{{ repuesto.id }}" 
                     {% if seleccion.repuesto.id == repuesto.id %}selected{% endif %}>
-                    {{ repuesto.nombre }} - Gs. {{ repuesto.precio_base }}
+                    {{ repuesto.nombre }}
                   </option>
                 {% endfor %}
               </select>
@@ -72,9 +122,10 @@
                 Selecciona el repuesto que mejor se adapte al producto buscado
               </small>
             </div>
+            {% endif %}
 
             <div class="mb-3">
-              <label class="form-label fw-semibold" for="id_precio_unitario">Precio Unitario (Gs.)</label>
+              <label class="form-label fw-semibold" for="id_precio_unitario">Precio Unitario ({{ moneda_codigo }})</label>
               <input type="number" 
                      name="precio_unitario" 
                      id="id_precio_unitario" 
@@ -101,7 +152,7 @@
                 <p class="small text-muted mb-1">Precio Total</p>
                 <div class="card bg-primary bg-opacity-10 border-primary border p-3">
                   <h5 class="fw-bold text-primary mb-0" id="precio_total_display">
-                    Gs. {{ seleccion.precio_total|default:"0.00" }}
+                    {{ moneda_codigo }} {{ seleccion.precio_total|default:"0.00" }}
                   </h5>
                 </div>
               </div>
@@ -145,7 +196,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function actualizarPrecioTotal() {
     const precioUnitario = parseFloat(precioUnitarioInput.value) || 0;
     const precioTotal = precioUnitario * cantidad;
-    precioTotalDisplay.textContent = `Gs. ${precioTotal.toFixed(2)}`;
+    precioTotalDisplay.textContent = `{{ moneda_codigo }} ${precioTotal.toFixed(2)}`;
   }
 
   precioUnitarioInput.addEventListener('input', actualizarPrecioTotal);

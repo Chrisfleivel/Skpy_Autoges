@@ -28,6 +28,7 @@ from .facturacion import (
 )
 from .forms import AperturaCajaForm, CierreCajaForm
 from .models import Caja, Pago, AperturaCaja, CierreCaja
+from .services import obtener_ultimo_cobro, registrar_cobro_pedido
 
 
 @revisar_permiso('cobranzas.agregar_venta')
@@ -749,20 +750,44 @@ def _generar_factura_pdf_para_pedido(pedido):
 
 @revisar_permiso('cobranzas.facturar_contado_cobranzas')
 def facturar_contado_cobranzas(request, pedido_id):
-    """Emite la factura de un pedido al contado y genera su PDF."""
+    """Emite la factura de un pedido ya cobrado y genera su PDF."""
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     if request.method == 'POST':
-        try:
-            factura = emitir_factura(pedido, usuario=request.user)
-            messages.success(
+        if not pedido.pago_realizado:
+            messages.error(request, 'Cobre el pedido antes de emitir la factura.')
+        elif pedido.facturas_emitidas.exists():
+            messages.error(
                 request,
-                f'Factura {factura.numero_factura} emitida correctamente.'
+                'El pedido ya tiene la factura '
+                f'{pedido.facturas_emitidas.first().numero_factura}.',
             )
-        except ValidationError as exc:
-            messages.error(request, str(exc))
-        except Exception as exc:
-            messages.error(request, f'No se pudo emitir la factura: {exc}')
+        else:
+            try:
+                factura = emitir_factura(pedido, usuario=request.user)
+                messages.success(
+                    request,
+                    f'Factura {factura.numero_factura} emitida correctamente.',
+                )
+            except ValidationError as exc:
+                messages.error(request, str(exc))
+            except Exception as exc:
+                messages.error(request, f'No se pudo emitir la factura: {exc}')
     return redirect('detalle_pedido', pedido_id=pedido.id)
+
+
+@revisar_permiso('cobranzas.imprimir_comprobante_cobro')
+def imprimir_comprobante_cobro(request, pedido_id):
+    """Comprobante imprimible con el detalle del cobro del pedido."""
+    pedido = get_object_or_404(Pedido, pk=pedido_id)
+    cobro = obtener_ultimo_cobro(pedido)
+    if cobro is None:
+        raise Http404('No hay un cobro registrado para este pedido.')
+    return render(request, 'cobranzas/comprobante_cobro.html', {
+        'pedido': pedido,
+        'cobro': cobro,
+        'factura': _factura_del_pedido(pedido),
+        'empresa': Empresa.get_empresa_activa(),
+    })
 
 
 @revisar_permiso('cobranzas.descargar_factura_cobranzas')
@@ -972,11 +997,37 @@ def confirmar_pago_cobranzas(request, pedido_id):
     return redirect('lista_pedidos_cobranzas')
 
 
+def _lineas_cobro_desde_post(post_data, pedido):
+    """Lee las líneas del formulario, con compatibilidad para el envío antiguo."""
+    metodos = [metodo for metodo in post_data.getlist('metodo_pago[]') if metodo]
+    if metodos:
+        montos = post_data.getlist('monto[]')
+        recibidos = post_data.getlist('monto_recibido[]')
+        lineas = []
+        for indice, metodo in enumerate(metodos):
+            monto = montos[indice] if indice < len(montos) else pedido.monto_total
+            recibido = recibidos[indice] if indice < len(recibidos) else monto
+            lineas.append({
+                'metodo_pago': metodo,
+                'monto': monto,
+                'monto_recibido': recibido,
+            })
+        return lineas
+
+    metodo = post_data.get('metodo_pago')
+    recibido = post_data.get('monto_recibido')
+    if metodo is None and recibido is None and post_data.get('monto') is None:
+        return []
+    return [{
+        'metodo_pago': metodo or 'Efectivo',
+        'monto': pedido.monto_total,
+        'monto_recibido': recibido if recibido not in (None, '') else pedido.monto_total,
+    }]
+
+
 @revisar_permisos_roles(['cobranzas.cobrar_pedido', 'cobranzas.panel_caja'])
 def cobrar_pedido(request, pedido_id):
-    """Registra el cobro a cliente vinculando el pago a la caja abierta del empleado autenticado."""
-    from decimal import Decimal, ROUND_HALF_UP
-
+    """Registra el cobro a cliente, permitiendo varios métodos de pago."""
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     error = None
     denominaciones = getattr(settings, 'DENOMINACIONES_MONEDA', ['100', '50', '20', '10', '5', '1', '0.5', '0.1'])
@@ -993,47 +1044,45 @@ def cobrar_pedido(request, pedido_id):
     if caja_id:
         caja_seleccionada = cajas_abiertas.filter(pk=caja_id).first()
 
-    if not empleado:
-        error = 'No hay un empleado asociado a este usuario para registrar el cobro.'
-
+    total = str(pedido.monto_total or '0')
     if request.method == 'POST':
-        monto_recibido_raw = request.POST.get('monto_recibido')
-        metodo_pago = request.POST.get('metodo_pago', 'Efectivo')
-        caja_id = request.POST.get('caja')
-        sucursal_id = request.POST.get('sucursal')
-        sucursal = Sucursal.objects.filter(pk=sucursal_id).first() if sucursal_id else None
-        caja_seleccionada = Caja.objects.filter(pk=caja_id, estado='abierta').select_related('sucursal').first() if caja_id else None
+        lineas = _lineas_cobro_desde_post(request.POST, pedido)
+        sucursal = Sucursal.objects.filter(pk=request.POST.get('sucursal')).first()
+        caja_seleccionada = Caja.objects.filter(
+            pk=request.POST.get('caja'), estado='abierta',
+        ).select_related('sucursal').first()
+        cajas_disponibles = cajas_abiertas.filter(sucursal=sucursal) if sucursal else cajas_abiertas
 
         if not caja_seleccionada:
             error = 'Debe seleccionar una caja abierta para registrar el cobro.'
         elif not empleado:
-            error = 'No existe empleado asociado al usuario.'
+            error = 'No hay un empleado asociado a este usuario para registrar el cobro.'
         else:
             try:
-                monto_recibido = Decimal(monto_recibido_raw or '0').quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-                total = Decimal(pedido.monto_total).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-                if monto_recibido < total:
-                    error = 'El monto recibido es insuficiente.'
-                else:
-                    vuelto = (monto_recibido - total).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-                    pedido.confirmar_pago()
-                    Pago.objects.create(
-                        tipo_pago='pedido',
-                        pedido=pedido,
-                        sucursal=caja_seleccionada.sucursal,
-                        caja=caja_seleccionada,
-                        empleado=empleado,
-                        monto=total,
-                        monto_recibido=monto_recibido,
-                        vuelto=vuelto,
-                        metodo_pago=metodo_pago,
-                        estado='confirmado',
-                        observaciones=f'Recibido: {monto_recibido} | Vuelto: {vuelto} | Caja: {caja_seleccionada.nombre}',
-                    )
-                    messages.success(request, f'Cobro registrado en {caja_seleccionada.nombre} - {caja_seleccionada.sucursal}.')
-                    return redirect('lista_pedidos_cobranzas')
-            except Exception:
+                resultado = registrar_cobro_pedido(
+                    pedido=pedido,
+                    caja=caja_seleccionada,
+                    sucursal=sucursal or caja_seleccionada.sucursal,
+                    empleado=empleado,
+                    lineas=lineas,
+                    observaciones=f'Caja: {caja_seleccionada.nombre}',
+                )
+                messages.success(
+                    request,
+                    f'Cobro registrado en {caja_seleccionada.nombre} - '
+                    f'{caja_seleccionada.sucursal}. Vuelto: Gs. {resultado["vuelto"]}.',
+                )
+                return redirect('detalle_pedido', pedido_id=pedido.id)
+            except ValidationError as exc:
+                error = str(exc)
+            except (ArithmeticError, TypeError, ValueError):
                 error = 'Valor de monto inválido.'
+    else:
+        lineas = [{
+            'metodo_pago': metodo_pago_default,
+            'monto': total,
+            'monto_recibido': total,
+        }]
 
     context = {
         'pedido': pedido,
@@ -1041,6 +1090,8 @@ def cobrar_pedido(request, pedido_id):
         'error': error,
         'denominaciones': denominaciones,
         'metodo_pago': metodo_pago_default,
+        'lineas': lineas,
+        'total_pedido': total,
         'empleado': empleado,
         'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
         'cajas': cajas_disponibles if sucursal else cajas_abiertas,

@@ -509,8 +509,13 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'nombre': 'Editar Moneda',
             'descripcion': 'Permite editar los datos de monedas existentes.',
             'sector': 'Configuraciones Maestras'
-        }
-        ,
+        },
+        {
+            'codename': 'configuraciones_maestras.detalle_moneda',
+            'nombre': 'Ver detalle de moneda',
+            'descripcion': 'Permite ver el detalle de una moneda.',
+            'sector': 'Configuraciones Maestras'
+        },
         {
             'codename': 'configuraciones_maestras.detallar_moneda',
             'nombre': 'Detalle de Moneda',

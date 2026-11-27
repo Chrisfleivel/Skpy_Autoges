@@ -42,10 +42,17 @@ urlpatterns = [
          views.confirmar_producto_buscado, name='confirmar_producto_buscado'),
     path('pedidos/<int:pedido_id>/productos/<int:producto_buscado_id>/imprimir/', 
          views.imprimir_producto_buscado, name='imprimir_producto_buscado'),
+    path('pedidos/<int:pedido_id>/productos/<int:producto_buscado_id>/candidatos/',
+         views.gestionar_candidatos, name='gestionar_candidatos'),
+    path('pedidos/<int:pedido_id>/lista_vehiculos/',
+         views.resumen_lista_vehiculos, name='resumen_lista_vehiculos'),
+    path('pedidos/<int:pedido_id>/cotizar_estimado/', views.cotizar_estimado, name='cotizar_estimado'),
     path('pedidos/<int:pedido_id>/enviar_precio/', views.enviar_precio_cliente, name='enviar_precio_cliente'),
     path('pedidos/<int:pedido_id>/confirmar_precio/', views.confirmar_precio_cliente, name='confirmar_precio_cliente'),
     
     path('pedidos/agregar/', views.agregar_pedido, name='agregar_pedido'),
+    path('pedidos/venta/nueva/', views.crear_pedido_venta, name='crear_pedido_venta'),
+    path('pedidos/<int:pedido_id>/cliente/asignar/', views.asignar_cliente_pedido, name='asignar_cliente_pedido'),
     path('pedidos/abastecimiento/', views.realizar_pedido_abastecimiento_general, name='realizar_pedido_abastecimiento'),
     path('repuestos/<int:repuesto_id>/abastecer/', views.crear_pedido_abastecimiento, name='crear_pedido_abastecimiento'),
     path('pedidos/búsqueda/', views.realizar_pedido_busqueda_general, name='realizar_pedido_busqueda_general'),
@@ -54,6 +61,7 @@ urlpatterns = [
     path('api/repuesto/<int:repuesto_id>/precio/', views.obtener_precio_repuesto, name='obtener_precio_repuesto'),
     path('api/vehiculo/<int:vehiculo_id>/precio/', views.obtener_precio_vehiculo, name='obtener_precio_vehiculo'),
     path('api/productos/buscar/', views.buscar_productos_api, name='buscar_productos_api'),
+    path('api/vehiculos/recomendar/', views.recomendar_vehiculos_api, name='recomendar_vehiculos_api'),
 
     # Informes de pedidos
     path('reportes/pedidos_pendientes/', views.reporte_pedidos_pendientes, name='reporte_pedidos_pendientes'),

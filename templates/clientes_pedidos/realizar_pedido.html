@@ -12,7 +12,7 @@
           <div>
             <h5 class="mb-0 fw-bold">Registrar Pedido</h5>
             <p class="text-muted mb-0">
-              Cliente: <strong>{{ cliente.nombre }} {{ cliente.apellidos }}</strong>
+              Cliente: <strong>{% if cliente.es_sin_nombre %}SIN NOMBRE{% else %}{{ cliente.nombre }} {{ cliente.apellidos }}{% endif %}</strong>
               {% if tipo_label %}
                 <span class="badge bg-info bg-opacity-10 text-info ms-2">{{ tipo_label }}</span>
               {% endif %}
@@ -34,6 +34,23 @@
           <div class="card-body">
             <h6 class="mb-3 fw-semibold text-primary">Información del Pedido</h6>
             <div class="row g-3 mb-4">
+              {% if es_venta_rapida %}
+              <div class="col-md-6">
+                <label class="form-label fw-semibold" for="venta_tipo">Tipo de venta</label>
+                <select name="venta_tipo" id="venta_tipo" class="form-select">
+                  <option value="repuesto" {% if venta_tipo != 'vehiculo' %}selected{% endif %}>Repuesto</option>
+                  <option value="vehiculo" {% if venta_tipo == 'vehiculo' %}selected{% endif %}>Vehículo</option>
+                </select>
+                <div class="form-text">Repuesto queda pendiente de cobro; vehículo queda pendiente de aprobación.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Cliente</label>
+                <div class="form-control-plaintext">
+                  <span class="badge bg-secondary">SIN NOMBRE</span>
+                  <div class="form-text mt-1">Se puede asignar o registrar el cliente real luego desde el pedido, antes de facturar.</div>
+                </div>
+              </div>
+              {% endif %}
               <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ pedido_form.observaciones.id_for_label }}">Observaciones</label>
                 {{ pedido_form.observaciones }}
@@ -154,6 +171,9 @@
                           <button type="button" class="btn btn-outline-secondary btn-sm mt-2 w-100 buscar-producto-btn" data-tipo="vehiculo" data-bs-toggle="modal" data-bs-target="#producto-modal">
                             <i class="bi bi-search me-1"></i>Buscar vehículo
                           </button>
+                          <button type="button" class="btn btn-outline-info btn-sm mt-2 w-100 abrir-especificaciones-btn" data-bs-toggle="modal" data-bs-target="#especificaciones-modal">
+                            <i class="bi bi-list-check me-1"></i>No sé el modelo: describir por especificaciones
+                          </button>
                           {% if form.vehiculo.errors %}
                           <div class="text-danger small mt-1">{{ form.vehiculo.errors|join:', ' }}</div>
                           {% endif %}
@@ -172,11 +192,65 @@
                         </div>
                       </div>
                       <div class="col-md-12">
+                        <label class="form-label fw-semibold" for="{{ form.enlace.id_for_label }}">
+                          <i class="bi bi-link-45deg me-1"></i>Enlace del vehículo o repuesto
+                        </label>
+                        {{ form.enlace }}
+                        <small class="form-text text-muted">Pegá el enlace del anuncio, catálogo o cotización para que el encargado lo investigue y negocie. Solo se aceptan direcciones http:// o https://.</small>
+                        {% if form.enlace.errors %}
+                        <div class="text-danger small mt-1">{{ form.enlace.errors|join:', ' }}</div>
+                        {% endif %}
+                      </div>
+                      <div class="col-md-12">
                         <label class="form-label fw-semibold" for="{{ form.especificaciones.id_for_label }}">Especificaciones Adicionales</label>
                         {{ form.especificaciones }}
                         {% if form.especificaciones.errors %}
                         <div class="text-danger small mt-1">{{ form.especificaciones.errors|join:', ' }}</div>
                         {% endif %}
+                      </div>
+                      <div class="col-md-12">
+                        <details class="border rounded-3 p-3 bg-white">
+                          <summary class="fw-semibold text-primary">Características técnicas del vehículo buscado</summary>
+                          <div class="row g-3 mt-1">
+                            <div class="col-md-3">
+                              <label class="form-label small fw-semibold" for="{{ form.marca_vehiculo.id_for_label }}">Marca (catálogo)</label>
+                              {{ form.marca_vehiculo }}
+                            </div>
+                            <div class="col-md-2">
+                              <label class="form-label small fw-semibold" for="{{ form.anio_desde.id_for_label }}">Año desde</label>
+                              {{ form.anio_desde }}
+                              {% if form.anio_desde.errors %}<div class="text-danger small">{{ form.anio_desde.errors|join:', ' }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-2">
+                              <label class="form-label small fw-semibold" for="{{ form.anio_hasta.id_for_label }}">Año hasta</label>
+                              {{ form.anio_hasta }}
+                              {% if form.anio_hasta.errors %}<div class="text-danger small">{{ form.anio_hasta.errors|join:', ' }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-2">
+                              <label class="form-label small fw-semibold" for="{{ form.combustible.id_for_label }}">Combustible</label>
+                              {{ form.combustible }}
+                            </div>
+                            <div class="col-md-3">
+                              <label class="form-label small fw-semibold" for="{{ form.transmision.id_for_label }}">Transmisión</label>
+                              {{ form.transmision }}
+                            </div>
+                            <div class="col-md-2">
+                              <label class="form-label small fw-semibold" for="{{ form.cilindrada_desde.id_for_label }}">Cilindrada desde (cc)</label>
+                              {{ form.cilindrada_desde }}
+                              {% if form.cilindrada_desde.errors %}<div class="text-danger small">{{ form.cilindrada_desde.errors|join:', ' }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-2">
+                              <label class="form-label small fw-semibold" for="{{ form.cilindrada_hasta.id_for_label }}">Cilindrada hasta (cc)</label>
+                              {{ form.cilindrada_hasta }}
+                              {% if form.cilindrada_hasta.errors %}<div class="text-danger small">{{ form.cilindrada_hasta.errors|join:', ' }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-3">
+                              <label class="form-label small fw-semibold" for="{{ form.volante_derecha.id_for_label }}">Volante</label>
+                              {{ form.volante_derecha }}
+                            </div>
+                          </div>
+                          <p class="text-muted small mb-0 mt-2">Estas características se guardan con el pedido para que el encargado en Corea proponga una lista de vehículos.</p>
+                        </details>
                       </div>
                     </div>
                   {% else %}
@@ -301,8 +375,28 @@
           <div class="div-repuesto" style="display:none;">__REPUESTO__</div>
         </div>
         <div class="col-md-12">
+          <label class="form-label fw-semibold"><i class="bi bi-link-45deg me-1"></i>Enlace del vehículo o repuesto</label>
+          __ENLACE__
+          <small class="form-text text-muted">Pegá el enlace del anuncio, catálogo o cotización para que el encargado lo investigue y negocie. Solo http:// o https://.</small>
+        </div>
+        <div class="col-md-12">
           <label class="form-label fw-semibold">Especificaciones Adicionales</label>
           __ESPECIFICACIONES__
+        </div>
+        <div class="col-md-12">
+          <details class="border rounded-3 p-3 bg-white">
+            <summary class="fw-semibold text-primary">Características técnicas del vehículo buscado</summary>
+            <div class="row g-3 mt-1">
+              <div class="col-md-3"><label class="form-label small fw-semibold">Marca (catálogo)</label>__MARCA_TECNICA__</div>
+              <div class="col-md-2"><label class="form-label small fw-semibold">Año desde</label>__ANIO_DESDE__</div>
+              <div class="col-md-2"><label class="form-label small fw-semibold">Año hasta</label>__ANIO_HASTA__</div>
+              <div class="col-md-2"><label class="form-label small fw-semibold">Combustible</label>__COMBUSTIBLE__</div>
+              <div class="col-md-3"><label class="form-label small fw-semibold">Transmisión</label>__TRANSMISION__</div>
+              <div class="col-md-2"><label class="form-label small fw-semibold">Cilindrada desde (cc)</label>__CILINDRADA_DESDE__</div>
+              <div class="col-md-2"><label class="form-label small fw-semibold">Cilindrada hasta (cc)</label>__CILINDRADA_HASTA__</div>
+              <div class="col-md-3"><label class="form-label small fw-semibold">Volante</label>__VOLANTE_DERECHA__</div>
+            </div>
+          </details>
         </div>
       </div>
     {% else %}
@@ -378,6 +472,65 @@
   </div>
 </div>
 
+{% if es_busqueda %}
+<div class="modal fade" id="especificaciones-modal" tabindex="-1" aria-labelledby="especificacionesModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="especificacionesModalLabel">Describir vehículo por especificaciones</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small">Si el cliente no sabe el modelo, indique las características. El encargado en Corea usará estos datos para proponer una lista de vehículos.</p>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="spec-marca">Marca</label>
+            <select id="spec-marca" class="form-select"><option value="">Indiferente</option>{% for m in marcas %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold" for="spec-anio-desde">Año desde</label>
+            <input type="number" id="spec-anio-desde" class="form-control" min="1900" placeholder="2018">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold" for="spec-anio-hasta">Año hasta</label>
+            <input type="number" id="spec-anio-hasta" class="form-control" min="1900" placeholder="2024">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="spec-combustible">Combustible</label>
+            <select id="spec-combustible" class="form-select"><option value="">Indiferente</option><option value="nafta">Nafta</option><option value="diesel">Diésel</option><option value="electrico">Eléctrico</option><option value="hibrido">Híbrido</option><option value="otro">Otro</option></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="spec-transmision">Transmisión</label>
+            <select id="spec-transmision" class="form-select"><option value="">Indiferente</option>{% for t in transmisiones %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold" for="spec-cilindrada-desde">Cc. desde</label>
+            <input type="number" id="spec-cilindrada-desde" class="form-control" min="1" placeholder="1500">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold" for="spec-cilindrada-hasta">Cc. hasta</label>
+            <input type="number" id="spec-cilindrada-hasta" class="form-control" min="1" placeholder="2500">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="spec-volante">Volante</label>
+            <select id="spec-volante" class="form-select"><option value="">Indiferente</option><option value="si">Derecha</option><option value="no">Izquierda</option></select>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" id="spec-buscar" class="btn btn-primary"><i class="bi bi-search me-1"></i>Buscar coincidencias</button>
+          <button type="button" id="spec-aplicar" class="btn btn-outline-success"><i class="bi bi-check2 me-1"></i>Aplicar características</button>
+        </div>
+        <div id="spec-aviso" class="alert alert-light mt-3 d-none"></div>
+        <div id="spec-resultados" class="list-group mt-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   const addItemButton = document.getElementById('agregar-item');
@@ -394,10 +547,14 @@ document.addEventListener('DOMContentLoaded', function() {
   const repuestoResults = document.getElementById('repuesto-results');
   let productoSelectorTarget = null;
   let productoTipoActivo = 'vehiculo';
+  let especificacionesTargetForm = null;
 
   function getVehiculosSelect(index) {
     const options = '{% for v in vehiculos %}<option value="{{ v.id }}">{{ v.nombre }} ({{ v.modelo }})</option>{% endfor %}';
-    return `<div class="d-flex flex-column gap-2"><select name="${formsetPrefix}-${index}-vehiculo" class="form-select"><option value="">--- Seleccionar ---</option>${options}</select><button type="button" class="btn btn-outline-secondary btn-sm buscar-producto-btn" data-tipo="vehiculo" data-bs-toggle="modal" data-bs-target="#producto-modal"><i class="bi bi-search me-1"></i>Buscar vehículo</button></div>`;
+    const botonEspecificaciones = esBusqueda
+      ? '<button type="button" class="btn btn-outline-info btn-sm abrir-especificaciones-btn" data-bs-toggle="modal" data-bs-target="#especificaciones-modal"><i class="bi bi-list-check me-1"></i>No sé el modelo: describir por especificaciones</button>'
+      : '';
+    return `<div class="d-flex flex-column gap-2"><select name="${formsetPrefix}-${index}-vehiculo" class="form-select"><option value="">--- Seleccionar ---</option>${options}</select><button type="button" class="btn btn-outline-secondary btn-sm buscar-producto-btn" data-tipo="vehiculo" data-bs-toggle="modal" data-bs-target="#producto-modal"><i class="bi bi-search me-1"></i>Buscar vehículo</button>${botonEspecificaciones}</div>`;
   }
 
   function getRepuestosSelect(index) {
@@ -411,7 +568,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     if (esBusqueda) {
       // Reemplazar placeholders para ProductoBuscado
-      newFormHtml = newFormHtml.replace(/__DESCRIPCION__/g, `<textarea name="${formsetPrefix}-${newIndex}-descripcion" class="form-control" rows="2" required></textarea>`);
+      newFormHtml = newFormHtml.replace(/__DESCRIPCION__/g, `<textarea name="${formsetPrefix}-${newIndex}-descripcion" class="form-control" rows="2"></textarea>`);
+      newFormHtml = newFormHtml.replace(/__ENLACE__/g, `<input type="url" name="${formsetPrefix}-${newIndex}-enlace" class="form-control" placeholder="https://ejemplo.com/vehiculo-o-repuesto">`);
       newFormHtml = newFormHtml.replace(/__TIPO_PRODUCTO__/g, `<select name="${formsetPrefix}-${newIndex}-tipo_producto" class="form-select tipo-item-select"><option value="vehiculo">Vehículo</option><option value="repuesto">Repuesto</option></select>`);
       newFormHtml = newFormHtml.replace(/__VEHICULO__/g, getVehiculosSelect(newIndex));
       newFormHtml = newFormHtml.replace(/__REPUESTO__/g, getRepuestosSelect(newIndex));
@@ -419,6 +577,19 @@ document.addEventListener('DOMContentLoaded', function() {
       newFormHtml = newFormHtml.replace(/__MODELO__/g, `<input type="text" name="${formsetPrefix}-${newIndex}-modelo" class="form-control">`);
       newFormHtml = newFormHtml.replace(/__CANTIDAD__/g, `<input type="number" name="${formsetPrefix}-${newIndex}-cantidad" class="form-control" value="1" min="1" required>`);
       newFormHtml = newFormHtml.replace(/__ESPECIFICACIONES__/g, `<textarea name="${formsetPrefix}-${newIndex}-especificaciones" class="form-control" rows="2"></textarea>`);
+
+      const marcasOptions = '{% for m in marcas %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}';
+      const transmisionesOptions = '{% for t in transmisiones %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}';
+      const combustibleOptions = '<option value="">--- Seleccionar ---</option><option value="nafta">Nafta</option><option value="diesel">Diésel</option><option value="electrico">Eléctrico</option><option value="hibrido">Híbrido</option><option value="otro">Otro</option>';
+      const volanteOptions = '<option value="">Indiferente</option><option value="si">Volante a la derecha</option><option value="no">Volante a la izquierda</option>';
+      newFormHtml = newFormHtml.replace(/__MARCA_TECNICA__/g, `<select name="${formsetPrefix}-${newIndex}-marca_vehiculo" class="form-select"><option value="">--- Seleccionar ---</option>${marcasOptions}</select>`);
+      newFormHtml = newFormHtml.replace(/__ANIO_DESDE__/g, `<input type="number" name="${formsetPrefix}-${newIndex}-anio_desde" class="form-control" min="1900">`);
+      newFormHtml = newFormHtml.replace(/__ANIO_HASTA__/g, `<input type="number" name="${formsetPrefix}-${newIndex}-anio_hasta" class="form-control" min="1900">`);
+      newFormHtml = newFormHtml.replace(/__COMBUSTIBLE__/g, `<select name="${formsetPrefix}-${newIndex}-combustible" class="form-select">${combustibleOptions}</select>`);
+      newFormHtml = newFormHtml.replace(/__TRANSMISION__/g, `<select name="${formsetPrefix}-${newIndex}-transmision" class="form-select"><option value="">--- Seleccionar ---</option>${transmisionesOptions}</select>`);
+      newFormHtml = newFormHtml.replace(/__CILINDRADA_DESDE__/g, `<input type="number" name="${formsetPrefix}-${newIndex}-cilindrada_desde" class="form-control" min="1">`);
+      newFormHtml = newFormHtml.replace(/__CILINDRADA_HASTA__/g, `<input type="number" name="${formsetPrefix}-${newIndex}-cilindrada_hasta" class="form-control" min="1">`);
+      newFormHtml = newFormHtml.replace(/__VOLANTE_DERECHA__/g, `<select name="${formsetPrefix}-${newIndex}-volante_derecha" class="form-select">${volanteOptions}</select>`);
     } else {
       // Reemplazar placeholders para ItemPedido
       const tipoSelect = `<select name="${formsetPrefix}-${newIndex}-tipo_producto" class="form-select"><option value="vehiculo">Vehículo</option><option value="repuesto">Repuesto</option></select>`;
@@ -594,6 +765,157 @@ document.addEventListener('DOMContentLoaded', function() {
     container.appendChild(fragment);
   }
 
+  function valorEspecificacion(id) {
+    const elemento = document.getElementById(id);
+    return elemento ? (elemento.value || '') : '';
+  }
+
+  function textoEspecificacion(id) {
+    const elemento = document.getElementById(id);
+    if (!elemento || !elemento.selectedOptions.length) {
+      return '';
+    }
+    return elemento.selectedOptions[0].textContent.trim();
+  }
+
+  function resumenEspecificaciones() {
+    const partes = [];
+    const marca = textoEspecificacion('spec-marca');
+    const anioDesde = valorEspecificacion('spec-anio-desde');
+    const anioHasta = valorEspecificacion('spec-anio-hasta');
+    const combustible = textoEspecificacion('spec-combustible');
+    const transmision = textoEspecificacion('spec-transmision');
+    const cilDesde = valorEspecificacion('spec-cilindrada-desde');
+    const cilHasta = valorEspecificacion('spec-cilindrada-hasta');
+    const volante = valorEspecificacion('spec-volante');
+    if (marca && marca !== 'Indiferente') partes.push(`Marca ${marca}`);
+    if (anioDesde || anioHasta) {
+      partes.push(anioDesde && anioHasta && anioDesde !== anioHasta
+        ? `Año ${anioDesde}-${anioHasta}` : `Año ${anioDesde || anioHasta}`);
+    }
+    if (combustible && combustible !== 'Indiferente') partes.push(`Combustible ${combustible}`);
+    if (transmision && transmision !== 'Indiferente') partes.push(`Transmisión ${transmision}`);
+    if (cilDesde || cilHasta) {
+      const desde = cilDesde || cilHasta;
+      const hasta = cilHasta || cilDesde;
+      partes.push(desde !== hasta ? `Cilindrada ${desde}-${hasta} cc` : `Cilindrada ${desde} cc`);
+    }
+    if (volante === 'si') partes.push('Volante a la derecha');
+    if (volante === 'no') partes.push('Volante a la izquierda');
+    return partes.join('; ');
+  }
+
+  function aplicarEspecificaciones() {
+    if (!especificacionesTargetForm) {
+      return;
+    }
+    const form = especificacionesTargetForm;
+    const datos = {
+      'marca_vehiculo': valorEspecificacion('spec-marca'),
+      'anio_desde': valorEspecificacion('spec-anio-desde'),
+      'anio_hasta': valorEspecificacion('spec-anio-hasta'),
+      'combustible': valorEspecificacion('spec-combustible'),
+      'transmision': valorEspecificacion('spec-transmision'),
+      'cilindrada_desde': valorEspecificacion('spec-cilindrada-desde'),
+      'cilindrada_hasta': valorEspecificacion('spec-cilindrada-hasta'),
+      'volante_derecha': valorEspecificacion('spec-volante'),
+    };
+    Object.entries(datos).forEach(([campo, valor]) => {
+      const campoForm = form.querySelector(`[name$="-${campo}"]`);
+      if (campoForm) {
+        campoForm.value = valor;
+      }
+    });
+    const tipoSelect = form.querySelector('select[name$="-tipo_producto"]');
+    if (tipoSelect) {
+      tipoSelect.value = 'vehiculo';
+      tipoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const repuestoSelect = form.querySelector('select[name$="-repuesto"]');
+    if (repuestoSelect) {
+      repuestoSelect.value = '';
+    }
+    const resumen = resumenEspecificaciones();
+    const campoEspecificaciones = form.querySelector('[name$="-especificaciones"]');
+    if (campoEspecificaciones && resumen) {
+      campoEspecificaciones.value = resumen;
+    }
+    const campoDescripcion = form.querySelector('[name$="-descripcion"]');
+    if (campoDescripcion && !campoDescripcion.value.trim() && resumen) {
+      campoDescripcion.value = `Vehículo buscado por especificaciones: ${resumen}`;
+    }
+    const modal = bootstrap.Modal.getInstance(document.getElementById('especificaciones-modal'));
+    if (modal) {
+      modal.hide();
+    }
+  }
+
+  function buscarEspecificaciones() {
+    const contenedor = document.getElementById('spec-resultados');
+    const aviso = document.getElementById('spec-aviso');
+    if (!contenedor || !aviso) {
+      return;
+    }
+    contenedor.innerHTML = '';
+    aviso.classList.add('d-none');
+    const parametros = new URLSearchParams({ 'pedido_tipo': '{{ tipo }}' });
+    const campos = {
+      'marca_vehiculo': 'spec-marca',
+      'anio_desde': 'spec-anio-desde',
+      'anio_hasta': 'spec-anio-hasta',
+      'combustible': 'spec-combustible',
+      'transmision': 'spec-transmision',
+      'cilindrada_desde': 'spec-cilindrada-desde',
+      'cilindrada_hasta': 'spec-cilindrada-hasta',
+      'volante_derecha': 'spec-volante',
+    };
+    Object.entries(campos).forEach(([clave, id]) => {
+      const valor = valorEspecificacion(id);
+      if (valor) {
+        parametros.append(clave, valor);
+      }
+    });
+
+    fetch(`/clientes_pedidos/api/vehiculos/recomendar/?${parametros.toString()}`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.aviso) {
+          aviso.textContent = data.aviso;
+          aviso.classList.remove('d-none');
+        }
+        (data.results || []).forEach(item => {
+          const boton = document.createElement('button');
+          boton.type = 'button';
+          boton.className = 'list-group-item list-group-item-action';
+          const titulo = document.createElement('div');
+          titulo.className = 'fw-semibold';
+          titulo.textContent = `${item.nombre}${item.anio ? ' · ' + item.anio : ''}`;
+          const detalle = document.createElement('div');
+          detalle.className = 'small text-muted';
+          detalle.textContent = `${item.marca || ''} ${item.modelo || ''} ${item.codigo || ''}`.trim();
+          const origen = document.createElement('span');
+          origen.className = 'badge bg-light text-dark';
+          origen.textContent = item.origen === 'encontrado' ? 'Encontrado' : 'Disponible';
+          boton.append(titulo, detalle, origen);
+          boton.addEventListener('click', function() {
+            if (especificacionesTargetForm) {
+              const vehiculoSelect = especificacionesTargetForm.querySelector('select[name$="-vehiculo"]');
+              if (vehiculoSelect) {
+                vehiculoSelect.value = item.id;
+              }
+            }
+            aplicarEspecificaciones();
+          });
+          contenedor.appendChild(boton);
+        });
+      })
+      .catch(error => {
+        console.error('Error al recomendar vehículos:', error);
+        aviso.textContent = 'No se pudieron cargar las recomendaciones.';
+        aviso.classList.remove('d-none');
+      });
+  }
+
   function buscarProductos() {
     const query = productoSearchInput.value.trim();
     const tipo = productoTipoActivo;
@@ -638,6 +960,49 @@ document.addEventListener('DOMContentLoaded', function() {
     productoSearchInput.value = '';
     renderSearchResults(productoTipoActivo, []);
   });
+
+  document.addEventListener('click', function(event) {
+    const button = event.target.closest('.abrir-especificaciones-btn');
+    if (!button) {
+      return;
+    }
+    const form = button.closest('.item-form');
+    especificacionesTargetForm = form;
+    const campos = {
+      'spec-marca': 'marca_vehiculo',
+      'spec-anio-desde': 'anio_desde',
+      'spec-anio-hasta': 'anio_hasta',
+      'spec-combustible': 'combustible',
+      'spec-transmision': 'transmision',
+      'spec-cilindrada-desde': 'cilindrada_desde',
+      'spec-cilindrada-hasta': 'cilindrada_hasta',
+      'spec-volante': 'volante_derecha',
+    };
+    Object.entries(campos).forEach(([id, campo]) => {
+      const destino = document.getElementById(id);
+      const origen = form ? form.querySelector(`[name$="-${campo}"]`) : null;
+      if (destino && origen) {
+        destino.value = origen.value || '';
+      }
+    });
+    const resultados = document.getElementById('spec-resultados');
+    const aviso = document.getElementById('spec-aviso');
+    if (resultados) {
+      resultados.innerHTML = '';
+    }
+    if (aviso) {
+      aviso.classList.add('d-none');
+    }
+  });
+
+  const specBuscar = document.getElementById('spec-buscar');
+  const specAplicar = document.getElementById('spec-aplicar');
+  if (specBuscar) {
+    specBuscar.addEventListener('click', buscarEspecificaciones);
+  }
+  if (specAplicar) {
+    specAplicar.addEventListener('click', aplicarEspecificaciones);
+  }
 
   if (productoSearchButton) {
     productoSearchButton.addEventListener('click', buscarProductos);

@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Cliente del pedido #{{ pedido.id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-xl-9">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+          <div>
+            <h5 class="mb-0 fw-bold">Cliente del pedido #{{ pedido.id }}</h5>
+            <p class="text-muted mb-0">
+              Actual: <strong>{% if pedido.cliente.es_sin_nombre %}Sin nombre{% else %}{{ pedido.cliente }}{% endif %}</strong>
+            </p>
+          </div>
+          <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Volver al pedido
+          </a>
+        </div>
+
+        <div class="card-body">
+          {% if ya_facturado %}
+            <div class="alert alert-warning">
+              Este pedido ya tiene una factura emitida. No se puede cambiar el cliente; para corregir el receptor hay que anular la factura y emitir una nueva.
+            </div>
+          {% else %}
+
+          <!-- Asignar cliente existente -->
+          <div class="card bg-light border-0 p-3 mb-4">
+            <h6 class="fw-bold mb-3">Asignar cliente registrado</h6>
+            <form method="get" class="row g-2 mb-3">
+              <div class="col-md-6">
+                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Buscar por nombre, razón social, RUC o documento">
+              </div>
+              <div class="col-md-3">
+                <button type="submit" class="btn btn-outline-primary w-100">Buscar</button>
+              </div>
+              <div class="col-md-3">
+                <a href="{% url 'asignar_cliente_pedido' pedido.id %}" class="btn btn-outline-secondary w-100">Limpiar</a>
+              </div>
+            </form>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="asignar">
+              <div class="d-flex gap-2">
+                <select name="cliente" class="form-select" required>
+                  <option value="">Seleccione un cliente…</option>
+                  {% for c in clientes %}
+                    <option value="{{ c.id }}">{{ c }}</option>
+                  {% empty %}
+                    <option value="" disabled>No hay clientes registrados</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary">Asignar</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Registrar cliente nuevo -->
+          <div class="card border-0 border-top p-3">
+            <h6 class="fw-bold mb-3">Registrar cliente nuevo y asignar</h6>
+            <form method="post" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="crear">
+              {% if form_cliente.non_field_errors %}
+                <div class="alert alert-danger">{{ form_cliente.non_field_errors }}</div>
+              {% endif %}
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.tipo_persona.id_for_label }}">Tipo de Persona</label>
+                  {{ form_cliente.tipo_persona }}
+                  {% if form_cliente.tipo_persona.errors %}<div class="text-danger small mt-1">{{ form_cliente.tipo_persona.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <div class="form-check mt-2">
+                    {{ form_cliente.estado }}
+                    <label class="form-check-label" for="{{ form_cliente.estado.id_for_label }}">{{ form_cliente.estado.label }}</label>
+                  </div>
+                  {% if form_cliente.estado.errors %}<div class="text-danger small mt-1">{{ form_cliente.estado.errors|join:', ' }}</div>{% endif %}
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.documento_identidad.id_for_label }}">Documento de Identidad</label>
+                  {{ form_cliente.documento_identidad }}
+                  {% if form_cliente.documento_identidad.errors %}<div class="text-danger small mt-1">{{ form_cliente.documento_identidad.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.ruc.id_for_label }}">RUC</label>
+                  {{ form_cliente.ruc }}
+                  {% if form_cliente.ruc.errors %}<div class="text-danger small mt-1">{{ form_cliente.ruc.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.nombre.id_for_label }}">Nombre</label>
+                  {{ form_cliente.nombre }}
+                  {% if form_cliente.nombre.errors %}<div class="text-danger small mt-1">{{ form_cliente.nombre.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.apellidos.id_for_label }}">Apellidos</label>
+                  {{ form_cliente.apellidos }}
+                  {% if form_cliente.apellidos.errors %}<div class="text-danger small mt-1">{{ form_cliente.apellidos.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.razon_social.id_for_label }}">Razón Social</label>
+                  {{ form_cliente.razon_social }}
+                  {% if form_cliente.razon_social.errors %}<div class="text-danger small mt-1">{{ form_cliente.razon_social.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="{{ form_cliente.email.id_for_label }}">Email</label>
+                  {{ form_cliente.email }}
+                  {% if form_cliente.email.errors %}<div class="text-danger small mt-1">{{ form_cliente.email.errors|join:', ' }}</div>{% endif %}
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2 pt-3 border-top mt-3">
+                <a href="{% url 'detalle_pedido' pedido.id %}" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-success"><i class="bi bi-save me-2"></i>Registrar y asignar</button>
+              </div>
+            </form>
+          </div>
+
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

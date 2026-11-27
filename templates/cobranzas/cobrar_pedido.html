@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="container py-4">
-  <div class="card shadow-sm border-0 mx-auto" style="max-width: 900px;">
+  <div class="card shadow-sm border-0 mx-auto" style="max-width: 1000px;">
     <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
       <h3 class="mb-0">Cobro a cliente</h3>
       <span>#{{ pedido.id }}</span>
@@ -12,25 +12,23 @@
       <div class="row g-3 mb-4">
         <div class="col-md-4">
           <div class="bg-light rounded p-3 h-100">
+            <small class="text-muted d-block">Cliente</small>
+            <strong>{{ pedido.cliente }}</strong>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="bg-light rounded p-3 h-100">
             <small class="text-muted d-block">Empleado</small>
             <strong>{{ empleado|default:'Sin asignar' }}</strong>
           </div>
         </div>
         <div class="col-md-4">
           <div class="bg-light rounded p-3 h-100">
-            <small class="text-muted d-block">Sucursal</small>
-            <strong>{{ sucursal_seleccionada|default:'Sin sucursal' }}</strong>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="bg-light rounded p-3 h-100">
-            <small class="text-muted d-block">Caja abierta</small>
-            <strong>{{ caja_seleccionada|default:'Sin caja abierta' }}</strong>
+            <small class="text-muted d-block">Total a pagar</small>
+            <strong class="fs-5">Gs. {{ pedido.monto_total }}</strong>
           </div>
         </div>
       </div>
-
-      <p class="fs-5"><strong>Total a pagar:</strong> Gs. {{ pedido.monto_total }}</p>
 
       {% if error %}
         <div class="alert alert-danger">{{ error }}</div>
@@ -40,7 +38,7 @@
         <div class="alert alert-warning">No se pudo vincular el empleado actual al usuario. Debe existir un empleado asignado para registrar el cobro.</div>
       {% endif %}
 
-      <form method="post">
+      <form method="post" id="form-cobro">
         {% csrf_token %}
 
         <div class="row g-3">
@@ -66,80 +64,214 @@
           </div>
         </div>
 
-        <div class="mt-4 form-group">
-          <label for="monto_recibido">Monto recibido</label>
-          <input id="monto_recibido" name="monto_recibido" type="number" step="0.01" min="0" class="form-control" value="{{ pedido.monto_total }}" required {% if not cajas or not empleado %}disabled{% endif %} />
+        <div class="mt-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0">Métodos de pago</h6>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="agregar-metodo">
+              <i class="bi bi-plus-circle me-1"></i>Agregar método de pago
+            </button>
+          </div>
+          <p class="text-muted small mb-2">La suma de los montos debe ser igual al total del pedido. El vuelto se calcula solo sobre la parte pagada en efectivo.</p>
+
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Método</th>
+                  <th style="width: 150px;">Monto del método</th>
+                  <th style="width: 170px;">Entregado</th>
+                  <th style="width: 130px;">Vuelto</th>
+                  <th style="width: 50px;"></th>
+                </tr>
+              </thead>
+              <tbody id="filas-pago">
+                {% for linea in lineas %}
+                <tr class="fila-pago">
+                  <td>
+                    <select name="metodo_pago[]" class="form-select metodo-pago" {% if not cajas or not empleado %}disabled{% endif %}>
+                      <option value="Efectivo" {% if linea.metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
+                      <option value="Transferencia" {% if linea.metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia bancaria</option>
+                      <option value="Cheque" {% if linea.metodo_pago == 'Cheque' %}selected{% endif %}>Cheque</option>
+                      <option value="Tarjeta" {% if linea.metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input name="monto[]" type="number" step="0.01" min="0.01" class="form-control monto-linea" value="{{ linea.monto }}" required {% if not cajas or not empleado %}disabled{% endif %}>
+                  </td>
+                  <td>
+                    <input name="monto_recibido[]" type="number" step="0.01" min="0" class="form-control monto-recibido" value="{{ linea.monto_recibido }}" {% if not cajas or not empleado %}disabled{% endif %}>
+                  </td>
+                  <td class="text-end"><span class="vuelto-linea fw-semibold">0.00</span></td>
+                  <td class="text-center">
+                    <button type="button" class="btn btn-outline-danger btn-sm quitar-metodo" title="Quitar método" {% if not cajas or not empleado %}disabled{% endif %}>
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <div class="mt-3">
-          <strong>Vuelto:</strong> <span id="vuelto_display">0.00</span>
-        </div>
-
-        <div class="mt-3">
-          <label for="metodo_pago">Método de pago</label>
-          <select id="metodo_pago" name="metodo_pago" class="form-select" style="max-width: 260px;" {% if not cajas or not empleado %}disabled{% endif %}>
-            <option value="Efectivo" {% if metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
-            <option value="Transferencia" {% if metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia bancaria</option>
-            <option value="Cheque" {% if metodo_pago == 'Cheque' %}selected{% endif %}>Cheque</option>
-            <option value="Tarjeta" {% if metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
-          </select>
+        <div class="card bg-light border-0 p-3 mb-3">
+          <div class="d-flex justify-content-between">
+            <span>Total cubierto por los métodos:</span>
+            <strong id="total-cubierto">0.00</strong>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>Vuelto total a devolver:</span>
+            <strong id="vuelto-total">0.00</strong>
+          </div>
+          <div class="d-flex justify-content-between mt-2">
+            <span class="fw-semibold" id="estado-cuadre">-</span>
+          </div>
         </div>
 
         <div class="mt-4 d-flex gap-2 flex-wrap">
-          <button type="submit" class="btn btn-primary" {% if not cajas or not empleado %}disabled{% endif %}>Registrar pago</button>
+          <button type="submit" class="btn btn-primary" id="btn-registrar" {% if not cajas or not empleado %}disabled{% endif %}>
+            <i class="bi bi-cash-coin me-1"></i>Registrar cobro
+          </button>
           <a href="{% url 'lista_pedidos_cobranzas' %}" class="btn btn-secondary">Cancelar</a>
         </div>
 
         <input type="hidden" id="denoms" value="{{ denominaciones|join:',' }}" />
+        <input type="hidden" id="total-pedido" value="{{ total_pedido }}" />
       </form>
 
       <div style="margin-top:14px">
-        <button id="mostrar_desglose" class="btn btn-link" type="button" {% if not cajas or not empleado %}disabled{% endif %}>Mostrar desglose sugerido</button>
+        <button id="mostrar_desglose" class="btn btn-link" type="button" {% if not cajas or not empleado %}disabled{% endif %}>Mostrar desglose sugerido del vuelto</button>
         <div id="desglose_area" style="display:none; margin-top:8px;"></div>
       </div>
     </div>
   </div>
 </div>
 
+<template id="fila-pago-plantilla">
+  <tr class="fila-pago">
+    <td>
+      <select name="metodo_pago[]" class="form-select metodo-pago">
+        <option value="Efectivo">Efectivo</option>
+        <option value="Transferencia">Transferencia bancaria</option>
+        <option value="Cheque">Cheque</option>
+        <option value="Tarjeta">Tarjeta</option>
+      </select>
+    </td>
+    <td><input name="monto[]" type="number" step="0.01" min="0.01" class="form-control monto-linea" value="0" required></td>
+    <td><input name="monto_recibido[]" type="number" step="0.01" min="0" class="form-control monto-recibido" value="0"></td>
+    <td class="text-end"><span class="vuelto-linea fw-semibold">0.00</span></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-outline-danger btn-sm quitar-metodo" title="Quitar método"><i class="bi bi-x-lg"></i></button>
+    </td>
+  </tr>
+</template>
+
 <script>
 (function(){
-  function toCents(value){ return Math.round(Number(value)*100); }
-  function fromCents(c){ return (c/100).toFixed(2); }
+  function toCents(value){
+    var texto = String(value === null || value === undefined ? '' : value).trim();
+    if(texto.indexOf(',') !== -1){
+      // Formato localizado (es-py): '1.000.000,00' -> '1000000.00'
+      texto = texto.replace(/\./g, '').replace(',', '.');
+    }
+    var numero = Number(texto);
+    if(!isFinite(numero)) return 0;
+    return Math.round(numero * 100);
+  }
+  function fromCents(cents){ return (cents / 100).toFixed(2); }
+  function esEfectivo(metodo){ return metodo === 'Efectivo' || metodo === 'cash'; }
 
-  var total = toCents('{{ pedido.monto_total }}');
-  var montoInput = document.getElementById('monto_recibido');
-  var vueltoDisplay = document.getElementById('vuelto_display');
+  var total = toCents(document.getElementById('total-pedido').value);
+  var tbody = document.getElementById('filas-pago');
+  var plantilla = document.getElementById('fila-pago-plantilla');
+  var estadoCuadre = document.getElementById('estado-cuadre');
+  var totalCubierto = document.getElementById('total-cubierto');
+  var vueltoTotal = document.getElementById('vuelto-total');
+  var btnRegistrar = document.getElementById('btn-registrar');
   var denoms = (document.getElementById('denoms').value || '').split(',').filter(Boolean).map(Number);
   var mostrarBtn = document.getElementById('mostrar_desglose');
   var desgloseArea = document.getElementById('desglose_area');
 
-  if (!montoInput) return;
+  function actualizar(){
+    var cubierto = 0;
+    var vueltoGeneral = 0;
+    tbody.querySelectorAll('.fila-pago').forEach(function(fila){
+      var metodo = fila.querySelector('.metodo-pago').value;
+      var montoInput = fila.querySelector('.monto-linea');
+      var recibidoInput = fila.querySelector('.monto-recibido');
+      var vueltoSpan = fila.querySelector('.vuelto-linea');
+      var monto = toCents(montoInput.value);
+      var recibido;
 
-  function calcular(){
-    var recibido = toCents(montoInput.value || 0);
-    var vuelto = Math.max(0, recibido - total);
-    vueltoDisplay.textContent = fromCents(vuelto);
+      if(esEfectivo(metodo)){
+        recibidoInput.readOnly = false;
+        recibido = toCents(recibidoInput.value);
+        var vuelto = Math.max(0, recibido - monto);
+        vueltoSpan.textContent = fromCents(vuelto);
+        vueltoGeneral += vuelto;
+      } else {
+        recibidoInput.value = fromCents(monto);
+        recibidoInput.readOnly = true;
+        vueltoSpan.textContent = '0.00';
+      }
+      cubierto += monto;
+    });
+
+    var diferencia = total - cubierto;
+    totalCubierto.textContent = fromCents(cubierto);
+    vueltoTotal.textContent = fromCents(vueltoGeneral);
+    if(diferencia === 0){
+      estadoCuadre.textContent = 'El cobro cubre exactamente el total del pedido.';
+      estadoCuadre.className = 'fw-semibold text-success';
+    } else if(diferencia > 0){
+      estadoCuadre.textContent = 'Falta cubrir Gs. ' + fromCents(diferencia);
+      estadoCuadre.className = 'fw-semibold text-danger';
+    } else {
+      estadoCuadre.textContent = 'Excedente de Gs. ' + fromCents(-diferencia);
+      estadoCuadre.className = 'fw-semibold text-danger';
+    }
+    btnRegistrar.disabled = diferencia !== 0 || !btnRegistrar.dataset.habilitado;
+    return vueltoGeneral;
   }
 
   function calcularDesglose(){
-    var recibido = toCents(montoInput.value || 0);
-    var vuelto = Math.max(0, recibido - total);
+    var vuelto = toCents(document.getElementById('vuelto-total').textContent);
     if(vuelto === 0){ desgloseArea.innerHTML = '<em>No hay vuelto.</em>'; return; }
     var restante = vuelto;
     var filas = [];
-    denoms.sort(function(a,b){return b-a});
-    denoms.forEach(function(d){
-      var valor = Math.round(d*100);
-      var cant = Math.floor(restante/valor);
-      if(cant>0){ filas.push('<div>'+cant+' x '+d.toFixed(2)+'</div>'); restante -= cant*valor; }
+    denoms.slice().sort(function(a,b){return b-a;}).forEach(function(d){
+      var valor = Math.round(d * 100);
+      var cant = Math.floor(restante / valor);
+      if(cant > 0){ filas.push('<div>' + cant + ' x ' + d.toFixed(2) + '</div>'); restante -= cant * valor; }
     });
-    if(restante>0) filas.push('<div>Restante (no representable en las denominaciones): '+fromCents(restante)+'</div>');
+    if(restante > 0) filas.push('<div>Restante (no representable en las denominaciones): ' + fromCents(restante) + '</div>');
     desgloseArea.innerHTML = filas.join('');
   }
 
-  montoInput.addEventListener('input', calcular);
-  mostrarBtn.addEventListener('click', function(e){ e.preventDefault(); if(desgloseArea.style.display==='none'){ calcularDesglose(); desgloseArea.style.display='block'; } else { desgloseArea.style.display='none'; } });
-  calcular();
+  document.getElementById('agregar-metodo').addEventListener('click', function(){
+    tbody.appendChild(plantilla.content.cloneNode(true));
+    actualizar();
+  });
+
+  tbody.addEventListener('click', function(event){
+    var boton = event.target.closest('.quitar-metodo');
+    if(!boton) return;
+    var filas = tbody.querySelectorAll('.fila-pago');
+    if(filas.length === 1) return;
+    boton.closest('.fila-pago').remove();
+    actualizar();
+  });
+
+  tbody.addEventListener('input', actualizar);
+  tbody.addEventListener('change', actualizar);
+  mostrarBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    if(desgloseArea.style.display === 'none'){ calcularDesglose(); desgloseArea.style.display = 'block'; }
+    else { desgloseArea.style.display = 'none'; }
+  });
+
+  btnRegistrar.dataset.habilitado = {% if cajas and empleado %}'1'{% else %}''{% endif %};
+  actualizar();
 })();
 </script>
 

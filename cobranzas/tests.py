@@ -206,6 +206,19 @@ class CobranzasViewsTests(TestCase):
         caja.refresh_from_db()
         self.assertEqual(caja.saldo_actual, Decimal('150000'))
 
+    def test_cobrar_pedido_total_pedido_sin_localizar_para_js(self):
+        """El hidden total-pedido debe renderizarse con punto decimal, no con coma localizada (es-py)."""
+        self.client.force_login(self.user)
+        self.pedido.monto_total = Decimal('110000000.00')
+        self.pedido.save(update_fields=['monto_total'])
+
+        response = self.client.get(reverse('cobrar_pedido', kwargs={'pedido_id': self.pedido.id}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total_pedido'], '110000000.00')
+        self.assertContains(response, 'id="total-pedido" value="110000000.00"')
+        self.assertNotContains(response, 'value="110000000,00"')
+
     def test_cierre_de_caja_calcula_monto_esperado_y_diferencia(self):
         self.client.force_login(self.user)
         sucursal = Sucursal.objects.create(nombre='Sucursal Arqueo', direccion='Calle 2')

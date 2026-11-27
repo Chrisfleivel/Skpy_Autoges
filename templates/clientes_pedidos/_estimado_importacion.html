@@ -1,0 +1,55 @@
+{% comment %}Desglose orientativo de importación. No es el costo oficial: se confirma al cerrar el embarque.{% endcomment %}
+<div class="card border-0 shadow-sm mt-4">
+  <div class="card-header bg-light border-0 py-3 d-flex align-items-center justify-content-between">
+    <h6 class="mb-0 fw-bold">
+      <i class="bi bi-calculator text-primary me-2"></i>Estimado de importación (no oficial)
+    </h6>
+    {% if pedido.estado != 'precio_confirmado_cliente' and pedido.estado != 'importacion' %}
+    <a href="{% url 'cotizar_estimado' pedido.id %}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-pencil me-1"></i>{% if cotizacion %}Actualizar{% else %}Generar{% endif %} estimado
+    </a>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    {% if cotizacion %}
+    <div class="alert alert-warning border-0 small mb-3">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      Este desglose es <strong>orientativo</strong>. Los montos definitivos (arancel, IVA y gastos reales)
+      se confirman con la factura y el cierre del embarque. No constituye una cotización oficial.
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <tbody>
+          <tr><td class="text-muted">FOB (USD)</td><td class="text-end">{{ cotizacion.fob_usd }}</td></tr>
+          <tr><td class="text-muted">Flete (USD)</td><td class="text-end">{{ cotizacion.flete_usd }}</td></tr>
+          <tr><td class="text-muted">Seguro (USD)</td><td class="text-end">{{ cotizacion.seguro_usd }}</td></tr>
+          <tr><td class="text-muted">Comisión bancaria (USD)</td><td class="text-end">{{ cotizacion.comision_bancaria_usd }}</td></tr>
+          <tr><td class="text-muted">Otros gastos (USD)</td><td class="text-end">{{ cotizacion.otros_usd }}</td></tr>
+          <tr><td class="text-muted">Arancel ({{ cotizacion.arancel_porcentaje }}%)</td><td class="text-end">{{ cotizacion.arancel_usd }}</td></tr>
+          <tr><td class="text-muted">IVA ({{ cotizacion.iva_porcentaje }}%)</td><td class="text-end">{{ cotizacion.iva_usd }}</td></tr>
+          <tr class="table-primary">
+            <td class="fw-bold">Total estimado (USD)</td>
+            <td class="text-end fw-bold">{{ cotizacion.total_estimado_usd }}</td>
+          </tr>
+          {% if cotizacion.total_estimado_pyg %}
+          <tr class="table-primary">
+            <td class="fw-bold">Total estimado (PYG)</td>
+            <td class="text-end fw-bold">{{ cotizacion.total_estimado_pyg }}</td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">
+      Tasa aplicada: {% if cotizacion.tasa_cambio %}1 USD = {{ cotizacion.tasa_cambio }} PYG{% else %}sin tasa disponible{% endif %}
+      {% if cotizacion.fecha_tasa %} ({{ cotizacion.fecha_tasa|date:'d/m/Y' }}){% endif %}.
+      {% if cotizacion.fecha_validez %}Vigencia hasta {{ cotizacion.fecha_validez|date:'d/m/Y' }}.{% endif %}
+    </p>
+    {% else %}
+    <p class="text-muted mb-0">
+      Todavía no se generó un estimado de importación. Puede cargar uno con los supuestos de flete,
+      seguro, arancel e IVA para ayudar al cliente a decidir si prosigue con el embarque.
+    </p>
+    {% endif %}
+  </div>
+</div>

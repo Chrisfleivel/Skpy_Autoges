@@ -2,7 +2,10 @@ from django.forms import inlineformset_factory
 # clientes_pedidos/forms.py
 from django import forms
 from configuraciones_maestras.models import Empresa, Moneda, Proveedor, Sucursal
-from .models import Cliente, ContactoCliente, Pedido, ItemPedido, Carrito, ProductoBuscado, SeleccionProductoBuscado
+from .models import (
+    CandidatoVehiculoBuscado, Cliente, ContactoCliente, Pedido, ItemPedido, Carrito,
+    ProductoBuscado, SeleccionProductoBuscado, Cotizacion,
+)
 
 
 class BootstrapFormMixin:
@@ -309,9 +312,15 @@ class ProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = ProductoBuscado
-        fields = ['descripcion', 'tipo_producto', 'vehiculo', 'repuesto', 'cantidad', 'marca', 'modelo', 'especificaciones']
+        fields = [
+            'descripcion', 'tipo_producto', 'vehiculo', 'repuesto', 'cantidad',
+            'marca', 'modelo', 'especificaciones', 'enlace',
+            'marca_vehiculo', 'anio_desde', 'anio_hasta', 'combustible',
+            'transmision', 'cilindrada_desde', 'cilindrada_hasta', 'volante_derecha',
+        ]
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Descripción del producto buscado'}),
+            'enlace': forms.URLInput(attrs={'placeholder': 'https://ejemplo.com/vehiculo-o-repuesto'}),
             'tipo_producto': forms.Select(attrs={'class': 'form-select'}),
             'vehiculo': forms.Select(attrs={'class': 'form-select'}),
             'repuesto': forms.Select(attrs={'class': 'form-select'}),
@@ -319,12 +328,24 @@ class ProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
             'marca': forms.TextInput(attrs={'placeholder': 'Ej. Toyota, Honda'}),
             'modelo': forms.TextInput(attrs={'placeholder': 'Ej. Corolla, Civic'}),
             'especificaciones': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Especificaciones adicionales'}),
+            'anio_desde': forms.NumberInput(attrs={'min': '1900', 'placeholder': 'Ej. 2018'}),
+            'anio_hasta': forms.NumberInput(attrs={'min': '1900', 'placeholder': 'Ej. 2024'}),
+            'cilindrada_desde': forms.NumberInput(attrs={'min': '1', 'placeholder': 'Ej. 1500'}),
+            'cilindrada_hasta': forms.NumberInput(attrs={'min': '1', 'placeholder': 'Ej. 2500'}),
         }
 
     def __init__(self, *args, **kwargs):
         self.pedido_tipo = kwargs.pop('pedido_tipo', None)
         super().__init__(*args, **kwargs)
-        from inventario.models import Vehiculo, Repuesto
+        from inventario.models import MarcaVehiculo, TipoTransmision, Vehiculo, Repuesto
+
+        self.fields['marca_vehiculo'].queryset = MarcaVehiculo.objects.all().order_by('nombre')
+        self.fields['transmision'].queryset = TipoTransmision.objects.all().order_by('nombre')
+        for campo in (
+            'marca_vehiculo', 'anio_desde', 'anio_hasta', 'combustible', 'transmision',
+            'cilindrada_desde', 'cilindrada_hasta', 'volante_derecha',
+        ):
+            self.fields[campo].required = False
 
         vehiculos_qs = Vehiculo.objects.select_related('modelo').only('id', 'nombre', 'modelo')
         repuestos_qs = Repuesto.objects.only('id', 'nombre', 'codigo_repuesto')
@@ -337,6 +358,9 @@ class ProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
 
         self.fields['vehiculo'].queryset = vehiculos_qs
         self.fields['repuesto'].queryset = repuestos_qs
+        # La descripción se valida en clean(): basta con indicar descripción o enlace.
+        self.fields['descripcion'].required = False
+        self.fields['enlace'].required = False
         self.fields['vehiculo'].required = False
         self.fields['repuesto'].required = False
         self.fields['tipo_producto'].required = True
@@ -363,6 +387,30 @@ class ProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
                 self.add_error('repuesto', 'El repuesto debe estar elegible para importación para este pedido.')
 
         cleaned_data['tipo_producto'] = tipo_producto or 'vehiculo'
+
+        descripcion = (cleaned_data.get('descripcion') or '').strip()
+        enlace = (cleaned_data.get('enlace') or '').strip()
+        if enlace:
+            cleaned_data['enlace'] = enlace
+        if not descripcion:
+            if not enlace:
+                self.add_error('descripcion', 'Indique una descripción o un enlace.')
+            else:
+                etiqueta = 'Vehículo' if cleaned_data['tipo_producto'] == 'vehiculo' else 'Repuesto'
+                cleaned_data['descripcion'] = f'{etiqueta} según enlace: {enlace}'[:500]
+        else:
+            cleaned_data['descripcion'] = descripcion
+
+        anio_desde = cleaned_data.get('anio_desde')
+        anio_hasta = cleaned_data.get('anio_hasta')
+        if anio_desde and anio_hasta and anio_desde > anio_hasta:
+            self.add_error('anio_hasta', 'El año hasta debe ser mayor o igual al año desde.')
+
+        cil_desde = cleaned_data.get('cilindrada_desde')
+        cil_hasta = cleaned_data.get('cilindrada_hasta')
+        if cil_desde and cil_hasta and cil_desde > cil_hasta:
+            self.add_error('cilindrada_hasta', 'La cilindrada hasta debe ser mayor o igual a la desde.')
+
         return cleaned_data
 
 
@@ -373,6 +421,24 @@ ProductoBuscadoFormSet = inlineformset_factory(
     extra=1,
     can_delete=True
 )
+
+
+class CandidatoVehiculoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
+    """Alta de un vehículo candidato por parte del encargado de búsqueda."""
+
+    class Meta:
+        model = CandidatoVehiculoBuscado
+        fields = ['vehiculo', 'precio_unitario', 'observaciones']
+        widgets = {
+            'vehiculo': forms.Select(attrs={'class': 'form-select'}),
+            'precio_unitario': forms.NumberInput(attrs={'step': '0.01', 'min': '0'}),
+            'observaciones': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['precio_unitario'].required = False
+        self.fields['vehiculo'].required = True
 
 
 class SeleccionProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
@@ -394,4 +460,30 @@ class SeleccionProductoBuscadoForm(BootstrapFormMixin, forms.ModelForm):
         self.fields['repuesto'].queryset = Repuesto.objects.only('id', 'nombre', 'codigo_repuesto')
         self.fields['repuesto'].required = True
         self.fields['precio_unitario'].required = True
+
+
+# --------------------------------------------------------------------------
+# Formulario del estimado de importación (no oficial)
+# --------------------------------------------------------------------------
+class CotizacionEstimadaForm(BootstrapFormMixin, forms.ModelForm):
+    """Carga los supuestos del estimado previo al embarque."""
+
+    class Meta:
+        model = Cotizacion
+        fields = [
+            'flete_usd', 'seguro_usd', 'comision_bancaria_usd', 'otros_usd',
+            'arancel_porcentaje', 'iva_porcentaje', 'fecha_validez', 'descripcion_solicitud',
+        ]
+        widgets = {
+            'fecha_validez': forms.DateInput(attrs={'type': 'date'}),
+            'descripcion_solicitud': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('flete_usd', 'seguro_usd', 'comision_bancaria_usd', 'otros_usd',
+                     'arancel_porcentaje', 'iva_porcentaje'):
+            self.fields[name].required = False
+        self.fields['descripcion_solicitud'].required = False
+        self.fields['fecha_validez'].required = False
 

@@ -287,3 +287,143 @@ class TransferenciaStockTests(BaseSucursalTestCase):
         self.assertEqual(
             MovimientoStock.objects.filter(motivo='Prueba de vista').count(), 2,
         )
+
+
+class CrudDepositosPorSucursalTests(BaseSucursalTestCase):
+    """CRUD de depósitos respeta la visibilidad por sucursal."""
+
+    PERMISOS_DEPOSITOS = (
+        'inventario.listar_depositos',
+        'inventario.detallar_deposito',
+        'inventario.agregar_deposito',
+        'inventario.editar_deposito',
+        'inventario.eliminar_deposito',
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.usuario = self._crear_usuario_con_sucursal(
+            'crud_dep_a', self.sucursal_a, permisos=self.PERMISOS_DEPOSITOS,
+        )
+        self.client.force_login(self.usuario)
+
+    def _nuevo_deposito_sucursal_a(self, nombre='Depósito Aux A'):
+        return Deposito.objects.create(
+            nombre=nombre, codigo='AUX-A', ubicacion='Sucursal A',
+            sucursal=self.sucursal_a,
+        )
+
+    # ------------------------------------------------------------------
+    # Listado y detalle
+    # ------------------------------------------------------------------
+    def test_lista_depositos_solo_muestra_mi_sucursal_y_central(self):
+        respuesta = self.client.get(reverse('lista_depositos'))
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn('Depósito A', contenido)
+        self.assertIn('Depósito Central', contenido)
+        self.assertNotIn('Depósito B', contenido)
+
+    def test_lista_depositos_resumen_respeta_visibilidad(self):
+        respuesta = self.client.get(reverse('lista_depositos'))
+        resumen = respuesta.context['resumen']
+        self.assertEqual(resumen['total'], 2)  # propio + central
+        self.assertEqual(resumen['con_sucursal'], 1)
+        self.assertEqual(resumen['centrales'], 1)
+
+    def test_usuario_sin_sucursal_ve_todos_los_depositos(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('lista_depositos'))
+        resumen = respuesta.context['resumen']
+        self.assertEqual(resumen['total'], 3)
+        contenido = respuesta.content.decode()
+        self.assertIn('Depósito B', contenido)
+
+    def test_detalle_deposito_de_otra_sucursal_404(self):
+        respuesta = self.client.get(
+            reverse('detalle_deposito', args=[self.deposito_b.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_editar_deposito_de_otra_sucursal_404(self):
+        respuesta = self.client.get(
+            reverse('editar_deposito', args=[self.deposito_b.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_eliminar_deposito_de_otra_sucursal_404(self):
+        respuesta = self.client.post(
+            reverse('eliminar_deposito', args=[self.deposito_b.pk]))
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Deposito.objects.filter(pk=self.deposito_b.pk).exists())
+
+    # ------------------------------------------------------------------
+    # Alta
+    # ------------------------------------------------------------------
+    def test_form_alta_usuario_con_sucursal_limita_sucursal_y_oculta_principal(self):
+        respuesta = self.client.get(reverse('agregar_deposito'))
+        form = respuesta.context['form']
+        self.assertNotIn('es_principal', form.fields)
+        ids = list(form.fields['sucursal'].queryset.values_list('pk', flat=True))
+        self.assertEqual(ids, [self.sucursal_a.pk])
+
+    def test_alta_usuario_con_sucursal_crea_en_su_sucursal(self):
+        respuesta = self.client.post(reverse('agregar_deposito'), {
+            'nombre': 'Depósito Nuevo',
+            'codigo': 'N-A',
+            'ubicacion': 'Sucursal A',
+            'sucursal': str(self.sucursal_a.pk),
+            'capacidad_maxima': '100',
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        deposito = Deposito.objects.get(nombre='Depósito Nuevo')
+        self.assertEqual(deposito.sucursal, self.sucursal_a)
+
+    def test_alta_no_permite_asignar_otra_sucursal(self):
+        respuesta = self.client.post(reverse('agregar_deposito'), {
+            'nombre': 'Depósito Hack',
+            'codigo': 'H-B',
+            'ubicacion': 'Sucursal B',
+            'sucursal': str(self.sucursal_b.pk),
+            'capacidad_maxima': '100',
+        })
+        self.assertEqual(respuesta.status_code, 200)  # formulario inválido
+        self.assertFalse(Deposito.objects.filter(nombre='Depósito Hack').exists())
+
+    def test_alta_no_permite_marcar_principal_para_usuario_de_sucursal(self):
+        self.client.post(reverse('agregar_deposito'), {
+            'nombre': 'Depósito Nuevo',
+            'codigo': 'N-A',
+            'ubicacion': 'Sucursal A',
+            'sucursal': str(self.sucursal_a.pk),
+            'capacidad_maxima': '100',
+            'es_principal': 'on',  # no está en el form → se ignora
+        })
+        deposito = Deposito.objects.get(nombre='Depósito Nuevo')
+        self.assertFalse(deposito.es_principal)
+
+    # ------------------------------------------------------------------
+    # Baja por POST
+    # ------------------------------------------------------------------
+    def test_eliminar_get_muestra_confirmacion_y_no_borra(self):
+        deposito = self._nuevo_deposito_sucursal_a()
+        respuesta = self.client.get(reverse('eliminar_deposito', args=[deposito.pk]))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(Deposito.objects.filter(pk=deposito.pk).exists())
+
+    def test_eliminar_post_borra_deposito_sin_stock(self):
+        deposito = self._nuevo_deposito_sucursal_a()
+        respuesta = self.client.post(reverse('eliminar_deposito', args=[deposito.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(Deposito.objects.filter(pk=deposito.pk).exists())
+
+    def test_eliminar_post_no_borra_deposito_con_stock(self):
+        respuesta = self.client.post(reverse('eliminar_deposito', args=[self.deposito_a.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(Deposito.objects.filter(pk=self.deposito_a.pk).exists())
+
+    # ------------------------------------------------------------------
+    # Navegación
+    # ------------------------------------------------------------------
+    def test_navbar_tiene_entrada_depositos(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('lista_depositos'))
+        self.assertIn(reverse('lista_depositos'), respuesta.content.decode())

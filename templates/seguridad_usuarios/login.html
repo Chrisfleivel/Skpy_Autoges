@@ -18,10 +18,39 @@
         </div>
         <div class="mb-3">
             <label for="password" class="form-label">Contraseña</label>
-            <input type="password" name="password" id="password" class="form-control" required>
+            <div class="input-group">
+                <input type="password" name="password" id="password" class="form-control" required autocomplete="current-password">
+                <button type="button" class="btn btn-outline-secondary" id="togglePassword"
+                        aria-label="Mostrar contraseña" title="Mostrar contraseña"
+                        aria-pressed="false" aria-controls="password">
+                    <i class="bi bi-eye" id="passwordIcon" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
         <button type="submit" class="btn btn-primary w-100">Ingresar</button>
     </form>
 
+    <script>
+        (() => {
+            const togglePassword = document.getElementById('togglePassword');
+            const passwordInput = document.getElementById('password');
+            const passwordIcon = document.getElementById('passwordIcon');
+
+            if (!togglePassword || !passwordInput || !passwordIcon) {
+                return;
+            }
+
+            togglePassword.addEventListener('click', () => {
+                const mostrar = passwordInput.type === 'password';
+                passwordInput.type = mostrar ? 'text' : 'password';
+                passwordIcon.classList.toggle('bi-eye', !mostrar);
+                passwordIcon.classList.toggle('bi-eye-slash', mostrar);
+                togglePassword.setAttribute('aria-pressed', String(mostrar));
+                const etiqueta = mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña';
+                togglePassword.setAttribute('aria-label', etiqueta);
+                togglePassword.setAttribute('title', etiqueta);
+            });
+        })();
+    </script>
 </div>
 {% endblock %}

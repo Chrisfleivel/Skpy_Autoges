@@ -119,7 +119,7 @@
                 {% endif %}
               </td>
               <td class="text-center">
-                {% if pedido.factura_pdf %}
+                {% if pedido.factura_pdf or pedido.facturas_emitidas.exists %}
                   <span class="badge bg-success bg-opacity-10 text-success">Factura generada</span>
                 {% elif pedido.estado == 'facturado_contado' %}
                   <span class="badge bg-warning bg-opacity-10 text-warning">Pendiente de factura</span>
@@ -129,7 +129,7 @@
               </td>
               <td class="text-end">
                 <div class="d-flex justify-content-end gap-1 flex-wrap">
-                  {% if pedido.estado == 'facturado_contado' %}
+                  {% if pedido.estado == 'facturado_contado' and not pedido.pago_realizado %}
                     <form method="post" action="{% url 'confirmar_pago_cobranzas' pedido.id %}" class="d-inline" onsubmit="return confirm('¿Confirmar el pago del pedido #{{ pedido.id }}?');">
                       {% csrf_token %}
                       <input type="hidden" name="metodo_pago" value="Transferencia">
@@ -137,13 +137,20 @@
                         <i class="bi bi-cash-coin me-1"></i>Confirmar pago
                       </button>
                     </form>
-                  {% elif pedido.estado == 'aprobado' or pedido.estado == 'cobranzas' or pedido.estado == 'pendiente_cobro' %}
-                    <form method="post" action="{% url 'facturar_contado_cobranzas' pedido.id %}" class="d-inline" onsubmit="return confirm('¿Facturar contado el pedido #{{ pedido.id }}? Se emitirá un documento fiscal.');">
+                  {% elif pedido.estado == 'pagado' %}
+                    <form method="post" action="{% url 'facturar_contado_cobranzas' pedido.id %}" class="d-inline" onsubmit="return confirm('¿Emitir la factura del pedido #{{ pedido.id }}?');">
                       {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-outline-primary" title="Facturar Contado">
-                        <i class="bi bi-receipt me-1"></i>Facturar
+                      <button type="submit" class="btn btn-sm btn-outline-primary" title="Emitir factura">
+                        <i class="bi bi-receipt me-1"></i>Emitir factura
                       </button>
                     </form>
+                    <a href="{% url 'imprimir_comprobante_cobro' pedido.id %}" target="_blank" class="btn btn-sm btn-outline-success" title="Comprobante de cobro">
+                      <i class="bi bi-printer me-1"></i>Comprobante
+                    </a>
+                  {% elif pedido.estado == 'aprobado' or pedido.estado == 'cobranzas' or pedido.estado == 'pendiente_cobro' %}
+                    <a href="{% url 'cobrar_pedido' pedido.id %}" class="btn btn-sm btn-success" title="Cobrar">
+                      <i class="bi bi-cash-stack me-1"></i>Cobrar
+                    </a>
                   {% endif %}
 
                   <form method="post" action="{% url 'cancelar_pedido_cobranzas' pedido.id %}" class="d-inline" onsubmit="return confirm('¿Cancelar el pedido #{{ pedido.id }}? Esta acción no se puede deshacer.');">
@@ -175,7 +182,7 @@
                     <i class="bi bi-eye"></i>
                   </a>
 
-                  {% if pedido.factura_pdf or pedido.estado == 'facturado_contado' %}
+                  {% if pedido.factura_pdf or pedido.facturas_emitidas.exists %}
                     <a href="{% url 'previsualizar_factura_cobranzas' pedido.id %}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Factura">
                       <i class="bi bi-file-pdf"></i>
                     </a>

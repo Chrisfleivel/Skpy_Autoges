@@ -193,6 +193,68 @@ def generar_permisos_iniciales_seguridad_usuarios():
             'descripcion': 'Permite crear nuevos usuarios.',
             'sector': 'Seguridad y Usuarios'
         },
+        # Estado de empleados y usuarios
+        {
+            'codename': 'seguridad_usuarios.activar_empleado',
+            'nombre': 'Activar empleado',
+            'descripcion': 'Permite activar un empleado.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.desactivar_empleado',
+            'nombre': 'Desactivar empleado',
+            'descripcion': 'Permite desactivar un empleado.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.activar_usuario',
+            'nombre': 'Activar usuario',
+            'descripcion': 'Permite activar un usuario.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.desactivar_usuario',
+            'nombre': 'Desactivar usuario',
+            'descripcion': 'Permite desactivar un usuario.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        # Grupos
+        {
+            'codename': 'seguridad_usuarios.crear_grupo',
+            'nombre': 'Crear grupo',
+            'descripcion': 'Permite crear un grupo.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.editar_grupo',
+            'nombre': 'Editar grupo',
+            'descripcion': 'Permite editar un grupo.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.listar_grupos',
+            'nombre': 'Listar grupos',
+            'descripcion': 'Permite listar grupos.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.asignar_usuario_a_grupo',
+            'nombre': 'Asignar usuario a grupo',
+            'descripcion': 'Permite asignar un usuario a un grupo.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.remover_usuario_de_grupo',
+            'nombre': 'Remover usuario de grupo',
+            'descripcion': 'Permite remover un usuario de un grupo.',
+            'sector': 'Seguridad y Usuarios'
+        },
+        {
+            'codename': 'seguridad_usuarios.asignar_permisos_a_grupo',
+            'nombre': 'Asignar permisos a grupo',
+            'descripcion': 'Permite asignar permisos a un grupo.',
+            'sector': 'Seguridad y Usuarios'
+        },
         # Informes
         {
             'codename': 'seguridad_usuarios.reporte_empleados_por_sucursal',
