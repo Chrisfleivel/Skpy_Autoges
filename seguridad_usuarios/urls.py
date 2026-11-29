@@ -74,6 +74,8 @@ urlpatterns = [
     # Informes de empleados
     path('empleados/reporte/por_sucursal/', views.reporte_empleados_por_sucursal, name='reporte_empleados_por_sucursal'),
     path('empleados/reporte/por_sucursal/exportar_pdf/', views.exportar_reporte_empleados_por_sucursal_pdf, name='exportar_reporte_empleados_por_sucursal_pdf'),
+    path('empleados/reporte/por_sucursal/exportar_csv/', views.exportar_reporte_empleados_por_sucursal_csv, name='exportar_reporte_empleados_por_sucursal_csv'),
     path('empleados/reporte/por_cargo/', views.reporte_empleados_por_cargo, name='reporte_empleados_por_cargo'),
     path('empleados/reporte/por_cargo/exportar_pdf/', views.exportar_reporte_empleados_por_cargo_pdf, name='exportar_reporte_empleados_por_cargo_pdf'),
+    path('empleados/reporte/por_cargo/exportar_csv/', views.exportar_reporte_empleados_por_cargo_csv, name='exportar_reporte_empleados_por_cargo_csv'),
 ]

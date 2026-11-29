@@ -25,7 +25,20 @@
                 {{ caja.aperturas.count }} aperturas · {{ caja.cierres.count }} cierres · {{ caja.pagos.count }} pagos
             </p>
         </div>
-        <div class="card-footer">
+        <div class="card-footer d-flex flex-wrap gap-2">
+            {% if puede_ver_resumen_caja %}
+            <a href="{% url 'reporte_caja' %}?caja={{ caja.pk }}" class="btn btn-outline-info">
+                <i class="bi bi-file-earmark-bar-graph me-1"></i>Resumen de esta caja
+            </a>
+            <a href="{% url 'exportar_reporte_caja_pdf' %}?caja={{ caja.pk }}" class="btn btn-outline-danger">
+                <i class="bi bi-file-earmark-pdf me-1"></i>Resumen PDF
+            </a>
+            {% endif %}
+            {% if puede_ver_analisis_movimientos %}
+            <a href="{% url 'analisis_movimientos_caja' caja.pk %}" class="btn btn-outline-primary">
+                <i class="bi bi-clock-history me-1"></i>Análisis de movimientos
+            </a>
+            {% endif %}
             {% if caja.estado == 'abierta' %}
             <a href="{% url 'cerrar_caja_operativa' sucursal.pk caja.pk %}" class="btn btn-danger">Cerrar Caja</a>
             {% else %}

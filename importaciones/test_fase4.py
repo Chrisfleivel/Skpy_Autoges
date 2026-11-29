@@ -15,6 +15,7 @@ from django.urls import reverse
 
 from compras.models import FacturaComercial, FacturaItem
 from configuraciones_maestras.models import Moneda, OrdenPagoExterior, Proveedor
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from finanzas.models import PagoExterior
 from inventario.models import Vehiculo
 from importaciones.conciliacion import (
@@ -343,9 +344,9 @@ class ConciliacionVistasTests(ConciliacionTestCase):
         respuesta = self.client.get(reverse('exportar_conciliacion'))
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertIn('text/csv', respuesta['Content-Type'])
-        self.assertIn('CONCILIACION_DOCUMENTOS', respuesta.headers.get('Content-Disposition', ''))
-        contenido = respuesta.content.decode()
+        contenido = afirmar_csv_excel(
+            self, respuesta, 'CONCILIACION_DOCUMENTOS.csv',
+            'CONCILIACION_DOCUMENTOS', documento='Conciliación de documentos')
         self.assertIn('20260826', contenido)
         self.assertIn('Unidades', contenido)
 

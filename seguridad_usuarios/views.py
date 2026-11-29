@@ -5,13 +5,13 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from .models import Rol, Permiso, Auditoria, Empleado, UsuarioPerfil
 from django.http import HttpResponse
-import csv
 import itertools
 from datetime import datetime
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
 from .forms import UserRegisterForm, PermisoForm, RolForm, PasswordChangeForm, EmpleadoForm, PerfilUsuarioForm, ContactoEmpleadoFormSet
 from configuraciones_maestras.models import Empresa
+from configuraciones_maestras.csv import preparar_csv
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 # User
 from django.contrib.auth.models import User, Group, Permission, PermissionManager
@@ -251,17 +251,19 @@ def enviar_correo_confirmacion(usuario):
 # Vista de Empleados
 # --------------------------------------------------------------------------
 
-@revisar_permiso('seguridad_usuarios.listar_empleados')
-def lista_empleados(request):
-    """
-    Vista optimizada para listar empleados con filtros dinámicos.
-    """
+def _sucursal_filtro(request):
+    """Valor del filtro de sucursal, con el alias usado por departamento/cargo."""
+    return (request.GET.get('sucursal_id', '').strip() or request.GET.get('sucursal', '').strip())
+
+
+def _empleados_filtrados(request):
+    """Aplica el scope de empresa y los filtros GET compartidos por lista y exportaciones."""
     empresa_activa = Empresa.get_empresa_activa()
     empleados = Empleado.objects.select_related('departamento', 'cargo', 'sucursal').all()
     if empresa_activa:
         empleados = empleados.filter(Q(sucursal__empresa=empresa_activa) | Q(departamento__empresa=empresa_activa))
     else:
-        empleados = empleados.none()
+        return empleados.none()
 
     nombre = request.GET.get('nombre', '').strip()
     apellido = request.GET.get('apellido', '').strip()
@@ -271,6 +273,7 @@ def lista_empleados(request):
     busqueda = request.GET.get('busqueda', '').strip()
     departamento_valor = (request.GET.get('departamento_id', '').strip() or request.GET.get('departamento', '').strip())
     cargo_valor = (request.GET.get('cargo_id', '').strip() or request.GET.get('cargo', '').strip())
+    sucursal_valor = _sucursal_filtro(request)
     email = request.GET.get('email', '').strip()
     estado = request.GET.get('estado', '')
     tiene_usuario = request.GET.get('usuario', '')
@@ -313,6 +316,12 @@ def lista_empleados(request):
             empleados = empleados.filter(cargo_id=cargo_valor)
         else:
             empleados = empleados.filter(cargo__nombre__icontains=cargo_valor)
+    # 'none' permite encontrar empleados sin sucursal asignada.
+    if sucursal_valor:
+        if sucursal_valor.isdigit():
+            empleados = empleados.filter(sucursal_id=sucursal_valor)
+        elif sucursal_valor.lower() == 'none':
+            empleados = empleados.filter(sucursal__isnull=True)
     if email:
         empleados = empleados.filter(email__icontains=email)
 
@@ -326,113 +335,85 @@ def lista_empleados(request):
     elif tiene_usuario == 'NO':
         empleados = empleados.filter(tiene_usuario=False)
 
-    from configuraciones_maestras.models import Cargo, Departamento
+    return empleados
+
+
+def _tiene_permiso_seguridad(request, codename):
+    """Indica si el usuario tiene un permiso por autenticación directa o por perfil/rol."""
+    usuario = request.user
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser:
+        return True
+    if usuario.has_perm(codename):
+        return True
+    perfil = getattr(usuario, 'perfil', None)
+    return bool(perfil and codename in perfil.permisos_asignados())
+
+
+@revisar_permiso('seguridad_usuarios.listar_empleados')
+def lista_empleados(request):
+    """Vista optimizada para listar empleados con filtros dinámicos."""
+    empleados = _empleados_filtrados(request)
+    empresa_activa = Empresa.get_empresa_activa()
+
+    from configuraciones_maestras.models import Cargo, Departamento, Sucursal
     if empresa_activa:
         departamentos = Departamento.objects.filter(estado=True, empresa=empresa_activa).order_by('nombre')
         cargos = Cargo.objects.filter(estado=True, departamento__empresa=empresa_activa).order_by('nombre')
+        sucursales = Sucursal.objects.filter(empresa=empresa_activa).order_by('nombre')
     else:
         departamentos = Departamento.objects.none()
         cargos = Cargo.objects.none()
+        sucursales = Sucursal.objects.none()
 
     context = {
         'empleados': empleados,
-        'nombre': nombre,
-        'apellido': apellido,
-        'documento': documento,
-        'busqueda': busqueda,
-        'departamento': departamento_valor,
-        'cargo': cargo_valor,
-        'email': email,
-        'estado': estado,
-        'tiene_usuario': tiene_usuario,
+        'nombre': request.GET.get('nombre', '').strip(),
+        'apellido': request.GET.get('apellido', '').strip(),
+        'documento': request.GET.get('documento', '').strip(),
+        'busqueda': request.GET.get('busqueda', '').strip(),
+        'departamento': (request.GET.get('departamento_id', '').strip() or request.GET.get('departamento', '').strip()),
+        'cargo': (request.GET.get('cargo_id', '').strip() or request.GET.get('cargo', '').strip()),
+        'sucursal': _sucursal_filtro(request),
+        'email': request.GET.get('email', '').strip(),
+        'estado': request.GET.get('estado', ''),
+        'tiene_usuario': request.GET.get('usuario', ''),
         'departamentos': departamentos,
         'cargos': cargos,
-        'fecha_desde': fecha_desde,
-        'fecha_hasta': fecha_hasta,
+        'sucursales': sucursales,
+        'fecha_desde': request.GET.get('fecha_desde', '').strip(),
+        'fecha_hasta': request.GET.get('fecha_hasta', '').strip(),
+        'puede_reporte_empleados_por_sucursal': _tiene_permiso_seguridad(
+            request, 'seguridad_usuarios.reporte_empleados_por_sucursal'),
+        'puede_reporte_empleados_por_cargo': _tiene_permiso_seguridad(
+            request, 'seguridad_usuarios.reporte_empleados_por_cargo'),
     }
     return render(request, 'seguridad_usuarios/lista_empleados.html', context)
 
 
 @revisar_permiso('seguridad_usuarios.detallar_empleado')
 def reporte_empleados(request):
-    """Exporta un CSV con los empleados resultantes de los filtros GET."""
-    empresa_activa = Empresa.get_empresa_activa()
-    empleados = Empleado.objects.select_related('departamento', 'cargo', 'sucursal').all()
-    if empresa_activa:
-        empleados = empleados.filter(Q(sucursal__empresa=empresa_activa) | Q(departamento__empresa=empresa_activa))
-    else:
-        empleados = empleados.none()
+    """Exporta un CSV compatible con Excel con los empleados filtrados."""
+    empleados = _empleados_filtrados(request)
 
-    # Reutilizar parámetros de filtrado (parciales de lista_empleados)
-    busqueda = request.GET.get('busqueda', '').strip()
-    documento = request.GET.get('documento', '').strip()
-    departamento_valor = (request.GET.get('departamento_id', '').strip() or request.GET.get('departamento', '').strip())
-    cargo_valor = (request.GET.get('cargo_id', '').strip() or request.GET.get('cargo', '').strip())
-    fecha_desde = request.GET.get('fecha_desde', '').strip()
-    fecha_hasta = request.GET.get('fecha_hasta', '').strip()
-    tiene_usuario = request.GET.get('usuario', '')
-
-    if documento:
-        empleados = empleados.filter(documento_identidad__icontains=documento)
-    if busqueda:
-        empleados = empleados.filter(
-            Q(nombre__icontains=busqueda) |
-            Q(apellidos__icontains=busqueda) |
-            Q(documento_identidad__icontains=busqueda) |
-            Q(ruc__icontains=busqueda) |
-            Q(email__icontains=busqueda) |
-            Q(telefono__icontains=busqueda)
-        )
-    if departamento_valor:
-        if departamento_valor.isdigit():
-            empleados = empleados.filter(departamento_id=departamento_valor)
-        else:
-            empleados = empleados.filter(departamento__nombre__icontains=departamento_valor)
-    if cargo_valor:
-        if cargo_valor.isdigit():
-            empleados = empleados.filter(cargo_id=cargo_valor)
-        else:
-            empleados = empleados.filter(cargo__nombre__icontains=cargo_valor)
-
-        if fecha_desde:
-            try:
-                ddesde = datetime.fromisoformat(fecha_desde).date()
-                empleados = empleados.filter(fecha_contratacion__gte=ddesde)
-            except Exception:
-                pass
-        if fecha_hasta:
-            try:
-                dhasta = datetime.fromisoformat(fecha_hasta).date()
-                empleados = empleados.filter(fecha_contratacion__lte=dhasta)
-            except Exception:
-                pass
-
-    if tiene_usuario == 'SI':
-        empleados = empleados.filter(tiene_usuario=True)
-    elif tiene_usuario == 'NO':
-        empleados = empleados.filter(tiene_usuario=False)
-
-    # Construir CSV
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="reporte_empleados.csv"'
-
-    writer = csv.writer(response)
+    response, writer = preparar_csv('reporte_empleados.csv', 'Reporte de empleados')
     writer.writerow(['ID', 'Nombre', 'Apellidos', 'Documento', 'RUC', 'Email', 'Teléfono', 'Dirección', 'Departamento', 'Cargo', 'Tiene Usuario', 'Estado'])
 
-    for e in empleados:
+    for empleado in empleados:
         writer.writerow([
-            e.id,
-            e.nombre or '',
-            e.apellidos or '',
-            e.documento_identidad or '',
-            e.ruc or '',
-            e.email or '',
-            e.obtener_telefono() or '',
-            e.obtener_direccion() or '',
-            e.departamento.nombre if e.departamento else '',
-            e.cargo.nombre if e.cargo else '',
-            'SI' if e.tiene_usuario else 'NO',
-            'ACTIVO' if e.estado else 'INACTIVO',
+            empleado.id,
+            empleado.nombre or '',
+            empleado.apellidos or '',
+            empleado.documento_identidad or '',
+            empleado.ruc or '',
+            empleado.email or '',
+            empleado.obtener_telefono() or '',
+            empleado.obtener_direccion() or '',
+            empleado.departamento.nombre if empleado.departamento else '',
+            empleado.cargo.nombre if empleado.cargo else '',
+            'SI' if empleado.tiene_usuario else 'NO',
+            'ACTIVO' if empleado.estado else 'INACTIVO',
         ])
 
     return response
@@ -441,55 +422,7 @@ def reporte_empleados(request):
 @revisar_permiso('seguridad_usuarios.detallar_empleado')
 def reporte_empleados_pdf(request):
     """Genera un PDF con los empleados resultantes de los filtros GET."""
-    empresa_activa = Empresa.get_empresa_activa()
-    empleados = Empleado.objects.select_related('departamento', 'cargo', 'sucursal').all()
-    if empresa_activa:
-        empleados = empleados.filter(Q(sucursal__empresa=empresa_activa) | Q(departamento__empresa=empresa_activa))
-    else:
-        empleados = empleados.none()
-
-    # aplicar mismos filtros que en reporte_empleados (simplificado)
-    busqueda = request.GET.get('busqueda', '').strip()
-    documento = request.GET.get('documento', '').strip()
-    departamento_valor = (request.GET.get('departamento_id', '').strip() or request.GET.get('departamento', '').strip())
-    cargo_valor = (request.GET.get('cargo_id', '').strip() or request.GET.get('cargo', '').strip())
-    fecha_desde = request.GET.get('fecha_desde', '').strip()
-    fecha_hasta = request.GET.get('fecha_hasta', '').strip()
-
-    if documento:
-        empleados = empleados.filter(documento_identidad__icontains=documento)
-    if busqueda:
-        empleados = empleados.filter(
-            Q(nombre__icontains=busqueda) |
-            Q(apellidos__icontains=busqueda) |
-            Q(documento_identidad__icontains=busqueda) |
-            Q(ruc__icontains=busqueda) |
-            Q(email__icontains=busqueda) |
-            Q(telefono__icontains=busqueda)
-        )
-    if departamento_valor:
-        if departamento_valor.isdigit():
-            empleados = empleados.filter(departamento_id=departamento_valor)
-        else:
-            empleados = empleados.filter(departamento__nombre__icontains=departamento_valor)
-    if cargo_valor:
-        if cargo_valor.isdigit():
-            empleados = empleados.filter(cargo_id=cargo_valor)
-        else:
-            empleados = empleados.filter(cargo__nombre__icontains=cargo_valor)
-
-    if fecha_desde:
-        try:
-            ddesde = datetime.fromisoformat(fecha_desde).date()
-            empleados = empleados.filter(fecha_contratacion__gte=ddesde)
-        except Exception:
-            pass
-    if fecha_hasta:
-        try:
-            dhasta = datetime.fromisoformat(fecha_hasta).date()
-            empleados = empleados.filter(fecha_contratacion__lte=dhasta)
-        except Exception:
-            pass
+    empleados = _empleados_filtrados(request)
 
     # renderear plantilla a HTML
     html = render_to_string('seguridad_usuarios/reporte_empleados_pdf.html', {'empleados': empleados, 'filtros': request.GET})
@@ -748,9 +681,7 @@ def exportar_roles_csv(request):
     """Exporta el resumen de roles (con los filtros actuales) a CSV."""
     roles, _ = _obtener_roles_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="roles.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('roles.csv', 'Roles')
     writer.writerow(['ID', 'Nombre', 'Descripción', 'Estado', 'En uso', '# Permisos', '# Cargos', '# Usuarios'])
     for rol in roles:
         en_uso = rol.usuarios.exists() or rol.cargos.exists()
@@ -1025,9 +956,7 @@ def exportar_perfiles_csv(request):
     """Exporta el resumen de perfiles (con los filtros actuales) a CSV."""
     perfiles, _ = _obtener_perfiles_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="perfiles.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('perfiles.csv', 'Perfiles')
     writer.writerow([
         'Usuario', 'Email', 'Empleado', 'Documento', 'Cargo', 'Sucursal',
         'Estado', 'Roles directos', 'Roles del cargo', 'Tema', 'Debe cambiar contraseña',
@@ -1501,6 +1430,45 @@ def exportar_reporte_empleados_por_sucursal_pdf(request):
     )
 
 
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_sucursal')
+def exportar_reporte_empleados_por_sucursal_csv(request):
+    """Exporta el informe de empleados por sucursal a CSV."""
+    contexto = _contexto_empleados_por_sucursal()
+    response, writer = preparar_csv(
+        'reporte_empleados_por_sucursal.csv', 'Empleados por sucursal')
+
+    writer.writerow(['Resumen por sucursal'])
+    writer.writerow(['Sucursal', 'Activos', 'Inactivos', 'Total'])
+    for grupo in contexto['grupos']:
+        sucursal = grupo['sucursal'].nombre if grupo['sucursal'] else 'Sin sucursal'
+        writer.writerow([
+            sucursal, grupo['activos'], grupo['inactivos'], grupo['total'],
+        ])
+
+    writer.writerow([])
+    writer.writerow(['Detalle de empleados'])
+    writer.writerow([
+        'Sucursal', 'Nombre', 'Documento', 'Cargo', 'Departamento',
+        'Teléfono', 'Email', 'Estado',
+    ])
+    for grupo in contexto['grupos']:
+        sucursal = grupo['sucursal'].nombre if grupo['sucursal'] else 'Sin sucursal'
+        for empleado in grupo['empleados']:
+            nombre = f"{empleado.nombre} {empleado.apellidos or ''}".strip()
+            writer.writerow([
+                sucursal,
+                nombre,
+                empleado.documento_identidad or '-',
+                str(empleado.cargo) if empleado.cargo else '-',
+                str(empleado.departamento) if empleado.departamento else '-',
+                empleado.telefono or '-',
+                empleado.email or '-',
+                'Activo' if empleado.estado else 'Inactivo',
+            ])
+
+    return response
+
+
 def _contexto_empleados_por_sucursal():
     """Contexto compartido por el informe de empleados por sucursal y su PDF."""
     empleados = (
@@ -1541,6 +1509,46 @@ def exportar_reporte_empleados_por_cargo_pdf(request):
         _contexto_empleados_por_cargo(),
         'reporte_empleados_por_cargo.pdf',
     )
+
+
+@revisar_permiso('seguridad_usuarios.reporte_empleados_por_cargo')
+def exportar_reporte_empleados_por_cargo_csv(request):
+    """Exporta el informe de empleados por cargo a CSV."""
+    contexto = _contexto_empleados_por_cargo()
+    response, writer = preparar_csv(
+        'reporte_empleados_por_cargo.csv', 'Empleados por cargo')
+
+    writer.writerow(['Resumen por cargo'])
+    writer.writerow(['Cargo', 'Departamento', 'Activos', 'Inactivos', 'Total'])
+    for grupo in contexto['grupos']:
+        cargo = grupo['cargo']
+        writer.writerow([
+            cargo.nombre if cargo else 'Sin cargo',
+            cargo.departamento.nombre if cargo and cargo.departamento else '-',
+            grupo['activos'],
+            grupo['inactivos'],
+            grupo['total'],
+        ])
+
+    writer.writerow([])
+    writer.writerow(['Detalle de empleados'])
+    writer.writerow([
+        'Cargo', 'Nombre', 'Apellidos', 'Sucursal', 'Documento', 'Estado',
+    ])
+    for grupo in contexto['grupos']:
+        cargo = grupo['cargo']
+        cargo_nombre = cargo.nombre if cargo else 'Sin cargo'
+        for empleado in grupo['empleados']:
+            writer.writerow([
+                cargo_nombre,
+                empleado.nombre,
+                empleado.apellidos or '-',
+                str(empleado.sucursal) if empleado.sucursal else '-',
+                empleado.documento_identidad or '-',
+                'Activo' if empleado.estado else 'Inactivo',
+            ])
+
+    return response
 
 
 def _contexto_empleados_por_cargo():

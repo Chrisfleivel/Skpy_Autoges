@@ -134,6 +134,12 @@ def generar_permisos_iniciales_configuraciones_maestras():
             'sector': 'Configuraciones Maestras'
         },
         {
+            'codename': 'configuraciones_maestras.analisis_cajas',
+            'nombre': 'Análisis de Cajas',
+            'descripcion': 'Permite acceder al centro de resúmenes y análisis de las cajas.',
+            'sector': 'Configuraciones Maestras'
+        },
+        {
             'codename': 'configuraciones_maestras.exportar_cajas_csv',
             'nombre': 'Exportar Cajas a CSV',
             'descripcion': 'Permite descargar el informe de cajas en CSV.',

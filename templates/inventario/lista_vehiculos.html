@@ -22,6 +22,11 @@
         <i class="bi bi-funnel me-2"></i>Por estado / importación
       </a>
       {% endif %}
+      {% if puede_configurar_vehiculos %}
+      <a href="{% url 'configuracion_vehiculos' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-gear me-2"></i>Configuración de vehículos
+      </a>
+      {% endif %}
       <a href="{% url 'registrar_vehiculo' %}" class="btn btn-primary shadow-sm">
         <i class="bi bi-plus-circle-fill me-2"></i>Nuevo Vehículo
       </a>
@@ -29,36 +34,47 @@
   </div>
 
   <div class="row gy-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-md-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body text-center p-4">
           <div class="text-primary mb-3">
             <i class="bi bi-truck fs-1"></i>
           </div>
           <h4 class="fw-bold mb-1">{{ vehiculos|length }}</h4>
-          <small class="text-muted">Vehículos totales</small>
+          <small class="text-muted">Resultados del filtro</small>
         </div>
       </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body text-center p-4">
           <div class="text-success mb-3">
             <i class="bi bi-check-circle-fill fs-1"></i>
           </div>
-          <h4 class="fw-bold mb-1">{{ disponibles|default:0 }}</h4>
-          <small class="text-muted">Disponibles</small>
+          <h4 class="fw-bold mb-1">{{ total_disponibles }}</h4>
+          <small class="text-muted">Disponibles para venta</small>
         </div>
       </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body text-center p-4">
           <div class="text-info mb-3">
-            <i class="bi bi-search fs-1"></i>
+            <i class="bi bi-patch-check fs-1"></i>
           </div>
-          <h4 class="fw-bold mb-1">{{ request.GET.marca|default:'--' }}</h4>
+          <h4 class="fw-bold mb-1 h5">{{ marca|default:'Todas' }}</h4>
           <small class="text-muted">Marca filtrada</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-warning mb-3">
+            <i class="bi bi-car-front fs-1"></i>
+          </div>
+          <h4 class="fw-bold mb-1 h5">{{ modelo|default:'Todos' }}</h4>
+          <small class="text-muted">Modelo filtrado</small>
         </div>
       </div>
     </div>
@@ -77,33 +93,43 @@
     <div class="card-body p-4">
       <form method="get" action="{% url 'lista_vehiculos' %}" class="row g-3">
         <div class="col-lg-2 col-md-6">
-          <label class="form-label fw-semibold">Búsqueda</label>
-          <input type="text" name="search_query" placeholder="Modelo..." value="{{ request.GET.search_query }}" class="form-control">
+          <label for="search_query" class="form-label fw-semibold">Búsqueda</label>
+          <input type="text" id="search_query" name="search_query" placeholder="Modelo..." value="{{ query }}" class="form-control">
         </div>
         <div class="col-lg-2 col-md-6">
-          <label class="form-label fw-semibold">Marca</label>
-          <select name="marca" class="form-select">
-            <option value="">Todas</option>
-            {% for m in marcas %}
-              <option value="{{ m }}" {% if request.GET.marca == m %}selected{% endif %}>{{ m }}</option>
+          <label for="marca" class="form-label fw-semibold">Marca</label>
+          <input type="text" id="marca" name="marca" list="sugerencias-marcas" class="form-control"
+                 placeholder="Escriba el nombre..." value="{{ marca }}" autocomplete="off">
+          <datalist id="sugerencias-marcas">
+            {% for nombre in marcas %}
+            <option value="{{ nombre }}"></option>
             {% endfor %}
-          </select>
+          </datalist>
         </div>
         <div class="col-lg-2 col-md-6">
-          <label class="form-label fw-semibold">Año (desde)</label>
-          <input type="number" name="anio_min" placeholder="2015" value="{{ request.GET.anio_min }}" class="form-control">
+          <label for="modelo" class="form-label fw-semibold">Modelo</label>
+          <input type="text" id="modelo" name="modelo" list="sugerencias-modelos" class="form-control"
+                 placeholder="Escriba el nombre..." value="{{ modelo }}" autocomplete="off">
+          <datalist id="sugerencias-modelos">
+            {% for nombre in modelos %}
+            <option value="{{ nombre }}"></option>
+            {% endfor %}
+          </datalist>
         </div>
         <div class="col-lg-2 col-md-6">
-          <label class="form-label fw-semibold">Año (hasta)</label>
-          <input type="number" name="anio_max" placeholder="2024" value="{{ request.GET.anio_max }}" class="form-control">
+          <label for="anio_min" class="form-label fw-semibold">Año (desde)</label>
+          <input type="number" id="anio_min" name="anio_min" placeholder="2015" value="{{ request.GET.anio_min }}" class="form-control">
         </div>
         <div class="col-lg-2 col-md-6">
-          <label class="form-label opacity-0">Buscar</label>
-          <button type="submit" class="btn btn-primary w-100">Buscar</button>
+          <label for="anio_max" class="form-label fw-semibold">Año (hasta)</label>
+          <input type="number" id="anio_max" name="anio_max" placeholder="2024" value="{{ request.GET.anio_max }}" class="form-control">
         </div>
         <div class="col-lg-2 col-md-6">
-          <label class="form-label opacity-0">Limpiar</label>
-          <a href="{% url 'lista_vehiculos' %}" class="btn btn-outline-secondary w-100">Limpiar</a>
+          <label class="form-label opacity-0">Acciones</label>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Buscar</button>
+            <a href="{% url 'lista_vehiculos' %}" class="btn btn-outline-secondary flex-fill">Limpiar</a>
+          </div>
         </div>
       </form>
     </div>
@@ -129,16 +155,7 @@
           <p class="text-primary fw-bold fs-5 mb-1">{{ vehiculo.costo_compra|floatformat:0 }} Gs.</p>
           <p class="text-muted small mb-1">Proveedor: {{ vehiculo.proveedor|default:'Sin proveedor' }}</p>
           <p class="text-muted small mb-3">
-            Estado: 
-            {% if vehiculo.estado == 'disponible' %}
-              <span class="badge bg-success">Disponible</span>
-            {% elif vehiculo.estado == 'vendido' %}
-              <span class="badge bg-danger">Vendido</span>
-            {% elif vehiculo.estado == 'mantenimiento' %}
-              <span class="badge bg-warning text-dark">Mantenimiento</span>
-            {% else %}
-              <span class="badge bg-secondary">{{ vehiculo.estado }}</span>
-            {% endif %}
+            Estado: <span class="badge bg-success">Disponible</span>
           </p>
         </div>
         <div class="card-footer bg-white border-top-0 pb-3">

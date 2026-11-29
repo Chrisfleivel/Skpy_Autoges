@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Banco, Moneda, OrdenPagoExterior
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 
 User = get_user_model()
 
@@ -94,10 +95,8 @@ class BancosTests(TestCase):
     def test_exportaciones(self):
         response = self.client.get(reverse('exportar_bancos_csv'), {'estado': 'ACTIVO'})
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="bancos.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('Kookmin Bank', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'bancos.csv', 'Kookmin Bank', documento='Bancos')
         self.assertNotIn('Banco Antiguo', contenido)
 
         response = self.client.get(reverse('exportar_bancos_pdf'), {'pais': 'KR'})

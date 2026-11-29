@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from configuraciones_maestras.forms import OrdenPagoExteriorForm
 from configuraciones_maestras.models import Banco, Moneda, OrdenPagoExterior
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 
 User = get_user_model()
 
@@ -172,10 +173,10 @@ class OrdenesPagoExteriorTests(TestCase):
             reverse('exportar_ordenes_pago_exterior_csv'), {'moneda': 'USD'},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="ordenes_pago_exterior.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('Korean Auto Parts Co.', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'ordenes_pago_exterior.csv', 'Korean Auto Parts Co.',
+            documento='Órdenes de pago exterior')
+
         self.assertIn('Hyundai Motor Company', contenido)
         self.assertNotIn('Proveedor Local S.A.', contenido)
 

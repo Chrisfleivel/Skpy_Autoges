@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Empresa, PuntoExpedicion, Sucursal
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from cobranzas.models import Caja
 
 User = get_user_model()
@@ -123,12 +124,21 @@ class ReportesMaestrosTests(FiltrosMaestrosTests):
             ('exportar_todas_las_cajas_csv', [], 'text/csv', 'todas_las_cajas.csv'),
             ('exportar_todas_las_cajas_pdf', [], 'application/pdf', 'reporte_todas_las_cajas.pdf'),
         ]
+        documentos_csv = {
+            'exportar_sucursales_csv': 'Sucursales',
+            'exportar_puntos_expedicion_csv': 'Puntos de expedición',
+            'exportar_cajas_csv': 'Cajas',
+            'exportar_todas_las_cajas_csv': 'Todas las cajas',
+        }
         for nombre, args, content_type, archivo in casos:
             with self.subTest(vista=nombre):
                 response = self.client.get(reverse(nombre, args=args))
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response['Content-Type'].startswith(content_type))
                 self.assertIn(f'filename="{archivo}"', response['Content-Disposition'])
+                if content_type == 'text/csv':
+                    afirmar_csv_excel(
+                        self, response, archivo, documento=documentos_csv[nombre])
 
     def test_informes_respetan_los_filtros(self):
         response = self.client.get(reverse('exportar_sucursales_csv'), {'estado': 'INACTIVO'})
@@ -167,9 +177,9 @@ class SelectorCajasTests(FiltrosMaestrosTests):
             global_cajas,
             reverse('lista_cajas', args=[self.sucursal_activa.pk]),
         )
-        # El menú desplegable de Configuración incluye el nuevo enlace.
-        lista_sucursales = self.client.get(reverse('lista_sucursales'))
-        self.assertContains(lista_sucursales, reverse('selector_cajas'))
+        # El acceso a cajas por sucursal está en la ficha de empresa, no en el menú.
+        lista_empresas = self.client.get(reverse('lista_empresas'))
+        self.assertContains(lista_empresas, reverse('selector_cajas'))
 
     def test_estetica_lista_global(self):
         """La vista global usa el mismo patrón visual que lista_clientes.html."""

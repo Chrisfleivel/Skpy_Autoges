@@ -16,7 +16,12 @@
         </div>
       </div>
     </div>
-    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+    <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex gap-2 justify-content-md-end flex-wrap">
+      {% if puede_configurar_repuestos %}
+      <a href="{% url 'configuracion_repuestos' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-gear me-2"></i>Configuración de repuestos
+      </a>
+      {% endif %}
       <a href="{% url 'agregar_repuesto' %}" class="btn btn-primary shadow-sm">
         <i class="bi bi-plus-circle-fill me-2"></i>Agregar Repuesto
       </a>

@@ -73,24 +73,6 @@
                 <div class="fw-semibold">{{ empresa.ruc|default:'No registrado' }}</div>
               </div>
               <div class="col-md-6">
-                <label class="text-muted small d-block mb-1">Punto de expedición</label>
-                {% if puntos_expedicion %}
-                  {% for punto in puntos_expedicion %}
-                    <div class="fw-semibold">
-                      <span class="font-monospace">{{ punto.prefijo }}</span>
-                      {% if not punto.activo %}<span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Inactivo</span>{% endif %}
-                    </div>
-                    <small class="text-muted">Próximo número: {{ punto.proximo_numero }}</small>
-                  {% endfor %}
-                {% else %}
-                  <div class="fw-semibold text-warning">Sin configurar</div>
-                  <small class="text-muted">
-                    Se configura en
-                    <a href="{% url 'lista_puntos_expedicion' %}">Puntos de Expedición</a>.
-                  </small>
-                {% endif %}
-              </div>
-              <div class="col-md-6">
                 <label class="text-muted small d-block mb-1">Teléfono</label>
                 <div class="fw-semibold">{{ empresa.telefono|default:'No registrado' }}</div>
               </div>
@@ -98,19 +80,113 @@
                 <label class="text-muted small d-block mb-1">Email</label>
                 <div class="fw-semibold">{{ empresa.email|default:'No registrado' }}</div>
               </div>
+              <div class="col-md-6">
+                <label class="text-muted small d-block mb-1">Fecha de creación de la Plataforma</label>
+                <div class="fw-semibold">{{ empresa.fecha_creacion|date:'d/m/Y H:i' }}</div>
+              </div>
               <div class="col-12">
                 <label class="text-muted small d-block mb-1">Dirección</label>
                 <div class="fw-semibold">{{ empresa.direccion|default:'No registrada' }}</div>
               </div>
               <div class="col-12">
-                <label class="text-muted small d-block mb-1">Fecha de creación</label>
-                <div class="fw-semibold">{{ empresa.fecha_creacion|date:'d/m/Y H:i' }}</div>
+                <label class="text-muted small d-block mb-1">Actividades económicas</label>
+                <div class="fw-semibold">{{ empresa.actividades_economicas|default:'No registradas'|linebreaksbr }}</div>
               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
+
+    {% if tiene_accesos_rapidos %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-lightning-charge text-primary fs-5"></i>
+            <h2 class="h5 fw-bold mb-0">Accesos rápidos</h2>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            {% if puede_listar_sucursales %}
+            <div class="col-md-6 col-xl-3">
+              <a href="{% url 'lista_sucursales' %}" class="text-decoration-none h-100 d-block">
+                <div class="card border-0 bg-light h-100 hover-shadow">
+                  <div class="card-body p-4">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <div class="bg-primary bg-opacity-10 rounded-circle p-3 mb-3">
+                        <i class="bi bi-geo-alt text-primary fs-4"></i>
+                      </div>
+                      <span class="badge bg-primary rounded-pill">{{ total_sucursales }}</span>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Sucursales</h3>
+                    <p class="text-muted small mb-0">Administrar las sucursales registradas.</p>
+                  </div>
+                </div>
+              </a>
+            </div>
+            {% endif %}
+
+            {% if puede_listar_puntos_expedicion %}
+            <div class="col-md-6 col-xl-3">
+              <a href="{% url 'lista_puntos_expedicion' %}" class="text-decoration-none h-100 d-block">
+                <div class="card border-0 bg-light h-100 hover-shadow">
+                  <div class="card-body p-4">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <div class="bg-info bg-opacity-10 rounded-circle p-3 mb-3">
+                        <i class="bi bi-ticket-perforated text-info fs-4"></i>
+                      </div>
+                      <span class="badge bg-info rounded-pill">{{ total_puntos_expedicion }}</span>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Puntos de expedición</h3>
+                    <p class="text-muted small mb-0">Configurar timbrado y correlativos.</p>
+                  </div>
+                </div>
+              </a>
+            </div>
+            {% endif %}
+
+            {% if puede_listar_cajas %}
+            <div class="col-md-6 col-xl-3">
+              <a href="{% url 'selector_cajas' %}" class="text-decoration-none h-100 d-block">
+                <div class="card border-0 bg-light h-100 hover-shadow">
+                  <div class="card-body p-4">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <div class="bg-success bg-opacity-10 rounded-circle p-3 mb-3">
+                        <i class="bi bi-cash-coin text-success fs-4"></i>
+                      </div>
+                      <span class="badge bg-success rounded-pill">{{ total_cajas }}</span>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Cajas</h3>
+                    <p class="text-muted small mb-0">{{ total_cajas_abiertas }} {% if total_cajas_abiertas == 1 %}abierta{% else %}abiertas{% endif %}. Administrar por sucursal.</p>
+                  </div>
+                </div>
+              </a>
+            </div>
+            {% endif %}
+
+            {% if puede_reporte_empresa %}
+            <div class="col-md-6 col-xl-3">
+              <a href="{% url 'reporte_empresa' %}" class="text-decoration-none h-100 d-block">
+                <div class="card border-0 bg-light h-100 hover-shadow">
+                  <div class="card-body p-4">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <div class="bg-warning bg-opacity-10 rounded-circle p-3 mb-3">
+                        <i class="bi bi-bar-chart-line text-warning fs-4"></i>
+                      </div>
+                      <span class="badge bg-warning text-dark rounded-pill">{{ total_clientes }}</span>
+                    </div>
+                    <h3 class="h6 fw-bold mb-1">Estado de la empresa</h3>
+                    <p class="text-muted small mb-0">Clientes, pedidos, facturas y cobros en un solo informe.</p>
+                  </div>
+                </div>
+              </a>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
   {% else %}
     <div class="card border-0 shadow-sm">
       <div class="card-body text-center py-5">

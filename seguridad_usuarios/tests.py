@@ -3,8 +3,10 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from unittest.mock import patch
 
 from configuraciones_maestras.models import Cargo, Departamento, Empresa, Sucursal
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 
 from .forms import EmpleadoForm, ContactoEmpleadoForm
 from .models import Empleado, Permiso, Rol, UsuarioPerfil
@@ -88,6 +90,106 @@ class ListaEmpleadosFilterTests(TestCase):
         })
 
         self.assertEqual(list(response.context['empleados']), [self.empleado_2])
+
+
+class ListaEmpleadosSucursalFilterTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username='admin-sucursal',
+            email='admin-sucursal@example.com',
+            password='pass12345',
+        )
+        self.empresa = Empresa.objects.create(
+            nombre='Empresa Activa', ruc='80000010', email='activa@test.com',
+            telefono='123', direccion='Av. Principal 1',
+        )
+        self.empresa_otra = Empresa.objects.create(
+            nombre='Otra Empresa', ruc='80000020', email='otra@test.com',
+            telefono='456', direccion='Av. Otra 2',
+        )
+        self.sucursal_a = Sucursal.objects.create(empresa=self.empresa, nombre='Matriz', activa=True)
+        self.sucursal_b = Sucursal.objects.create(empresa=self.empresa, nombre='Sucursal Norte', activa=True)
+        self.sucursal_inactiva = Sucursal.objects.create(empresa=self.empresa, nombre='Sucursal Vieja', activa=False)
+        self.sucursal_otra_empresa = Sucursal.objects.create(
+            empresa=self.empresa_otra, nombre='Sucursal ajena', activa=True,
+        )
+        self.departamento = Departamento.objects.create(empresa=self.empresa, nombre='Ventas', estado=True)
+        self.cargo = Cargo.objects.create(nombre='Vendedor', departamento=self.departamento, estado=True)
+
+        self.empleado_a = self._empleado('Carlos', '20000001', self.sucursal_a)
+        self.empleado_b = self._empleado('Ana', '20000002', self.sucursal_b)
+        self.empleado_sin_sucursal = self._empleado('Luis', '20000003', None)
+
+    def _empleado(self, nombre, documento, sucursal):
+        return Empleado.objects.create(
+            tipo_persona='FISICA',
+            nombre=nombre,
+            apellidos='Prueba',
+            documento_identidad=documento,
+            email=f'{nombre.lower()}@example.com',
+            departamento=self.departamento,
+            cargo=self.cargo,
+            sucursal=sucursal,
+            tiene_usuario=False,
+        )
+
+    def test_lista_filtra_por_sucursal(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('lista_empleados'), {
+            'sucursal_id': self.sucursal_b.pk,
+        })
+
+        self.assertEqual(list(response.context['empleados']), [self.empleado_b])
+        self.assertContains(response, 'name="sucursal_id"')
+
+    def test_lista_acepta_alias_sucursal_y_opcion_sin_sucursal(self):
+        self.client.force_login(self.user)
+
+        por_alias = self.client.get(reverse('lista_empleados'), {
+            'sucursal': str(self.sucursal_b.pk),
+        })
+        sin_sucursal = self.client.get(reverse('lista_empleados'), {
+            'sucursal_id': 'none',
+        })
+
+        self.assertEqual(list(por_alias.context['empleados']), [self.empleado_b])
+        self.assertEqual(list(sin_sucursal.context['empleados']), [self.empleado_sin_sucursal])
+
+    def test_combo_solo_muestra_sucursales_de_la_empresa_activa(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('lista_empleados'))
+
+        sucursales = list(response.context['sucursales'])
+        self.assertIn(self.sucursal_inactiva, sucursales)
+        self.assertNotIn(self.sucursal_otra_empresa, sucursales)
+        self.assertContains(response, self.sucursal_inactiva.nombre)
+
+    def test_csv_respeta_el_filtro_de_sucursal(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('reporte_empleados'), {
+            'sucursal_id': self.sucursal_b.pk,
+        })
+        contenido = afirmar_csv_excel(
+            self, response, texto='Ana', documento='Reporte de empleados')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('Carlos', contenido)
+        self.assertNotIn('Luis', contenido)
+
+    @patch('seguridad_usuarios.views.render_to_string', return_value='<html></html>')
+    def test_pdf_respeta_el_filtro_de_sucursal(self, render_mock):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('reporte_empleados_pdf'), {
+            'sucursal_id': self.sucursal_b.pk,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        empleados = render_mock.call_args.args[1]['empleados']
+        self.assertEqual(list(empleados), [self.empleado_b])
 
 
 class EmpleadoEmpresaScopeTests(TestCase):

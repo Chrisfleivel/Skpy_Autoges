@@ -11,6 +11,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from seguridad_usuarios.decorators import revisar_permiso
+from configuraciones_maestras.models import Factura
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 from ventas.models import Venta
 
@@ -33,6 +34,19 @@ def _ventas_del_periodo(fecha_inicio, fecha_hasta):
         .filter(creado__date__gte=fecha_inicio, creado__date__lte=fecha_hasta)
         .exclude(estado='BORRADOR')
     )
+
+
+def _tiene_permiso_ventas(request, nombre_completo):
+    """Indica si el usuario tiene un permiso por autenticación directa o por perfil/rol."""
+    usuario = request.user
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser:
+        return True
+    if usuario.has_perm(nombre_completo):
+        return True
+    perfil = getattr(usuario, 'perfil', None)
+    return bool(perfil and nombre_completo in perfil.permisos_asignados())
 
 
 @revisar_permiso('ventas.reporte_ventas_por_vendedor')
@@ -203,3 +217,139 @@ def reporte_margen_por_sucursal(request):
 def exportar_reporte_margen_por_sucursal_pdf(request):
     """Exporta el reporte de margen por sucursal a PDF."""
     return _exportar_margen_pdf(request, 'sucursal', 'reporte_margen_por_sucursal.pdf')
+
+
+# --------------------------------------------------------------------------
+# Centro de análisis de ventas (B1)
+# --------------------------------------------------------------------------
+
+def _contexto_analisis_ventas(request):
+    """Contexto compartido del hub de análisis de ventas y facturas emitidas."""
+    fecha_inicio = _fecha_reporte(request.GET.get('fecha_inicio'), timezone.localdate() - timedelta(days=6))
+    fecha_hasta = _fecha_reporte(request.GET.get('fecha_hasta'), timezone.localdate())
+
+    ventas = _ventas_del_periodo(fecha_inicio, fecha_hasta)
+    facturas = (
+        Factura.objects
+        .select_related('moneda')
+        .filter(fecha_emision__date__gte=fecha_inicio, fecha_emision__date__lte=fecha_hasta)
+    )
+    # Las anuladas se cuentan aparte, pero no suman al total facturado.
+    facturas_vigentes = facturas.exclude(estado='ANULADA')
+
+    ventas_por_moneda = list(
+        ventas
+        .values('moneda')
+        .annotate(
+            cantidad=Count('id'),
+            total=Sum('total'),
+            pagado=Sum('monto_pagado'),
+            saldo=Sum('saldo_pendiente'),
+        )
+        .order_by('moneda')
+    )
+    facturas_por_moneda = list(
+        facturas_vigentes
+        .values('moneda__codigo')
+        .annotate(
+            cantidad=Count('id'),
+            total=Sum('total'),
+            iva=Sum('iva'),
+            saldo=Sum('saldo_pendiente'),
+        )
+        .order_by('moneda__codigo')
+    )
+
+    # Serie diaria comparativa, agrupada también por moneda para no mezclar divisas.
+    serie = {}
+    for venta in ventas:
+        moneda = venta.moneda or ''
+        fecha = timezone.localtime(venta.creado).date()
+        fila = serie.setdefault((fecha, moneda), {
+            'fecha': fecha,
+            'moneda': moneda,
+            'cantidad_ventas': 0,
+            'total_ventas': Decimal('0.00'),
+            'cantidad_facturas': 0,
+            'total_facturado': Decimal('0.00'),
+        })
+        fila['cantidad_ventas'] += 1
+        fila['total_ventas'] += Decimal(str(venta.total or 0))
+
+    for factura in facturas_vigentes:
+        moneda = factura.moneda.codigo if factura.moneda_id else ''
+        fecha = timezone.localtime(factura.fecha_emision).date()
+        fila = serie.setdefault((fecha, moneda), {
+            'fecha': fecha,
+            'moneda': moneda,
+            'cantidad_ventas': 0,
+            'total_ventas': Decimal('0.00'),
+            'cantidad_facturas': 0,
+            'total_facturado': Decimal('0.00'),
+        })
+        fila['cantidad_facturas'] += 1
+        fila['total_facturado'] += Decimal(str(factura.total or 0))
+
+    secciones = [
+        {
+            'nombre': 'Ventas por vendedor',
+            'descripcion': 'Monto total, cantidad de ventas y monto pagado por vendedor.',
+            'icono': 'bi-person-violet',
+            'url_name': 'reporte_ventas_por_vendedor',
+            'permiso': 'ventas.reporte_ventas_por_vendedor',
+        },
+        {
+            'nombre': 'Ventas por sucursal',
+            'descripcion': 'Monto total, cantidad de ventas y monto pagado por sucursal.',
+            'icono': 'bi-building',
+            'url_name': 'reporte_ventas_por_sucursal',
+            'permiso': 'ventas.reporte_ventas_por_sucursal',
+        },
+        {
+            'nombre': 'Margen por vendedor',
+            'descripcion': 'Margen de ganancia (total − costo de repuestos) por vendedor.',
+            'icono': 'bi-graph-up-arrow',
+            'url_name': 'reporte_margen_por_vendedor',
+            'permiso': 'ventas.reporte_margen_por_vendedor',
+        },
+        {
+            'nombre': 'Margen por sucursal',
+            'descripcion': 'Margen de ganancia (total − costo de repuestos) por sucursal.',
+            'icono': 'bi-bar-chart-line',
+            'url_name': 'reporte_margen_por_sucursal',
+            'permiso': 'ventas.reporte_margen_por_sucursal',
+        },
+        {
+            'nombre': 'Facturas emitidas',
+            'descripcion': 'Libro de facturas con número fiscal, estado y saldo.',
+            'icono': 'bi-file-earmark-text',
+            'url_name': 'lista_facturas',
+            'permiso': 'cobranzas.listar_facturas',
+        },
+    ]
+    for seccion in secciones:
+        seccion['visible'] = _tiene_permiso_ventas(request, seccion['permiso'])
+
+    return {
+        'fecha_inicio': fecha_inicio,
+        'fecha_hasta': fecha_hasta,
+        'total_ventas': ventas.count(),
+        'total_facturas': facturas.count(),
+        'facturas_anuladas': facturas.filter(estado='ANULADA').count(),
+        'ventas_por_moneda': ventas_por_moneda,
+        'facturas_por_moneda': facturas_por_moneda,
+        'facturas_por_estado': list(
+            facturas.values('estado').annotate(cantidad=Count('id')).order_by('estado')
+        ),
+        'serie_diaria': sorted(
+            serie.values(), key=lambda fila: (fila['fecha'], fila['moneda'])
+        ),
+        'dias_con_movimiento': len({fila['fecha'] for fila in serie.values()}),
+        'secciones': [seccion for seccion in secciones if seccion['visible']],
+    }
+
+
+@revisar_permiso('ventas.analisis_ventas')
+def analisis_ventas(request):
+    """Centro de análisis de ventas: KPIs, serie diaria y accesos a informes."""
+    return render(request, 'ventas/analisis_ventas.html', _contexto_analisis_ventas(request))

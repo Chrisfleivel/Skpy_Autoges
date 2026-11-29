@@ -4,13 +4,23 @@ from . import views
 
 urlpatterns = [
     path('', views.lista_pedidos_cobranzas, name='lista_pedidos_cobranzas'),
+    path('pedidos-venta/', views.lista_pedidos_venta, name='lista_pedidos_venta'),
+    path(
+        'pedidos-venta/exportar_csv/',
+        views.exportar_pedidos_venta_csv,
+        name='exportar_pedidos_venta_csv',
+    ),
     path('dashboard/', views.dashboard_caja, name='dashboard_caja'),
     path('reporte-caja/', views.reporte_caja, name='reporte_caja'),
     path('reporte-caja/exportar_pdf/', views.exportar_reporte_caja_pdf, name='exportar_reporte_caja_pdf'),
     path('reporte-caja/exportar/', views.exportar_reporte_caja_csv, name='exportar_reporte_caja_csv'),
+    path('caja/<int:caja_id>/analisis/', views.analisis_movimientos_caja, name='analisis_movimientos_caja'),
+    path('caja/<int:caja_id>/analisis/exportar_pdf/', views.exportar_analisis_movimientos_caja_pdf, name='exportar_analisis_movimientos_caja_pdf'),
     path('reporte-comparativo/', views.reporte_comparativo, name='reporte_comparativo'),
     path('reporte-comparativo/pdf/', views.reporte_comparativo_pdf, name='reporte_comparativo_pdf'),
-    path('reporte-comparativo/excel/', views.reporte_comparativo_excel, name='reporte_comparativo_excel'),
+    path('reporte-comparativo/csv/', views.reporte_comparativo_csv, name='reporte_comparativo_csv'),
+    # Se conserva la ruta anterior como alias para no romper accesos guardados.
+    path('reporte-comparativo/excel/', views.reporte_comparativo_csv, name='reporte_comparativo_excel'),
     path('panel-caja/', views.panel_caja, name='panel_caja'),
     path('resumen-dia/', views.resumen_dia, name='resumen_dia'),
     path('caja/abrir/', views.abrir_caja, name='abrir_nueva_caja'),

@@ -12,6 +12,8 @@ Cubre lo que se corrigió del CRUD existente:
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -67,6 +69,14 @@ class TallerTestCase(TestCase):
         )
         self.stock = StockRepuesto.objects.create(
             repuesto=self.repuesto, deposito=self.deposito, cantidad=10, reservado=0)
+
+    def _dar_permisos(self, usuario, *codenames):
+        content_type = ContentType.objects.get_for_model(MantenimientoVehiculo)
+        for codename in codenames:
+            permiso, _ = Permission.objects.get_or_create(
+                codename=codename, content_type=content_type,
+            )
+            usuario.user_permissions.add(permiso)
 
     def _mantenimiento(self, **campos):
         datos = dict(
@@ -303,6 +313,39 @@ class TallerTestCase(TestCase):
         contenido = respuesta.content.decode()
         self.assertIn(reverse('lista_mantenimientos'), contenido)
         self.assertIn('Taller', contenido)
+
+    def test_boton_configuracion_de_talleres_lleva_a_lista_talleres(self):
+        respuesta = self.client.get(reverse('lista_mantenimientos'))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context['puede_configurar_talleres'])
+        self.assertContains(respuesta, 'Configuración de talleres')
+        self.assertContains(respuesta, reverse('lista_talleres'))
+
+    def test_usuario_con_listar_talleres_ve_el_boton(self):
+        usuario = get_user_model().objects.create_user(
+            username='con-listar-talleres', password='x')
+        self._dar_permisos(usuario, 'listar_mantenimientos', 'listar_talleres')
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(reverse('lista_mantenimientos'))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Configuración de talleres')
+        self.assertContains(respuesta, reverse('lista_talleres'))
+
+    def test_usuario_sin_listar_talleres_no_ve_el_boton(self):
+        usuario = get_user_model().objects.create_user(
+            username='sin-listar-talleres', password='x')
+        self._dar_permisos(usuario, 'listar_mantenimientos')
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(reverse('lista_mantenimientos'))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.context['puede_configurar_talleres'])
+        self.assertNotContains(respuesta, 'Configuración de talleres')
+        self.assertNotContains(respuesta, reverse('lista_talleres'))
 
     def test_un_get_a_eliminar_taller_no_borra_solo_el_post_borra(self):
         taller = Taller.objects.create(nombre='Taller Eliminable', activo=True)

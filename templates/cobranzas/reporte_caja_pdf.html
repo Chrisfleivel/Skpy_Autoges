@@ -20,6 +20,7 @@
   <h1>Resumen de caja (PDF)</h1>
   <p class="resumen">
     Periodo: <span>{{ fecha_inicio|date:'d/m/Y' }}</span> al <span>{{ fecha_fin|date:'d/m/Y' }}</span><br>
+    Caja: <span>{{ caja_seleccionada|default:'Todas las cajas' }}</span><br>
     Total cobrado: <span>{{ total_cobrado|default:'0' }}</span> ·
     Efectivo: <span>{{ total_efectivo|default:'0' }}</span> ·
     Transferencias: <span>{{ total_transferencia|default:'0' }}</span>

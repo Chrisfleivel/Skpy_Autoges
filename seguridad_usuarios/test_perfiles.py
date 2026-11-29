@@ -12,6 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Cargo, Departamento
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from seguridad_usuarios.models import Empleado, Permiso, Rol, UsuarioPerfil
 
 User = get_user_model()
@@ -83,10 +84,8 @@ class GestionPerfilesTests(TestCase):
     def test_exportar_perfiles_csv(self):
         response = self.client.get(reverse('exportar_perfiles_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="perfiles.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('adminperfiles', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'perfiles.csv', 'adminperfiles', documento='Perfiles')
         self.assertIn('Rol Directo', contenido)
         self.assertIn('Rol Cargo', contenido)
 

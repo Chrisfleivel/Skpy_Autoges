@@ -24,17 +24,25 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form method="GET" class="row g-3 align-items-end">
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label for="search_query" class="form-label fw-semibold">Buscar modelo</label>
                         <input type="text" id="search_query" name="search_query" class="form-control" placeholder="Nombre del modelo o marca..." value="{{ query }}">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="marca_id" class="form-label fw-semibold">Filtrar por marca</label>
                         <select id="marca_id" name="marca_id" class="form-select">
                             <option value="">Todas las marcas</option>
                             {% for marca in marcas %}
                             <option value="{{ marca.id }}" {% if marca_id == marca.id|stringformat:"s" %}selected{% endif %}>{{ marca.nombre }}</option>
                             {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="estado" class="form-label fw-semibold">Estado</label>
+                        <select id="estado" name="estado" class="form-select">
+                            <option value="">Todos</option>
+                            <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activos</option>
+                            <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivos</option>
                         </select>
                     </div>
                     <div class="col-md-3 d-flex gap-2">
@@ -64,6 +72,7 @@
                             <th class="border-0 fw-semibold">Marca</th>
                             <th class="border-0 fw-semibold">Modelo</th>
                             <th class="border-0 fw-semibold">Tipo</th>
+                            <th class="border-0 fw-semibold">Estado</th>
                             <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
                         </tr>
                     </thead>
@@ -82,6 +91,13 @@
                                 </a>
                             </td>
                             <td class="text-muted">{{ modelo.tipo_vehiculo.nombre|default:'Sin tipo' }}</td>
+                            <td>
+                                {% if modelo.estado %}
+                                    <span class="badge bg-success">Activo</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactivo</span>
+                                {% endif %}
+                            </td>
                             <td class="text-end pe-4">
                                 <a href="{% url 'detalle_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
                                     <i class="bi bi-eye"></i>
@@ -89,6 +105,14 @@
                                 <a href="{% url 'editar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
+                                {% if user.is_superuser or 'cambiar_estado_modelos_vehiculos' in user.perfil.permisos_simplificados %}
+                                <form method="post" action="{% url 'cambiar_estado_modelo_vehiculo' modelo.id %}?{{ request.GET.urlencode }}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning me-1" title="{% if modelo.estado %}Inactivar{% else %}Activar{% endif %}" aria-label="Cambiar estado del modelo"{% if modelo.estado %} onclick="return confirm('¿Inactivar este modelo?');"{% endif %}>
+                                        <i class="bi bi-toggle-{% if modelo.estado %}on{% else %}off{% endif %}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
                                 <a href="{% url 'eliminar_modelo_vehiculo' modelo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este modelo? Esta acción no se puede deshacer.');">
                                     <i class="bi bi-trash"></i>
                                 </a>

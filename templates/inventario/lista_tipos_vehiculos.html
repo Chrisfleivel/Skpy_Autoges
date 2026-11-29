@@ -24,9 +24,17 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form method="GET" class="row g-3 align-items-end">
-                <div class="col-md-8">
+                <div class="col-md-5">
                     <label for="search_query" class="form-label fw-semibold">Buscar tipo</label>
                     <input type="text" id="search_query" name="search_query" class="form-control" placeholder="Nombre del tipo..." value="{{ query }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="estado" class="form-label fw-semibold">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activos</option>
+                        <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivos</option>
+                    </select>
                 </div>
                 <div class="col-md-4 d-flex gap-2">
                     <button type="submit" class="btn btn-primary mt-3">
@@ -54,6 +62,7 @@
                             <th class="border-0 fw-semibold ps-4">#</th>
                             <th class="border-0 fw-semibold">Tipo de Vehículo</th>
                             <th class="border-0 fw-semibold">Descripción</th>
+                            <th class="border-0 fw-semibold">Estado</th>
                             <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
                         </tr>
                     </thead>
@@ -67,6 +76,13 @@
                                 </a>
                             </td>
                             <td class="text-muted">{{ tipo.descripcion|default:'Sin descripción' }}</td>
+                            <td>
+                                {% if tipo.estado %}
+                                    <span class="badge bg-success">Activo</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactivo</span>
+                                {% endif %}
+                            </td>
                             <td class="text-end pe-4">
                                 <a href="{% url 'detalle_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles">
                                     <i class="bi bi-eye"></i>
@@ -74,6 +90,14 @@
                                 <a href="{% url 'editar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
+                                {% if user.is_superuser or 'cambiar_estado_tipos_vehiculos' in user.perfil.permisos_simplificados %}
+                                <form method="post" action="{% url 'cambiar_estado_tipo_vehiculo' tipo.id %}?{{ request.GET.urlencode }}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning me-1" title="{% if tipo.estado %}Inactivar{% else %}Activar{% endif %}" aria-label="Cambiar estado del tipo de vehículo"{% if tipo.estado %} onclick="return confirm('¿Inactivar este tipo?');"{% endif %}>
+                                        <i class="bi bi-toggle-{% if tipo.estado %}on{% else %}off{% endif %}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
                                 <a href="{% url 'eliminar_tipo_vehiculo' tipo.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="return confirm('¿Eliminar este tipo? Esta acción no se puede deshacer.');">
                                     <i class="bi bi-trash"></i>
                                 </a>

@@ -48,6 +48,21 @@ from .services import (
 )
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 
+
+def _tiene_permiso_inventario(request, codename):
+    """Indica si el usuario tiene un permiso de inventario por auth o por perfil/rol."""
+    usuario = request.user
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser:
+        return True
+    nombre_completo = f'inventario.{codename}'
+    if usuario.has_perm(nombre_completo):
+        return True
+    perfil = getattr(usuario, 'perfil', None)
+    return bool(perfil and codename in perfil.permisos_simplificados())
+
+
 # --------------------------------------------------------------------------
 # Vistas para la gestión de Inventario
 # --------------------------------------------------------------------------
@@ -201,44 +216,207 @@ def ajax_modelos_por_marca(request):
 
 @revisar_permiso('inventario.listar_vehiculos')
 def lista_vehiculos(request):
-    """Vista mejorada con filtros avanzados."""
-    vehiculos = Vehiculo.objects.all()
+    """Lista operativa de venta: solo vehículos disponibles para vender.
 
-    # Capturar parámetros GET
-    query = request.GET.get('search_query', '')
-    marca = request.GET.get('marca', '')
+    Los que ya se vendieron (o están en otro estado) se consultan en otra
+    vista. Marca y modelo se filtran por nombre; se aceptan ids numéricos
+    para no romper enlaces guardados con el formulario anterior.
+    """
+    query = (request.GET.get('search_query') or '').strip()
+    marca = (request.GET.get('marca') or '').strip()
+    modelo = (request.GET.get('modelo') or '').strip()
     anio_min = request.GET.get('anio_min')
     anio_max = request.GET.get('anio_max')
     precio_min = request.GET.get('precio_min')
     precio_max = request.GET.get('precio_max')
 
-    # Filtro de texto (Modelo)
+    vehiculos = Vehiculo.objects.filter(estado='disponible').select_related(
+        'marca', 'modelo', 'proveedor',
+    )
+
     if query:
         vehiculos = vehiculos.filter(modelo__nombre__icontains=query)
-    
-    # Filtro por Marca exacta
-    if marca:
-        vehiculos = vehiculos.filter(marca=marca)
 
-    # Filtros de Rango de Año
+    if marca:
+        if marca.isdigit():
+            vehiculos = vehiculos.filter(marca_id=int(marca))
+        else:
+            vehiculos = vehiculos.filter(marca__nombre__icontains=marca)
+
+    if modelo:
+        if modelo.isdigit():
+            vehiculos = vehiculos.filter(modelo_id=int(modelo))
+        else:
+            vehiculos = vehiculos.filter(modelo__nombre__icontains=modelo)
+
     if anio_min:
         vehiculos = vehiculos.filter(año__gte=anio_min)
     if anio_max:
         vehiculos = vehiculos.filter(año__lte=anio_max)
-
-    # Filtros de Rango de Precio
     if precio_min:
         vehiculos = vehiculos.filter(costo_compra__gte=precio_min)
     if precio_max:
         vehiculos = vehiculos.filter(costo_compra__lte=precio_max)
 
-    # Obtener marcas únicas para el select del template
-    marcas_disponibles = Vehiculo.objects.values_list('marca', flat=True).distinct()
+    vehiculos = vehiculos.order_by('marca__nombre', 'modelo__nombre', 'año', 'id')
+
+    # Sugerencias del autocompletado: nombres de los catálogos activos.
+    marcas = MarcaVehiculo.objects.filter(estado=True).order_by('nombre').values_list('nombre', flat=True)
+    modelos_qs = ModeloVehiculo.objects.filter(estado=True).select_related('marca').order_by('marca__nombre', 'nombre')
+    if marca:
+        if marca.isdigit():
+            modelos_qs = modelos_qs.filter(marca_id=int(marca))
+        else:
+            modelos_qs = modelos_qs.filter(marca__nombre__icontains=marca)
+    modelos = modelos_qs.values_list('nombre', flat=True)
 
     return render(request, 'inventario/lista_vehiculos.html', {
         'vehiculos': vehiculos,
-        'marcas': marcas_disponibles
+        'marcas': marcas,
+        'modelos': modelos,
+        'marca': marca,
+        'modelo': modelo,
+        'query': query,
+        'total_disponibles': Vehiculo.objects.filter(estado='disponible').count(),
+        'puede_configurar_vehiculos': _tiene_permiso_inventario(request, 'configurar_vehiculos'),
     })
+
+
+@revisar_permiso('inventario.configurar_vehiculos')
+def configuracion_vehiculos(request):
+    """Centro de configuración de los catálogos de vehículos y sus reportes."""
+    catalogos = [
+        {
+            'nombre': 'Marcas de vehículos',
+            'descripcion': 'Administra las marcas canónicas del inventario.',
+            'icono': 'bi-patch-check',
+            'url_name': 'lista_marcas_vehiculos',
+            'permiso': 'listar_marcas_vehiculos',
+            'total': MarcaVehiculo.objects.count(),
+        },
+        {
+            'nombre': 'Tipos de vehículo',
+            'descripcion': 'Administra las categorías de vehículos (automóvil, camioneta, etc.).',
+            'icono': 'bi-car-front',
+            'url_name': 'lista_tipos_vehiculos',
+            'permiso': 'listar_tipos_vehiculos',
+            'total': TipoVehiculo.objects.count(),
+        },
+        {
+            'nombre': 'Modelos de vehículos',
+            'descripcion': 'Administra los modelos asociados a cada marca.',
+            'icono': 'bi-diagram-3',
+            'url_name': 'lista_modelos_vehiculos',
+            'permiso': 'listar_modelos_vehiculos',
+            'total': ModeloVehiculo.objects.count(),
+        },
+        {
+            'nombre': 'Tipos de transmisión',
+            'descripcion': 'Administra las transmisiones disponibles (manual, automática, etc.).',
+            'icono': 'bi-gear-wide-connected',
+            'url_name': 'lista_tipos_transmision',
+            'permiso': 'listar_tipos_transmision',
+            'total': TipoTransmision.objects.count(),
+        },
+    ]
+    reportes = [
+        {
+            'nombre': 'Reporte de vehículos',
+            'descripcion': 'Consulta el inventario de vehículos con filtros de estado y fechas.',
+            'icono': 'bi-file-earmark-bar-graph',
+            'url_name': 'reporte_vehiculos',
+            'permiso': 'reporte_vehiculos',
+        },
+        {
+            'nombre': 'Reporte PDF de vehículos',
+            'descripcion': 'Descarga el reporte de vehículos en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_vehiculos_pdf',
+            'permiso': 'reporte_vehiculos',
+        },
+    ]
+
+    for seccion in catalogos + reportes:
+        seccion['visible'] = _tiene_permiso_inventario(request, seccion['permiso'])
+
+    return render(request, 'inventario/configuracion_vehiculos.html', {
+        'catalogos': [seccion for seccion in catalogos if seccion['visible']],
+        'reportes': [seccion for seccion in reportes if seccion['visible']],
+        'total_vehiculos': Vehiculo.objects.count(),
+    })
+
+
+@revisar_permiso('inventario.configurar_repuestos')
+def configuracion_repuestos(request):
+    """Centro de configuración de las categorías de repuestos y sus reportes.
+
+    Igual que el hub de vehículos, solo enlaza vistas existentes: el permiso
+    de entrada no habilita por sí solo los catálogos ni los reportes.
+    """
+    catalogos = [
+        {
+            'nombre': 'Categorías de repuestos',
+            'descripcion': 'Administra la jerarquía de categorías (rubros y subcategorías).',
+            'icono': 'bi-diagram-3',
+            'url_name': 'lista_categorias_repuestos',
+            'permiso': 'listar_categorias_repuestos',
+            'total': CategoriaRepuesto.objects.filter(estado=True).count(),
+        },
+    ]
+    reportes = [
+        {
+            'nombre': 'Reporte de repuestos',
+            'descripcion': 'Consulta código, existencia física, mínimo y nivel de cada repuesto.',
+            'icono': 'bi-file-earmark-bar-graph',
+            'url_name': 'reporte_repuestos',
+            'permiso': 'reporte_repuestos',
+        },
+        {
+            'nombre': 'Reporte PDF de repuestos',
+            'descripcion': 'Descarga el reporte de repuestos en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_repuestos_pdf',
+            'permiso': 'reporte_repuestos',
+        },
+        {
+            'nombre': 'Inventario general',
+            'descripcion': 'Revisa el stock por depósito, los repuestos críticos y el resumen del inventario.',
+            'icono': 'bi-clipboard-data',
+            'url_name': 'reporte_inventario_general',
+            'permiso': 'reporte_inventario_general',
+        },
+        {
+            'nombre': 'PDF de inventario general',
+            'descripcion': 'Descarga el inventario general en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_inventario_general_pdf',
+            'permiso': 'reporte_inventario_general',
+        },
+        {
+            'nombre': 'Movimientos de stock',
+            'descripcion': 'Consulta entradas y salidas por periodo y depósito.',
+            'icono': 'bi-arrow-left-right',
+            'url_name': 'reporte_movimientos_stock',
+            'permiso': 'reporte_movimientos_stock',
+        },
+        {
+            'nombre': 'PDF de movimientos de stock',
+            'descripcion': 'Descarga los movimientos de stock en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_movimientos_stock_pdf',
+            'permiso': 'reporte_movimientos_stock',
+        },
+    ]
+
+    for seccion in catalogos + reportes:
+        seccion['visible'] = _tiene_permiso_inventario(request, seccion['permiso'])
+
+    return render(request, 'inventario/configuracion_repuestos.html', {
+        'catalogos': [seccion for seccion in catalogos if seccion['visible']],
+        'reportes': [seccion for seccion in reportes if seccion['visible']],
+        'total_repuestos': Repuesto.objects.count(),
+    })
+
 
 def _contexto_vehiculos_importacion(request):
     """Filtra vehículos por estado/proveedor/etc. para la lista operativa de importación."""
@@ -633,6 +811,7 @@ def lista_repuestos(request):
         'puede_ver_todas': puede_ver_todas,
         'sucursales': Sucursal.objects.order_by('nombre') if puede_ver_todas else Sucursal.objects.none(),
         'solo_con_stock': solo_con_stock,
+        'puede_configurar_repuestos': _tiene_permiso_inventario(request, 'configurar_repuestos'),
     })
 
 @revisar_permiso('inventario.detallar_repuesto')
@@ -1015,6 +1194,7 @@ def lista_mantenimientos(request):
         'fecha_hasta': fecha_hasta,
         'costo_min': costo_min,
         'costo_max': costo_max,
+        'puede_configurar_talleres': _tiene_permiso_inventario(request, 'listar_talleres'),
         'total_en_proceso': MantenimientoVehiculo.objects.filter(
             estado=MantenimientoVehiculo.Estado.EN_PROCESO).count(),
         'total_finalizados': MantenimientoVehiculo.objects.filter(
@@ -1371,6 +1551,78 @@ def editar_unidad_medida(request, unidad_id):
 # Vistas para la gestión de Marcas de Vehículos
 # --------------------------------------------------------------------------
 
+def _estado_catalogo_vehiculos(request):
+    """Normaliza `?estado=` de los catálogos (`activo`, `inactivo` o sin filtro)."""
+    estado = (request.GET.get('estado') or '').strip().lower()
+    return estado if estado in {'activo', 'inactivo'} else ''
+
+
+def _filtrar_catalogo_vehiculos_por_estado(queryset, estado):
+    """Aplica el filtro booleano de estado a un catálogo de vehículos."""
+    if estado:
+        return queryset.filter(estado=(estado == 'activo'))
+    return queryset
+
+
+def _cambiar_estado_catalogo(request, modelo, objeto_id, nombre_lista, mensaje_activar, mensaje_inactivar):
+    """Activa o inactiva un catálogo sin borrarlo; solo acepta POST.
+
+    Los filtros de la lista viajan en la query string del `action` del
+    formulario, así que se conservan al volver después del cambio.
+    """
+    objeto = get_object_or_404(modelo, pk=objeto_id)
+    if request.method != 'POST':
+        return redirect(nombre_lista)
+
+    if objeto.estado:
+        objeto.inactivar()
+        messages.success(request, mensaje_inactivar)
+    else:
+        objeto.activar()
+        messages.success(request, mensaje_activar)
+
+    respuesta = redirect(nombre_lista)
+    if request.GET.urlencode():
+        respuesta['Location'] += '?' + request.GET.urlencode()
+    return respuesta
+
+
+@revisar_permiso('inventario.cambiar_estado_marcas_vehiculos')
+def cambiar_estado_marca_vehiculo(request, marca_id):
+    """Activa o inactiva una marca (no la borra)."""
+    return _cambiar_estado_catalogo(
+        request, MarcaVehiculo, marca_id, 'lista_marcas_vehiculos',
+        'Marca activada.', 'Marca inactivada.',
+    )
+
+
+@revisar_permiso('inventario.cambiar_estado_tipos_vehiculos')
+def cambiar_estado_tipo_vehiculo(request, tipo_id):
+    """Activa o inactiva un tipo de vehículo (no lo borra)."""
+    return _cambiar_estado_catalogo(
+        request, TipoVehiculo, tipo_id, 'lista_tipos_vehiculos',
+        'Tipo de vehículo activado.', 'Tipo de vehículo inactivado.',
+    )
+
+
+@revisar_permiso('inventario.cambiar_estado_modelos_vehiculos')
+def cambiar_estado_modelo_vehiculo(request, modelo_id):
+    """Activa o inactiva un modelo (no lo borra)."""
+    return _cambiar_estado_catalogo(
+        request, ModeloVehiculo, modelo_id, 'lista_modelos_vehiculos',
+        'Modelo activado.', 'Modelo inactivado.',
+    )
+
+
+@revisar_permiso('inventario.cambiar_estado_tipos_transmision')
+def cambiar_estado_tipo_transmision(request, tipo_id):
+    """Activa o inactiva un tipo de transmisión (no lo borra)."""
+    return _cambiar_estado_catalogo(
+        request, TipoTransmision, tipo_id, 'lista_tipos_transmision',
+        'Tipo de transmisión activado.', 'Tipo de transmisión inactivado.',
+    )
+
+
 @revisar_permiso('inventario.agregar_marcas_vehiculos')
 def agregar_marca_vehiculo(request):
     if request.method == 'POST':
@@ -1386,11 +1638,14 @@ def agregar_marca_vehiculo(request):
 def lista_marcas_vehiculos(request):
     marcas = MarcaVehiculo.objects.all()
     query = request.GET.get('search_query', '')
+    estado = _estado_catalogo_vehiculos(request)
     if query:
         marcas = marcas.filter(nombre__icontains=query)
+    marcas = _filtrar_catalogo_vehiculos_por_estado(marcas, estado)
     return render(request, 'inventario/lista_marcas_vehiculos.html', {
         'marcas': marcas,
-        'query': query
+        'query': query,
+        'estado': estado,
     })
 
 @revisar_permiso('inventario.detallar_marcas_vehiculos')
@@ -1438,11 +1693,14 @@ def agregar_tipo_vehiculo(request):
 def lista_tipos_vehiculos(request):
     tipos = TipoVehiculo.objects.all()
     query = request.GET.get('search_query', '')
+    estado = _estado_catalogo_vehiculos(request)
     if query:
         tipos = tipos.filter(nombre__icontains=query)
+    tipos = _filtrar_catalogo_vehiculos_por_estado(tipos, estado)
     return render(request, 'inventario/lista_tipos_vehiculos.html', {
         'tipos': tipos,
-        'query': query
+        'query': query,
+        'estado': estado,
     })
 
 @revisar_permiso('inventario.detallar_tipos_vehiculos')
@@ -1490,11 +1748,14 @@ def agregar_tipo_transmision(request):
 def lista_tipos_transmision(request):
     tipos = TipoTransmision.objects.all()
     query = request.GET.get('search_query', '')
+    estado = _estado_catalogo_vehiculos(request)
     if query:
         tipos = tipos.filter(nombre__icontains=query)
+    tipos = _filtrar_catalogo_vehiculos_por_estado(tipos, estado)
     return render(request, 'inventario/lista_tipos_transmision.html', {
         'tipos': tipos,
-        'query': query
+        'query': query,
+        'estado': estado,
     })
 
 @revisar_permiso('inventario.detallar_tipos_transmision')
@@ -1544,6 +1805,7 @@ def lista_modelos_vehiculos(request):
     marcas = MarcaVehiculo.objects.all()
     query = request.GET.get('search_query', '')
     marca_id = request.GET.get('marca_id', '')
+    estado = _estado_catalogo_vehiculos(request)
 
     if query:
         modelos = modelos.filter(
@@ -1554,11 +1816,14 @@ def lista_modelos_vehiculos(request):
     if marca_id:
         modelos = modelos.filter(marca_id=marca_id)
 
+    modelos = _filtrar_catalogo_vehiculos_por_estado(modelos, estado)
+
     return render(request, 'inventario/lista_modelos_vehiculos.html', {
         'modelos': modelos,
         'query': query,
         'marca_id': marca_id,
         'marcas': marcas,
+        'estado': estado,
     })
 
 @revisar_permiso('inventario.detallar_modelos_vehiculos')

@@ -13,6 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Cargo, Departamento, Empresa
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from seguridad_usuarios.models import Permiso, Rol, UsuarioPerfil
 from seguridad_usuarios.roles_operativos import ROLES_OPERATIVOS
 
@@ -109,6 +110,15 @@ class GestionRolesTests(TestCase):
         self.assertEqual(rol.permisos.count(), Permiso.objects.count())
         self.assertEqual(rol.permisos.count(), rol.permisos.distinct().count())
 
+    def test_crear_administrador4_con_todos_los_permisos(self):
+        call_command('cargar_permisos')
+        call_command('crear_roles', role='Administrador4', force=True)
+
+        rol = Rol.objects.get(nombre='Administrador4')
+        self.assertTrue(rol.estado)
+        self.assertEqual(rol.permisos.count(), Permiso.objects.count())
+        self.assertEqual(rol.permisos.count(), rol.permisos.distinct().count())
+
     def test_roles_operativos_existen_con_permisos_limitados(self):
         # Los roles los crea la migración 0012 en la BD de tests.
         nombres = {r['nombre'] for r in ROLES_OPERATIVOS}
@@ -127,10 +137,8 @@ class GestionRolesTests(TestCase):
     def test_exportar_roles_csv(self):
         response = self.client.get(reverse('exportar_roles_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="roles.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('Rol de Cargo', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'roles.csv', 'Rol de Cargo', documento='Roles')
         self.assertIn('En uso', contenido)
 
     def test_exportar_roles_pdf(self):

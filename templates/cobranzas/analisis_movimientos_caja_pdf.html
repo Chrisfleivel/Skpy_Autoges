@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Análisis de movimientos de caja (PDF)</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; color: #212529; }
+    h1 { font-size: 18px; margin-bottom: 4px; }
+    h2 { font-size: 14px; margin: 12px 0 6px; }
+    .resumen { margin: 6px 0; }
+    .resumen span { font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10px; }
+    th, td { border: 1px solid #ced4da; padding: 4px; text-align: left; }
+    th { background: #e9ecef; }
+    th.num, td.num { text-align: right; }
+    .vacio { text-align: center; color: #6c757d; }
+  </style>
+</head>
+<body>
+  <h1>Análisis de movimientos de caja</h1>
+  <p class="resumen">
+    Caja: <span>{{ caja.nombre }}</span> · Sucursal: <span>{{ sucursal.nombre }}</span><br>
+    Periodo: <span>{{ fecha_inicio|date:'d/m/Y' }}</span> al <span>{{ fecha_fin|date:'d/m/Y' }}</span><br>
+    Aperturas: <span>{{ cantidad_aperturas }}</span> (Gs. {{ monto_aperturas }}) ·
+    Cierres: <span>{{ cantidad_cierres }}</span> (Gs. {{ monto_cierres }}) ·
+    Diferencia de arqueo: <span>Gs. {{ diferencia_cierres }}</span><br>
+    Total cobrado: <span>Gs. {{ total_cobrado }}</span> ·
+    Efectivo: <span>Gs. {{ total_efectivo }}</span> ·
+    Transferencias: <span>Gs. {{ total_transferencia }}</span> ·
+    Vuelto: <span>Gs. {{ total_vuelto }}</span>
+  </p>
+
+  <h2>Línea de tiempo</h2>
+  <table>
+    <thead>
+      <tr><th>Fecha y hora</th><th>Movimiento</th><th>Detalle</th><th>Empleado</th><th class="num">Monto</th></tr>
+    </thead>
+    <tbody>
+      {% for evento in eventos %}
+      <tr>
+        <td>{{ evento.fecha_hora|date:'d/m/Y H:i' }}</td>
+        <td>{{ evento.titulo }}</td>
+        <td>{{ evento.detalle }}</td>
+        <td>{{ evento.empleado|default:'-' }}</td>
+        <td class="num">{{ evento.monto }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="vacio">No hay movimientos en el periodo.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

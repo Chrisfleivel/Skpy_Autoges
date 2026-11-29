@@ -1,7 +1,6 @@
-import csv
-import io
 from django.http import HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
+from configuraciones_maestras.csv import preparar_csv
 from compras.models import FacturaComercial
 from .models import (
     Importacion,
@@ -723,8 +722,8 @@ def exportar_resumen_embarque(request, pk):
     diferencia = total_gastos - total_prorrateado
     verificacion = verificar_chasis(embarque)
 
-    output = io.StringIO()
-    writer = csv.writer(output)
+    response, writer = preparar_csv(
+        f'RESUMEN_EMBARQUE_{embarque.pk}.csv', 'Resumen de embarque')
     writer.writerow(['EMBARQUE_RESUMEN'])
     writer.writerow(['ID', embarque.pk])
     writer.writerow(['REFERENCIA', embarque.referencia_interna or '-'])
@@ -760,8 +759,6 @@ def exportar_resumen_embarque(request, pk):
             str(item.costo_prorrateado or 0),
         ])
 
-    response = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="RESUMEN_EMBARQUE_{embarque.pk}.csv"'
     return response
 
 
@@ -1046,11 +1043,9 @@ def exportar_conciliacion(request):
     """Exporta la conciliación a CSV (informe para el auditor)."""
     conciliaciones = conciliar_facturas()
 
-    output = io.StringIO()
-    writer = csv.writer(output)
+    response, writer = preparar_csv(
+        'CONCILIACION_DOCUMENTOS.csv', 'Conciliación de documentos')
     writer.writerow(['CONCILIACION_DOCUMENTOS'])
-    writer.writerow(['FECHA', timezone.now().date()])
-    writer.writerow([])
     writer.writerow([
         'FACTURA', 'PROVEEDOR', 'FECHA', 'MONEDA', 'TOTAL',
         'ESTADO', 'UNIDADES_FACTURADAS', 'UNIDADES_EMBARCADAS',
@@ -1078,8 +1073,6 @@ def exportar_conciliacion(request):
             ' | '.join(f'{h.concepto}: {h.detalle}' for h in conciliacion.hallazgos),
         ])
 
-    response = HttpResponse(output.getvalue(), content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = 'attachment; filename="CONCILIACION_DOCUMENTOS.csv"'
     return response
 
 

@@ -15,6 +15,7 @@ from .views import (
     detalle_sucursal,
     reporte_empresa,
     exportar_reporte_empresa_pdf,
+    exportar_reporte_empresa_csv,
     eliminar_sucursal,
     lista_puntos_expedicion,
     exportar_puntos_expedicion_csv,
@@ -24,6 +25,7 @@ from .views import (
     editar_punto_expedicion,
     eliminar_punto_expedicion,
     lista_cajas,
+    analisis_cajas,
     exportar_cajas_csv,
     exportar_cajas_pdf,
     agregar_caja,
@@ -135,6 +137,7 @@ urlpatterns = [
     path('puntos-expedicion/eliminar/<int:pk>/', eliminar_punto_expedicion, name='eliminar_punto_expedicion'),
 
     # Rutas para Cajas (anidadas a Sucursal)
+    path('cajas/analisis/', analisis_cajas, name='analisis_cajas'),
     path('cajas/', todas_las_cajas, name='todas_las_cajas'),
     path('cajas/por_sucursal/', selector_cajas, name='selector_cajas'),
     path('sucursales/<int:sucursal_pk>/cajas/', lista_cajas, name='lista_cajas'),
@@ -240,5 +243,6 @@ urlpatterns = [
     ),
     path('reportes/empresa/', reporte_empresa, name='reporte_empresa'),
     path('reportes/empresa/exportar_pdf/', exportar_reporte_empresa_pdf, name='exportar_reporte_empresa_pdf'),
+    path('reportes/empresa/exportar_csv/', exportar_reporte_empresa_csv, name='exportar_reporte_empresa_csv'),
     
 ]

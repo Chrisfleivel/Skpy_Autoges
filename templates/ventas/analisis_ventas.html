@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block title %}Análisis de ventas{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-4">
+    <div class="col-12">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-bar-chart-line text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Análisis de ventas</h1>
+          <p class="text-muted mb-0">Ventas y facturas emitidas del periodo, con acceso a los informes detallados.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-4">
+      <label for="fecha_inicio" class="form-label fw-semibold">Fecha desde</label>
+      <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4">
+      <label for="fecha_hasta" class="form-label fw-semibold">Fecha hasta</label>
+      <input type="date" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}" class="form-control">
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel me-2"></i>Filtrar</button>
+    </div>
+  </form>
+
+  <div class="row gy-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-primary mb-3"><i class="bi bi-cart-check fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ total_ventas }}</h4>
+          <small class="text-muted">Ventas en el periodo</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-info mb-3"><i class="bi bi-file-earmark-text fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ total_facturas }}</h4>
+          <small class="text-muted">Facturas emitidas</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-danger mb-3"><i class="bi bi-file-earmark-x fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ facturas_anuladas }}</h4>
+          <small class="text-muted">Facturas anuladas</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-success mb-3"><i class="bi bi-calendar-range fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ dias_con_movimiento }}</h4>
+          <small class="text-muted">Días con movimiento</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if facturas_por_estado %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-pie-chart me-2"></i>Estado de las facturas</h2>
+    </div>
+    <div class="card-body d-flex flex-wrap gap-2">
+      {% for estado in facturas_por_estado %}
+      <span class="badge bg-light text-dark border fw-semibold">{{ estado.estado }}: {{ estado.cantidad }}</span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3">
+          <h2 class="h5 fw-bold mb-0"><i class="bi bi-cart me-2"></i>Ventas por moneda</h2>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Moneda</th>
+                  <th class="border-0 fw-semibold text-end">Ventas</th>
+                  <th class="border-0 fw-semibold text-end">Total</th>
+                  <th class="border-0 fw-semibold text-end">Pagado</th>
+                  <th class="border-0 fw-semibold text-end">Saldo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in ventas_por_moneda %}
+                <tr>
+                  <td class="fw-semibold">{{ item.moneda|default:'Sin moneda' }}</td>
+                  <td class="text-end">{{ item.cantidad }}</td>
+                  <td class="text-end fw-bold">{{ item.total|default:'0' }}</td>
+                  <td class="text-end">{{ item.pagado|default:'0' }}</td>
+                  <td class="text-end">{{ item.saldo|default:'0' }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-4 text-muted">No hay ventas en el periodo seleccionado.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3">
+          <h2 class="h5 fw-bold mb-0"><i class="bi bi-receipt me-2"></i>Facturas emitidas por moneda</h2>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="border-0 fw-semibold">Moneda</th>
+                  <th class="border-0 fw-semibold text-end">Facturas</th>
+                  <th class="border-0 fw-semibold text-end">Total</th>
+                  <th class="border-0 fw-semibold text-end">IVA</th>
+                  <th class="border-0 fw-semibold text-end">Saldo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in facturas_por_moneda %}
+                <tr>
+                  <td class="fw-semibold">{{ item.moneda__codigo|default:'Sin moneda' }}</td>
+                  <td class="text-end">{{ item.cantidad }}</td>
+                  <td class="text-end fw-bold">{{ item.total|default:'0' }}</td>
+                  <td class="text-end">{{ item.iva|default:'0' }}</td>
+                  <td class="text-end">{{ item.saldo|default:'0' }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-4 text-muted">No hay facturas vigentes en el periodo seleccionado.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-graph-up me-2"></i>Serie diaria de ventas y facturas</h2>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Fecha</th>
+              <th class="border-0 fw-semibold">Moneda</th>
+              <th class="border-0 fw-semibold text-end">Ventas</th>
+              <th class="border-0 fw-semibold text-end">Total ventas</th>
+              <th class="border-0 fw-semibold text-end">Facturas</th>
+              <th class="border-0 fw-semibold text-end">Total facturado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in serie_diaria %}
+            <tr>
+              <td>{{ fila.fecha|date:'d/m/Y' }}</td>
+              <td class="fw-semibold">{{ fila.moneda|default:'Sin moneda' }}</td>
+              <td class="text-end">{{ fila.cantidad_ventas }}</td>
+              <td class="text-end">{{ fila.total_ventas }}</td>
+              <td class="text-end">{{ fila.cantidad_facturas }}</td>
+              <td class="text-end fw-bold">{{ fila.total_facturado }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center py-4 text-muted">No hay movimientos en el periodo seleccionado.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% if secciones %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-file-earmark-bar-graph me-2"></i>Accesos a informes</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for seccion in secciones %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{% url seccion.url_name %}" class="text-decoration-none h-100 d-block">
+            <div class="card border-0 bg-light h-100 hover-shadow">
+              <div class="card-body p-4">
+                <div class="bg-success bg-opacity-10 rounded-circle p-3 mb-3">
+                  <i class="bi {{ seccion.icono }} text-success fs-4"></i>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ seccion.nombre }}</h3>
+                <p class="text-muted small mb-0">{{ seccion.descripcion }}</p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="text-muted mb-3"><i class="bi bi-shield-lock fs-1"></i></div>
+      <h2 class="h5 fw-bold mb-1">Sin secciones disponibles</h2>
+      <p class="text-muted mb-0">Tu usuario tiene acceso a esta página, pero no tiene permisos sobre los informes. Solicitalos a un administrador.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

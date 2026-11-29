@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from clientes_pedidos.models import Cliente, ItemPedido, Pedido
 from configuraciones_maestras.models import Sucursal
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from cobranzas.models import Caja as CajaOperativa, Pago
 from inventario.models import Repuesto, UnidadMedida
 from seguridad_usuarios.models import Empleado, UsuarioPerfil
@@ -581,6 +582,19 @@ class CobranzasViewsTests(TestCase):
         self.assertContains(response, 'Lucía Fernández')
         self.assertContains(response, 'Sucursal Reporte')
 
+        respuesta_csv = self.client.get(
+            reverse('exportar_reporte_caja_csv'),
+            {'fecha_inicio': fecha_inicio.isoformat(), 'fecha_fin': fecha_fin.isoformat()},
+        )
+        self.assertEqual(respuesta_csv.status_code, 200)
+        contenido = afirmar_csv_excel(
+            self, respuesta_csv,
+            f'reporte_caja_{fecha_inicio}_a_{fecha_fin}.csv',
+            'Lucía Fernández',
+            documento='Resumen de caja',
+        )
+        self.assertIn('Sucursal Reporte', contenido)
+
     def test_reporte_comparativo_muestra_tendencia_por_sucursal_y_empleado(self):
         self.client.force_login(self.user)
         sucursal = Sucursal.objects.create(nombre='Sucursal Comparativa', direccion='Calle Comparativa 1')
@@ -663,7 +677,7 @@ class CobranzasViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
 
-    def test_reporte_comparativo_exporta_excel(self):
+    def test_reporte_comparativo_exporta_csv(self):
         self.client.force_login(self.user)
         sucursal = Sucursal.objects.create(nombre='Sucursal Excel', direccion='Calle Excel 1')
         empleado = Empleado.objects.create(nombre='Esteban', apellidos='Mora', documento_identidad='7777777')
@@ -689,10 +703,13 @@ class CobranzasViewsTests(TestCase):
             fecha_pago=timezone.now(),
         )
 
-        response = self.client.get(reverse('reporte_comparativo_excel'))
+        response = self.client.get(reverse('reporte_comparativo_csv'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('spreadsheet', response['Content-Type'])
+        contenido = afirmar_csv_excel(
+            self, response, 'reporte_comparativo.csv', 'Sucursal Excel',
+            documento='Reporte comparativo')
+        self.assertIn('Esteban Mora', contenido)
 
     def test_flujo_completo_venta_repuesto_reserva_stock_paga_en_caja_y_entrega(self):
         self.client.force_login(self.user)

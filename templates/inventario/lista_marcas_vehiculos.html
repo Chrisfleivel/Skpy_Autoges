@@ -24,9 +24,17 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form method="GET" class="row g-3 align-items-end">
-                <div class="col-md-8">
+                <div class="col-md-5">
                     <label for="search_query" class="form-label fw-semibold">Buscar marca</label>
                     <input type="text" id="search_query" name="search_query" class="form-control" placeholder="Nombre de la marca..." value="{{ query }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="estado" class="form-label fw-semibold">Estado</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activas</option>
+                        <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivas</option>
+                    </select>
                 </div>
                 <div class="col-md-4 d-flex gap-2">
                     <button type="submit" class="btn btn-primary mt-3">
@@ -57,6 +65,7 @@
                             <th class="border-0 fw-semibold">Marca</th>
                             <th class="border-0 fw-semibold">Descripción</th>
                             <th class="border-0 fw-semibold">País de Origen</th>
+                            <th class="border-0 fw-semibold">Estado</th>
                             <th class="border-0 fw-semibold text-end pe-4">Acciones</th>
                         </tr>
                     </thead>
@@ -71,6 +80,13 @@
                             </td>
                             <td class="text-muted">{{ marca.descripcion|default:'Sin descripción' }}</td>
                             <td class="text-muted">{{ marca.pais_origen|default:'No especificado' }}</td>
+                            <td>
+                                {% if marca.estado %}
+                                    <span class="badge bg-success">Activo</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactivo</span>
+                                {% endif %}
+                            </td>
                             <td class="text-end pe-4">
                                 <a href="{% url 'detalle_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-primary me-1" title="Ver detalles" aria-label="Ver detalles de la marca">
                                     <i class="bi bi-eye"></i>
@@ -78,6 +94,14 @@
                                 <a href="{% url 'editar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-secondary me-1" title="Editar" aria-label="Editar marca">
                                     <i class="bi bi-pencil"></i>
                                 </a>
+                                {% if user.is_superuser or 'cambiar_estado_marcas_vehiculos' in user.perfil.permisos_simplificados %}
+                                <form method="post" action="{% url 'cambiar_estado_marca_vehiculo' marca.id %}?{{ request.GET.urlencode }}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning me-1" title="{% if marca.estado %}Inactivar{% else %}Activar{% endif %}" aria-label="Cambiar estado de la marca"{% if marca.estado %} onclick="return confirm('¿Inactivar esta marca?');"{% endif %}>
+                                        <i class="bi bi-toggle-{% if marca.estado %}on{% else %}off{% endif %}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
                                 <a href="{% url 'eliminar_marca_vehiculo' marca.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar marca" onclick="return confirm('¿Eliminar esta marca? Esta acción no se puede deshacer.');">
                                     <i class="bi bi-trash"></i>
                                 </a>

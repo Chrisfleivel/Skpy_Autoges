@@ -26,6 +26,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.configurar_vehiculos',
+        'nombre': 'Configurar Vehículos',
+        'descripcion': 'Permite acceder a la configuración de los catálogos de vehículos y a sus reportes.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.listar_vehiculos_importacion',
         'nombre': 'Listar Vehículos de Importación',
         'descripcion': 'Permite ver la lista de vehículos por estado y proveedor para importación.',
@@ -59,6 +65,12 @@ def generar_permisos_iniciales_inventario():
         'codename': 'inventario.listar_repuestos',
         'nombre': 'Listar Repuestos',
         'descripcion': 'Permite ver la lista de repuestos en el inventario.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.configurar_repuestos',
+        'nombre': 'Configurar Repuestos',
+        'descripcion': 'Permite acceder a la configuración de las categorías de repuestos y a sus reportes.',
         'sector': 'Inventario'
     },
     {
@@ -284,6 +296,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.cambiar_estado_marcas_vehiculos',
+        'nombre': 'Cambiar Estado de Marcas de Vehículos',
+        'descripcion': 'Permite activar o inactivar una marca de vehículo.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.agregar_tipos_vehiculos',
         'nombre': 'Agregar Tipos de Vehículos',
         'descripcion': 'Permite agregar nuevos tipos de vehículos al inventario.',
@@ -311,6 +329,12 @@ def generar_permisos_iniciales_inventario():
         'codename': 'inventario.eliminar_tipos_vehiculos',
         'nombre': 'Eliminar Tipos de Vehículos',
         'descripcion': 'Permite eliminar un tipo de vehículo del inventario.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.cambiar_estado_tipos_vehiculos',
+        'nombre': 'Cambiar Estado de Tipos de Vehículos',
+        'descripcion': 'Permite activar o inactivar un tipo de vehículo.',
         'sector': 'Inventario'
     },
     {
@@ -344,6 +368,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.cambiar_estado_modelos_vehiculos',
+        'nombre': 'Cambiar Estado de Modelos de Vehículos',
+        'descripcion': 'Permite activar o inactivar un modelo de vehículo.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.agregar_tipos_transmision',
         'nombre': 'Agregar Tipos de Transmisión',
         'descripcion': 'Permite agregar nuevos tipos de transmisión al inventario.',
@@ -371,6 +401,12 @@ def generar_permisos_iniciales_inventario():
         'codename': 'inventario.eliminar_tipos_transmision',
         'nombre': 'Eliminar Tipos de Transmisión',
         'descripcion': 'Permite eliminar un tipo de transmisión del inventario.',
+        'sector': 'Inventario'
+    },
+    {
+        'codename': 'inventario.cambiar_estado_tipos_transmision',
+        'nombre': 'Cambiar Estado de Tipos de Transmisión',
+        'descripcion': 'Permite activar o inactivar un tipo de transmisión.',
         'sector': 'Inventario'
     },
     # Reportes

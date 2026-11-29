@@ -27,6 +27,14 @@
                     <a href="{% url 'lista_marcas_vehiculos' %}" class="btn btn-outline-secondary" title="Volver" aria-label="Volver a la lista de marcas">
                         <i class="bi bi-arrow-left me-2"></i>Volver
                     </a>
+                    {% if user.is_superuser or 'cambiar_estado_marcas_vehiculos' in user.perfil.permisos_simplificados %}
+                    <form method="post" action="{% url 'cambiar_estado_marca_vehiculo' marca.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-warning" title="{% if marca.estado %}Inactivar{% else %}Activar{% endif %}"{% if marca.estado %} onclick="return confirm('¿Inactivar esta marca?');"{% endif %}>
+                            <i class="bi bi-toggle-{% if marca.estado %}on{% else %}off{% endif %} me-2"></i>{% if marca.estado %}Inactivar{% else %}Activar{% endif %}
+                        </button>
+                    </form>
+                    {% endif %}
                     <a href="{% url 'editar_marca_vehiculo' marca.id %}" class="btn btn-primary" title="Editar" aria-label="Editar marca">
                         <i class="bi bi-pencil me-2"></i>Editar
                     </a>

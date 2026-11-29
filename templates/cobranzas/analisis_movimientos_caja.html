@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}Análisis de movimientos de caja{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <h2 class="mb-1">Análisis de movimientos de caja</h2>
+      <p class="text-muted mb-0">{{ caja.nombre }} · {{ sucursal.nombre }}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'detalle_caja' sucursal.pk caja.pk %}" class="btn btn-outline-secondary">Volver al detalle</a>
+      <a href="{% url 'exportar_analisis_movimientos_caja_pdf' caja.pk %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger">
+        <i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF
+      </a>
+    </div>
+  </div>
+
+  <form method="get" class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label for="fecha_inicio" class="form-label">Fecha inicio</label>
+          <input type="date" id="fecha_inicio" name="fecha_inicio" class="form-control" value="{{ fecha_inicio|date:'Y-m-d' }}">
+        </div>
+        <div class="col-md-4">
+          <label for="fecha_fin" class="form-label">Fecha fin</label>
+          <input type="date" id="fecha_fin" name="fecha_fin" class="form-control" value="{{ fecha_fin|date:'Y-m-d' }}">
+        </div>
+        <div class="col-md-4 text-md-end">
+          <button type="submit" class="btn btn-primary">Aplicar filtro</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Total cobrado</div>
+          <h4 class="mt-2 mb-0">Gs. {{ total_cobrado|floatformat:2 }}</h4>
+          <small class="text-muted">{{ cantidad_pagos }} pagos</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Efectivo</div>
+          <h4 class="mt-2 mb-0">Gs. {{ total_efectivo|floatformat:2 }}</h4>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Transferencia</div>
+          <h4 class="mt-2 mb-0">Gs. {{ total_transferencia|floatformat:2 }}</h4>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Vuelto entregado</div>
+          <h4 class="mt-2 mb-0">Gs. {{ total_vuelto|floatformat:2 }}</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Aperturas</div>
+          <h5 class="mt-2 mb-0">{{ cantidad_aperturas }} · Gs. {{ monto_aperturas|floatformat:2 }}</h5>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Cierres</div>
+          <h5 class="mt-2 mb-0">{{ cantidad_cierres }} · Gs. {{ monto_cierres|floatformat:2 }}</h5>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">Diferencia de arqueo</div>
+          <h5 class="mt-2 mb-0">Gs. {{ diferencia_cierres|floatformat:2 }}</h5>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-dark text-white">
+      <h5 class="mb-0">Línea de tiempo</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Fecha y hora</th>
+              <th>Movimiento</th>
+              <th>Detalle</th>
+              <th>Empleado</th>
+              <th class="text-end">Monto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for evento in eventos %}
+            <tr>
+              <td>{{ evento.fecha_hora|date:'d/m/Y H:i' }}</td>
+              <td>
+                {% if evento.tipo == 'apertura' %}
+                <span class="badge bg-success">Apertura</span>
+                {% elif evento.tipo == 'pago' %}
+                <span class="badge bg-primary">Cobro</span>
+                {% else %}
+                <span class="badge bg-secondary">Cierre</span>
+                {% endif %}
+              </td>
+              <td>
+                <strong>{{ evento.titulo }}</strong>
+                <div class="text-muted small">{{ evento.detalle }}</div>
+              </td>
+              <td>{{ evento.empleado|default:'-' }}</td>
+              <td class="text-end">Gs. {{ evento.monto|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">Sin movimientos en el rango seleccionado.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

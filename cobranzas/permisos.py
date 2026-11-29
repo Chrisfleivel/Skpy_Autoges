@@ -12,6 +12,12 @@ def generar_permisos_iniciales_cobranzas():
         'sector': 'Cobranzas'
     },
     {
+        'codename': 'cobranzas.lista_pedidos_venta',
+        'nombre': 'Listar Pedidos Venta',
+        'descripcion': 'Permite ver todos los pedidos de venta con filtros por estado, sucursal, vendedor, cliente, producto y fecha.',
+        'sector': 'Cobranzas'
+    },
+    {
         'codename': 'cobranzas.panel_caja',
         'nombre': 'Panel de Caja',
         'descripcion': 'Permite acceder al panel principal de cajas, aperturas y cierres.',

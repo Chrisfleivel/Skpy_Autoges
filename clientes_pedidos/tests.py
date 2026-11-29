@@ -12,6 +12,7 @@ from seguridad_usuarios.models import Empleado, UsuarioPerfil
 from importaciones.models import Importacion
 from inventario.models import Repuesto, Vehiculo, MarcaVehiculo, ModeloVehiculo
 from configuraciones_maestras.models import Moneda, Proveedor, Sucursal
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from .forms import ClienteForm, ContactoClienteForm, ItemPedidoForm
 from .models import Cliente, Pedido, ItemPedido, ProductoBuscado, SeleccionProductoBuscado, ContactoCliente
 
@@ -111,9 +112,9 @@ class ClienteListFilterTests(TestCase):
         response = self.client.get(f"{reverse('reporte_clientes')}?tipo_persona=FISICA&estado=Activo&q=Ana")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('text/csv', response['Content-Type'])
-        self.assertContains(response, 'Ana Gómez')
-        self.assertNotContains(response, 'Consultora SRL')
+        contenido = afirmar_csv_excel(
+            self, response, texto='Ana Gómez', documento='Clientes')
+        self.assertNotIn('Consultora SRL', contenido)
 
 
 class ClienteCreateViewTests(TestCase):

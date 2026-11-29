@@ -6,6 +6,7 @@ from django.test import TestCase
 
 from compras.models import FacturaComercial, FacturaItem
 from configuraciones_maestras.models import Proveedor
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from importaciones.models import Embarque, EmbarqueContenedor, EmbarqueItem, GastoImportacion
 from inventario.models import MarcaVehiculo, ModeloVehiculo, Vehiculo
 
@@ -91,5 +92,6 @@ class ImportacionesUiTests(TestCase):
     def test_exportar_resumen_embarque_csv(self):
         response = self.client.get(f'/importaciones/embarques/{self.embarque.pk}/resumen/exportar/')
         self.assertEqual(response.status_code, 200)
-        self.assertIn('text/csv', response['Content-Type'])
-        self.assertIn('RESUMEN_EMBARQUE', response.headers.get('Content-Disposition', ''))
+        afirmar_csv_excel(
+            self, response, f'RESUMEN_EMBARQUE_{self.embarque.pk}.csv',
+            'EMBARQUE_RESUMEN', documento='Resumen de embarque')

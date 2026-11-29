@@ -1,4 +1,3 @@
-import csv
 from datetime import datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -8,16 +7,20 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.templatetags.static import static
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q, Subquery, Sum
 from django.core.exceptions import ValidationError
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from xhtml2pdf import pisa
 
 from clientes_pedidos.models import Pedido
 from configuraciones_maestras.models import Empresa, Factura, Sucursal
+from configuraciones_maestras.csv import preparar_csv
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
 from seguridad_usuarios.decorators import revisar_permiso, revisar_permisos_roles
+from seguridad_usuarios.models import Empleado
 
 from .facturacion import (
     anular_factura,
@@ -151,8 +154,8 @@ def exportar_reporte_caja_pdf(request):
     )
 
 
-def _contexto_reporte_caja(request):
-    """Contexto compartido por el resumen de caja y su PDF."""
+def _filtros_reporte_caja(request):
+    """Periodo y caja opcional compartidos por el resumen, su PDF y su CSV."""
     fecha_inicio_raw = request.GET.get('fecha_inicio') or (timezone.localdate() - timedelta(days=6)).isoformat()
     fecha_fin_raw = request.GET.get('fecha_fin') or timezone.localdate().isoformat()
 
@@ -169,7 +172,28 @@ def _contexto_reporte_caja(request):
     if fecha_fin < fecha_inicio:
         fecha_inicio, fecha_fin = fecha_fin, fecha_inicio
 
-    pagos = Pago.objects.filter(fecha_pago__date__range=[fecha_inicio, fecha_fin]).select_related('caja', 'sucursal', 'empleado')
+    cajas_disponibles = Caja.objects.select_related('sucursal').order_by('sucursal__nombre', 'nombre')
+    caja_id = (request.GET.get('caja') or '').strip()
+    caja_seleccionada = cajas_disponibles.filter(pk=int(caja_id)).first() if caja_id.isdigit() else None
+
+    return {
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'caja_seleccionada': caja_seleccionada,
+        'cajas_disponibles': cajas_disponibles,
+    }
+
+
+def _contexto_reporte_caja(request):
+    """Contexto compartido por el resumen de caja y su PDF."""
+    filtros = _filtros_reporte_caja(request)
+    fecha_inicio = filtros['fecha_inicio']
+    fecha_fin = filtros['fecha_fin']
+
+    pagos = Pago.objects.filter(fecha_pago__date__range=[fecha_inicio, fecha_fin])
+    if filtros['caja_seleccionada']:
+        pagos = pagos.filter(caja=filtros['caja_seleccionada'])
+    pagos = pagos.select_related('caja', 'sucursal', 'empleado')
     total_cobrado = sum((p.monto for p in pagos), Decimal('0.00'))
     total_efectivo = sum(
         (p.monto for p in pagos if str(p.metodo_pago).lower() == 'efectivo'),
@@ -211,30 +235,25 @@ def _contexto_reporte_caja(request):
         'serie_dias': serie_dias,
         'detalle_sucursales': detalle_sucursales,
         'detalle_empleados': detalle_empleados,
+        'caja_seleccionada': filtros['caja_seleccionada'],
+        'cajas_disponibles': filtros['cajas_disponibles'],
     }
 
 
 @revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
 def exportar_reporte_caja_csv(request):
     """Exporta el resumen de caja a CSV para un rango determinado."""
-    fecha_inicio_raw = request.GET.get('fecha_inicio') or (timezone.localdate() - timedelta(days=6)).isoformat()
-    fecha_fin_raw = request.GET.get('fecha_fin') or timezone.localdate().isoformat()
+    filtros = _filtros_reporte_caja(request)
+    fecha_inicio = filtros['fecha_inicio']
+    fecha_fin = filtros['fecha_fin']
 
-    try:
-        fecha_inicio = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
-    except ValueError:
-        fecha_inicio = timezone.localdate() - timedelta(days=6)
+    pagos = Pago.objects.filter(fecha_pago__date__range=[fecha_inicio, fecha_fin])
+    if filtros['caja_seleccionada']:
+        pagos = pagos.filter(caja=filtros['caja_seleccionada'])
+    pagos = pagos.select_related('sucursal', 'empleado', 'caja').order_by('fecha_pago')
 
-    try:
-        fecha_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
-    except ValueError:
-        fecha_fin = timezone.localdate()
-
-    pagos = Pago.objects.filter(fecha_pago__date__range=[fecha_inicio, fecha_fin]).select_related('sucursal', 'empleado', 'caja').order_by('fecha_pago')
-
-    response = HttpResponse(content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="reporte_caja_{fecha_inicio}_a_{fecha_fin}.csv"'
-    writer = csv.writer(response)
+    nombre = f'reporte_caja_{fecha_inicio}_a_{fecha_fin}.csv'
+    response, writer = preparar_csv(nombre, 'Resumen de caja')
     writer.writerow(['Fecha', 'Sucursal', 'Empleado', 'Caja', 'Metodo', 'Monto'])
     for pago in pagos:
         writer.writerow([
@@ -246,6 +265,113 @@ def exportar_reporte_caja_csv(request):
             str(pago.monto),
         ])
     return response
+
+
+@revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
+def analisis_movimientos_caja(request, caja_id):
+    """Línea de tiempo de aperturas, pagos y cierres de una caja."""
+    return render(
+        request,
+        'cobranzas/analisis_movimientos_caja.html',
+        _contexto_analisis_movimientos_caja(request, caja_id),
+    )
+
+
+@revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
+def exportar_analisis_movimientos_caja_pdf(request, caja_id):
+    """Descarga el análisis de movimientos de una caja en PDF."""
+    return exportar_reporte_a_pdf(
+        request,
+        'cobranzas/analisis_movimientos_caja_pdf.html',
+        _contexto_analisis_movimientos_caja(request, caja_id),
+        f'analisis_movimientos_caja_{caja_id}.pdf',
+    )
+
+
+def _contexto_analisis_movimientos_caja(request, caja_id):
+    """Contexto compartido por el análisis de movimientos y su PDF."""
+    caja = get_object_or_404(Caja.objects.select_related('sucursal'), pk=caja_id)
+    filtros = _filtros_reporte_caja(request)
+    fecha_inicio = filtros['fecha_inicio']
+    fecha_fin = filtros['fecha_fin']
+
+    aperturas = list(
+        caja.aperturas.filter(fecha_hora__date__range=[fecha_inicio, fecha_fin])
+        .select_related('empleado').order_by('fecha_hora')
+    )
+    pagos = list(
+        caja.pagos.filter(fecha_pago__date__range=[fecha_inicio, fecha_fin])
+        .select_related('empleado', 'sucursal').order_by('fecha_pago')
+    )
+    cierres = list(
+        caja.cierres.filter(fecha_hora__date__range=[fecha_inicio, fecha_fin])
+        .select_related('empleado').order_by('fecha_hora')
+    )
+
+    eventos = []
+    for apertura in aperturas:
+        eventos.append({
+            'tipo': 'apertura',
+            'fecha_hora': apertura.fecha_hora,
+            'titulo': 'Apertura de caja',
+            'detalle': f'Monto inicial: {apertura.monto_inicial}',
+            'empleado': apertura.empleado,
+            'monto': apertura.monto_inicial,
+        })
+    for pago in pagos:
+        detalle = f'{pago.metodo_pago} · {pago.get_estado_display()}'
+        if pago.vuelto:
+            detalle += f' · Vuelto: {pago.vuelto}'
+        eventos.append({
+            'tipo': 'pago',
+            'fecha_hora': pago.fecha_pago,
+            'titulo': 'Cobro registrado',
+            'detalle': detalle,
+            'empleado': pago.empleado,
+            'monto': pago.monto,
+        })
+    for cierre in cierres:
+        eventos.append({
+            'tipo': 'cierre',
+            'fecha_hora': cierre.fecha_hora,
+            'titulo': 'Cierre de caja',
+            'detalle': f'Esperado: {cierre.monto_esperado} · Diferencia: {cierre.diferencia}',
+            'empleado': cierre.empleado,
+            'monto': cierre.monto_real,
+        })
+    eventos.sort(key=lambda evento: evento['fecha_hora'])
+
+    total_cobrado = sum((pago.monto or Decimal('0.00') for pago in pagos), Decimal('0.00'))
+    total_efectivo = sum(
+        (pago.monto or Decimal('0.00') for pago in pagos if pago.es_efectivo),
+        Decimal('0.00'),
+    )
+    total_transferencia = sum(
+        (
+            pago.monto or Decimal('0.00')
+            for pago in pagos
+            if str(pago.metodo_pago).lower() in {'transferencia', 'transferencia bancaria', 'banco'}
+        ),
+        Decimal('0.00'),
+    )
+
+    return {
+        'caja': caja,
+        'sucursal': caja.sucursal,
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'eventos': eventos,
+        'total_cobrado': total_cobrado,
+        'total_efectivo': total_efectivo,
+        'total_transferencia': total_transferencia,
+        'total_vuelto': sum((pago.vuelto or Decimal('0.00') for pago in pagos), Decimal('0.00')),
+        'cantidad_pagos': len(pagos),
+        'cantidad_aperturas': len(aperturas),
+        'cantidad_cierres': len(cierres),
+        'monto_aperturas': sum((a.monto_inicial or Decimal('0.00') for a in aperturas), Decimal('0.00')),
+        'monto_cierres': sum((c.monto_real or Decimal('0.00') for c in cierres), Decimal('0.00')),
+        'diferencia_cierres': sum((c.diferencia or Decimal('0.00') for c in cierres), Decimal('0.00')),
+    }
 
 
 @revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
@@ -412,8 +538,8 @@ def reporte_comparativo_pdf(request):
 
 
 @revisar_permisos_roles(['cobranzas.panel_caja', 'cobranzas.cobrar_pedido', 'cobranzas.cerrar_caja'])
-def reporte_comparativo_excel(request):
-    """Exporta el reporte comparativo como archivo Excel/CSV compatible."""
+def reporte_comparativo_csv(request):
+    """Exporta el reporte comparativo como CSV compatible con Excel."""
     try:
         dias = int(request.GET.get('dias', '7'))
     except ValueError:
@@ -432,10 +558,7 @@ def reporte_comparativo_excel(request):
     total_anterior = sum((p.monto for p in pagos_anterior), Decimal('0.00'))
     diferencia_total = total_actual - total_anterior
 
-    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = 'attachment; filename="reporte_comparativo.xlsx"'
-
-    writer = csv.writer(response)
+    response, writer = preparar_csv('reporte_comparativo.csv', 'Reporte comparativo')
     writer.writerow(['Reporte comparativo de caja'])
     writer.writerow(['Periodo actual', f'{fecha_inicio} a {fecha_fin}'])
     writer.writerow(['Periodo anterior', f'{periodo_anterior_inicio} a {periodo_anterior_fin}'])
@@ -643,6 +766,151 @@ def lista_pedidos_cobranzas(request):
         qs = qs.filter(venta_tipo=tipo)
     pedidos = qs.order_by('-fecha_pedido')
     return render(request, 'cobranzas/lista_pedidos_cobranzas.html', {'pedidos': pedidos})
+
+
+# Estados del flujo de venta. El listado de cobranza no muestra los estados
+# propios de búsqueda, abastecimiento ni importación.
+ESTADOS_PEDIDO_VENTA = [
+    'pendiente', 'pendiente_aprovacion', 'aprobado', 'cobranzas',
+    'pendiente_cobro', 'pagado', 'facturado_contado', 'facturado',
+    'transferencia_en_tramite', 'completado', 'cancelado', 'rechazado',
+]
+ESTADOS_PEDIDO_VENTA_CHOICES = [
+    (estado, dict(Pedido.ESTADO_PEDIDO).get(estado, estado))
+    for estado in ESTADOS_PEDIDO_VENTA
+]
+# Las opciones del combo salen del modelo para no duplicar las etiquetas.
+TIPOS_VENTA_PEDIDO_CHOICES = Pedido._meta.get_field('venta_tipo').choices
+
+
+def _pedidos_venta_filtrados(request):
+    """Devuelve el queryset de pedidos de venta filtrado y los valores de los filtros."""
+    pedidos = Pedido.objects.filter(tipo='venta').select_related(
+        'cliente', 'sucursal', 'vendedor', 'moneda',
+    )
+    filtros = {
+        'search_query': (request.GET.get('search_query') or '').strip(),
+        'estado': (request.GET.get('estado') or '').strip(),
+        'venta_tipo': (request.GET.get('venta_tipo') or '').strip(),
+        'sucursal_id': (request.GET.get('sucursal_id') or '').strip(),
+        'vendedor_id': (request.GET.get('vendedor_id') or '').strip(),
+        'fecha_desde': (request.GET.get('fecha_desde') or '').strip(),
+        'fecha_hasta': (request.GET.get('fecha_hasta') or '').strip(),
+    }
+
+    if filtros['search_query']:
+        # El distinct evita repetir un pedido cuando coincide más de un ítem.
+        pedidos = pedidos.filter(
+            Q(id__icontains=filtros['search_query'])
+            | Q(cliente__nombre__icontains=filtros['search_query'])
+            | Q(cliente__apellidos__icontains=filtros['search_query'])
+            | Q(cliente__razon_social__icontains=filtros['search_query'])
+            | Q(items__repuesto__nombre__icontains=filtros['search_query'])
+            | Q(items__repuesto__codigo_repuesto__icontains=filtros['search_query'])
+            | Q(items__vehiculo__nombre__icontains=filtros['search_query'])
+        ).distinct()
+    if filtros['estado']:
+        pedidos = pedidos.filter(estado=filtros['estado'])
+    if filtros['venta_tipo']:
+        pedidos = pedidos.filter(venta_tipo=filtros['venta_tipo'])
+    if filtros['sucursal_id']:
+        pedidos = pedidos.filter(sucursal_id=filtros['sucursal_id'])
+    if filtros['vendedor_id']:
+        pedidos = pedidos.filter(vendedor_id=filtros['vendedor_id'])
+    if filtros['fecha_desde'] and parse_date(filtros['fecha_desde']):
+        pedidos = pedidos.filter(fecha_pedido__date__gte=filtros['fecha_desde'])
+    if filtros['fecha_hasta'] and parse_date(filtros['fecha_hasta']):
+        pedidos = pedidos.filter(fecha_pedido__date__lte=filtros['fecha_hasta'])
+
+    return pedidos.order_by('-fecha_pedido', '-id'), filtros
+
+
+def _pedidos_venta_por_ids(pedidos):
+    """Reconstruye el queryset por IDs para no duplicar importes por los ítems."""
+    return Pedido.objects.filter(pk__in=Subquery(pedidos.order_by().values('pk')))
+
+
+def _importes_pedidos_venta_por_moneda(pedidos):
+    """Agrupa cantidades y totales por moneda sobre los IDs filtrados."""
+    return list(
+        _pedidos_venta_por_ids(pedidos)
+        .values('moneda__codigo')
+        .annotate(cantidad=Count('id'), total=Sum('monto_total'))
+        .order_by('moneda__codigo')
+    )
+
+
+@revisar_permiso('cobranzas.lista_pedidos_venta')
+def lista_pedidos_venta(request):
+    """Lista todos los pedidos de venta con filtros y totales agrupados por moneda."""
+    pedidos, filtros = _pedidos_venta_filtrados(request)
+    paginator = Paginator(pedidos, 50)
+    try:
+        page = paginator.page(request.GET.get('page'))
+    except (PageNotAnInteger, EmptyPage):
+        page = paginator.page(1)
+
+    pedidos_filtrados = _pedidos_venta_por_ids(pedidos)
+    filtros_query = request.GET.copy()
+    filtros_query.pop('page', None)
+
+    return render(request, 'cobranzas/lista_pedidos_venta.html', {
+        'pedidos': page,
+        'resultados_encontrados': paginator.count,
+        'total_pedidos': paginator.count,
+        'pedidos_completados': pedidos_filtrados.filter(estado='completado').count(),
+        'pedidos_en_cobranza': pedidos_filtrados.filter(
+            estado__in=['cobranzas', 'pendiente_cobro', 'pagado'],
+        ).count(),
+        'pedidos_cancelados': pedidos_filtrados.filter(
+            estado__in=['cancelado', 'rechazado'],
+        ).count(),
+        'importes_por_moneda': _importes_pedidos_venta_por_moneda(pedidos),
+        **filtros,
+        'estados': ESTADOS_PEDIDO_VENTA_CHOICES,
+        'tipos_venta': TIPOS_VENTA_PEDIDO_CHOICES,
+        'sucursales': Sucursal.objects.order_by('nombre'),
+        # El combo solo ofrece empleados que tienen un perfil de usuario asociado.
+        'vendedores': Empleado.objects.filter(
+            usuario_perfil__isnull=False,
+        ).order_by('nombre', 'apellidos'),
+        'filtros_query': filtros_query.urlencode(),
+    })
+
+
+@revisar_permiso('cobranzas.lista_pedidos_venta')
+def exportar_pedidos_venta_csv(request):
+    """Exporta a CSV los pedidos de venta respetando los filtros activos."""
+    pedidos, _ = _pedidos_venta_filtrados(request)
+    response, writer = preparar_csv('pedidos_venta.csv', 'Pedidos Venta')
+    writer.writerow([
+        'N°', 'Fecha', 'Cliente', 'Tipo de venta', 'Vendedor', 'Sucursal',
+        'Estado', 'Moneda', 'Total', 'IVA',
+    ])
+    for pedido in pedidos:
+        writer.writerow([
+            pedido.pk,
+            pedido.fecha_pedido.strftime('%d/%m/%Y') if pedido.fecha_pedido else '',
+            str(pedido.cliente) if pedido.cliente else '',
+            pedido.get_venta_tipo_display() or '',
+            pedido.vendedor.nombre if pedido.vendedor else '',
+            pedido.sucursal.nombre if pedido.sucursal else '',
+            pedido.get_estado_display(),
+            pedido.moneda.codigo if pedido.moneda else '',
+            f'{pedido.monto_total or 0:.2f}',
+            f'{pedido.iva or 0:.2f}',
+        ])
+
+    writer.writerow([])
+    writer.writerow(['Totales por moneda'])
+    writer.writerow(['Moneda', 'Cantidad', 'Total'])
+    for item in _importes_pedidos_venta_por_moneda(pedidos):
+        writer.writerow([
+            item['moneda__codigo'] or 'Sin moneda',
+            item['cantidad'],
+            f'{item["total"] or 0:.2f}',
+        ])
+    return response
 
 
 @revisar_permiso('cobranzas.lista_pedidos_busqueda')

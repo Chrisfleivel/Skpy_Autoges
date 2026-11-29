@@ -30,4 +30,10 @@ def generar_permisos_iniciales_ventas():
             'descripcion': 'Permite ver el margen de ganancia (total − costo de repuestos) por sucursal en un periodo.',
             'sector': 'Ventas'
         },
+        {
+            'codename': 'ventas.analisis_ventas',
+            'nombre': 'Análisis de Ventas',
+            'descripcion': 'Permite acceder al centro de análisis de ventas y facturas emitidas.',
+            'sector': 'Ventas'
+        },
     ]

@@ -23,6 +23,11 @@
       <a href="{% url 'exportar_todas_las_cajas_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm shadow-sm" title="Descargar PDF">
         <i class="bi bi-file-earmark-pdf me-2"></i>PDF
       </a>
+      {% if puede_analizar_cajas %}
+      <a href="{% url 'analisis_cajas' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-bar-chart-line me-2"></i>Análisis de Cajas
+      </a>
+      {% endif %}
       <a href="{% url 'selector_cajas' %}" class="btn btn-primary shadow-sm">
         <i class="bi bi-geo-alt me-2"></i>Cajas por sucursal
       </a>

@@ -18,9 +18,21 @@
     </div>
     
     <div class="col-md-4 text-md-end mt-3 mt-md-0">
-      <a href="{% url 'agregar_empleado' %}" class="btn btn-primary shadow-sm">
-        <i class="bi bi-plus-circle-fill me-2"></i>Nuevo empleado
-      </a>
+      <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+        {% if puede_reporte_empleados_por_sucursal %}
+        <a id="reporte-empleados-por-sucursal" href="{% url 'reporte_empleados_por_sucursal' %}" class="btn btn-outline-secondary shadow-sm">
+          <i class="bi bi-diagram-3 me-2"></i>Empleados por sucursal
+        </a>
+        {% endif %}
+        {% if puede_reporte_empleados_por_cargo %}
+        <a id="reporte-empleados-por-cargo" href="{% url 'reporte_empleados_por_cargo' %}" class="btn btn-outline-secondary shadow-sm">
+          <i class="bi bi-briefcase me-2"></i>Empleados por cargo
+        </a>
+        {% endif %}
+        <a href="{% url 'agregar_empleado' %}" class="btn btn-primary shadow-sm">
+          <i class="bi bi-plus-circle-fill me-2"></i>Nuevo empleado
+        </a>
+      </div>
     </div>
   </div>
 
@@ -59,6 +71,16 @@
             <option value="">Todos</option>
             {% for departamento in departamentos %}
             <option value="{{ departamento.id }}" {% if request.GET.departamento_id == departamento.id|stringformat:'s' %}selected{% endif %}>{{ departamento.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label fw-semibold">Sucursal</label>
+          <select name="sucursal_id" class="form-select">
+            <option value="">Todas</option>
+            <option value="none" {% if request.GET.sucursal_id == 'none' or request.GET.sucursal == 'none' %}selected{% endif %}>Sin sucursal</option>
+            {% for sucursal in sucursales %}
+            <option value="{{ sucursal.id }}" {% if request.GET.sucursal_id == sucursal.id|stringformat:'s' or request.GET.sucursal == sucursal.id|stringformat:'s' %}selected{% endif %}>{{ sucursal.nombre }}{% if not sucursal.activa %} (inactiva){% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -117,6 +139,7 @@
               <th class="fw-semibold">ID</th>
               <th class="fw-semibold">Nombre</th>
               <th class="fw-semibold">Departamento</th>
+              <th class="fw-semibold">Sucursal</th>
               <th class="fw-semibold">Cargo</th>
               <th class="fw-semibold">Estado</th>
               <th class="fw-semibold text-end">Acciones</th>
@@ -133,6 +156,7 @@
                 </a>
               </td>
               <td>{{ empleado.departamento|default:'-' }}</td>
+              <td>{{ empleado.sucursal|default:'-' }}</td>
               <td>{{ empleado.cargo|default:'-' }}</td>
               <td>
                 {% if empleado.estado %}
@@ -161,7 +185,7 @@
             </tr>
             {% empty %}
             <tr>
-              <td colspan="6" class="text-center text-muted py-4">No se encontraron empleados.</td>
+              <td colspan="7" class="text-center text-muted py-4">No se encontraron empleados.</td>
             </tr>
             {% endfor %}
           </tbody>

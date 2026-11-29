@@ -7,6 +7,7 @@ urlpatterns = [
     
     # Vistas para la gestión de Vehículos
     path('vehiculos/', views.lista_vehiculos, name='lista_vehiculos'),
+    path('vehiculos/configuracion/', views.configuracion_vehiculos, name='configuracion_vehiculos'),
     path('vehiculos/por_estado/', views.lista_vehiculos_importacion, name='lista_vehiculos_importacion'),
     path('vehiculos/registrar/', views.registrar_vehiculo, name='registrar_vehiculo'),
     path('vehiculos/agregar/', views.agregar_vehiculo, name='agregar_vehiculo'),
@@ -18,6 +19,7 @@ urlpatterns = [
     
     # Vistas para la gestión de Repuestos
     path('repuestos/', views.lista_repuestos, name='lista_repuestos'),
+    path('repuestos/configuracion/', views.configuracion_repuestos, name='configuracion_repuestos'),
     path('repuestos/agregar/', views.agregar_repuesto, name='agregar_repuesto'),
     path('repuestos/proveedor/agregar/', views.agregar_repuesto_proveedor, name='agregar_repuesto_proveedor'),
     path('repuestos/<int:repuesto_id>/', views.detalle_repuesto, name='detalle_repuesto'),
@@ -71,6 +73,7 @@ urlpatterns = [
     path('marcas_vehiculos/<int:marca_id>/', views.detalle_marca_vehiculo, name='detalle_marca_vehiculo'),
     path('marcas_vehiculos/<int:marca_id>/editar/', views.editar_marca_vehiculo, name='editar_marca_vehiculo'),
     path('marcas_vehiculos/<int:marca_id>/eliminar/', views.eliminar_marca_vehiculo, name='eliminar_marca_vehiculo'),
+    path('marcas_vehiculos/<int:marca_id>/estado/', views.cambiar_estado_marca_vehiculo, name='cambiar_estado_marca_vehiculo'),
 
     # Vistas para la gestión de Tipos de Vehículos
     path('tipos_vehiculos/', views.lista_tipos_vehiculos, name='lista_tipos_vehiculos'),
@@ -78,6 +81,7 @@ urlpatterns = [
     path('tipos_vehiculos/<int:tipo_id>/', views.detalle_tipo_vehiculo, name='detalle_tipo_vehiculo'),
     path('tipos_vehiculos/<int:tipo_id>/editar/', views.editar_tipo_vehiculo, name='editar_tipo_vehiculo'),
     path('tipos_vehiculos/<int:tipo_id>/eliminar/', views.eliminar_tipo_vehiculo, name='eliminar_tipo_vehiculo'),
+    path('tipos_vehiculos/<int:tipo_id>/estado/', views.cambiar_estado_tipo_vehiculo, name='cambiar_estado_tipo_vehiculo'),
 
     # Vistas para la gestión de Modelos de Vehículos
     path('modelos_vehiculos/', views.lista_modelos_vehiculos, name='lista_modelos_vehiculos'),
@@ -85,6 +89,7 @@ urlpatterns = [
     path('modelos_vehiculos/<int:modelo_id>/', views.detalle_modelo_vehiculo, name='detalle_modelo_vehiculo'),
     path('modelos_vehiculos/<int:modelo_id>/editar/', views.editar_modelo_vehiculo, name='editar_modelo_vehiculo'),
     path('modelos_vehiculos/<int:modelo_id>/eliminar/', views.eliminar_modelo_vehiculo, name='eliminar_modelo_vehiculo'),
+    path('modelos_vehiculos/<int:modelo_id>/estado/', views.cambiar_estado_modelo_vehiculo, name='cambiar_estado_modelo_vehiculo'),
 
     # Vistas para la gestión de Tipos de Transmisión
     path('tipos_transmision/', views.lista_tipos_transmision, name='lista_tipos_transmision'),
@@ -92,6 +97,7 @@ urlpatterns = [
     path('tipos_transmision/<int:tipo_id>/', views.detalle_tipo_transmision, name='detalle_tipo_transmision'),
     path('tipos_transmision/<int:tipo_id>/editar/', views.editar_tipo_transmision, name='editar_tipo_transmision'),
     path('tipos_transmision/<int:tipo_id>/eliminar/', views.eliminar_tipo_transmision, name='eliminar_tipo_transmision'),
+    path('tipos_transmision/<int:tipo_id>/estado/', views.cambiar_estado_tipo_transmision, name='cambiar_estado_tipo_transmision'),
     # Endpoint AJAX
     path('ajax/modelos_por_marca/', views.ajax_modelos_por_marca, name='ajax_modelos_por_marca'),
 

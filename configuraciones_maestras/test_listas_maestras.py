@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Cargo, Departamento, Empresa
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from seguridad_usuarios.models import Empleado
 
 User = get_user_model()
@@ -88,9 +89,8 @@ class ListasMaestrasTests(TestCase):
     def test_exportar_departamentos_csv_y_pdf(self):
         response = self.client.get(reverse('exportar_departamentos_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="departamentos.csv"', response['Content-Disposition'])
-        self.assertIn('Ventas', response.content.decode('utf-8-sig'))
+        afirmar_csv_excel(
+            self, response, 'departamentos.csv', 'Ventas', documento='Departamentos')
 
         response = self.client.get(reverse('exportar_departamentos_pdf'))
         self.assertEqual(response.status_code, 200)
@@ -100,9 +100,8 @@ class ListasMaestrasTests(TestCase):
     def test_exportar_cargos_csv_y_pdf(self):
         response = self.client.get(reverse('exportar_cargos_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="cargos.csv"', response['Content-Disposition'])
-        self.assertIn('Vendedor', response.content.decode('utf-8-sig'))
+        afirmar_csv_excel(
+            self, response, 'cargos.csv', 'Vendedor', documento='Cargos')
 
         response = self.client.get(reverse('exportar_cargos_pdf'))
         self.assertEqual(response.status_code, 200)

@@ -1,5 +1,4 @@
 # configuraciones_maestras/views.py
-import csv
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -31,6 +30,7 @@ from .forms import (
     OrdenPagoExteriorForm,
     RegistroPagoDesdeOrdenForm,
 )
+from .csv import preparar_csv
 from .services import registrar_pago_desde_orden
 from seguridad_usuarios.decorators import revisar_permiso
 from cobranzas.models import Caja as CajaOperativa, AperturaCaja as AperturaCajaOperativa, CierreCaja as CierreCajaOperativa
@@ -132,9 +132,8 @@ def lista_ordenes_pago_exterior(request):
 def exportar_ordenes_pago_exterior_csv(request):
     """Exporta las órdenes de pago exterior (con filtros) a CSV."""
     contexto = _contexto_ordenes_pago(request)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="ordenes_pago_exterior.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv(
+        'ordenes_pago_exterior.csv', 'Órdenes de pago exterior')
     writer.writerow([
         'Referencia', 'Fecha', 'Beneficiario', 'Ordenante', 'Banco corresponsal',
         'Banco beneficiario', 'País beneficiario', 'Moneda', 'Importe', 'Comisión',
@@ -370,9 +369,7 @@ def lista_bancos(request):
 def exportar_bancos_csv(request):
     """Exporta los bancos (con los filtros actuales) a CSV."""
     contexto = _contexto_bancos(request)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="bancos.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('bancos.csv', 'Bancos')
     writer.writerow([
         'ID', 'Código', 'Nombre', 'País', 'Dirección', 'SWIFT / BIC', 'Estado', 'Creado el',
     ])
@@ -481,13 +478,40 @@ def eliminar_banco(request, pk):
 def lista_empresas(request):
     empresa = Empresa.get_empresa_activa()
     puntos = (
-        PuntoExpedicion.objects.filter(empresa=empresa).select_related('sucursal').order_by('nombre')
+        PuntoExpedicion.objects.filter(empresa=empresa)
         if empresa
         else PuntoExpedicion.objects.none()
     )
+    sucursales = (
+        Sucursal.objects.filter(empresa=empresa)
+        if empresa
+        else Sucursal.objects.none()
+    )
+    cajas = (
+        CajaOperativa.objects.filter(sucursal__empresa=empresa)
+        if empresa
+        else CajaOperativa.objects.none()
+    )
+
+    accesos = {
+        'sucursales': _tiene_permiso_maestras(request, 'configuraciones_maestras.lista_sucursales'),
+        'puntos_expedicion': _tiene_permiso_maestras(
+            request, 'configuraciones_maestras.lista_puntos_expedicion'),
+        'cajas': _tiene_permiso_maestras(request, 'configuraciones_maestras.lista_cajas'),
+        'reporte': _tiene_permiso_maestras(request, 'configuraciones_maestras.reporte_empresa'),
+    }
     return render(request, 'configuraciones_maestras/lista_empresas.html', {
         'empresa': empresa,
-        'puntos_expedicion': puntos,
+        'total_sucursales': sucursales.count(),
+        'total_puntos_expedicion': puntos.count(),
+        'total_cajas': cajas.count(),
+        'total_cajas_abiertas': cajas.filter(estado='abierta').count(),
+        'total_clientes': ClientePedido.objects.count(),
+        'puede_listar_sucursales': accesos['sucursales'],
+        'puede_listar_puntos_expedicion': accesos['puntos_expedicion'],
+        'puede_listar_cajas': accesos['cajas'],
+        'puede_reporte_empresa': accesos['reporte'],
+        'tiene_accesos_rapidos': bool(empresa) and any(accesos.values()),
     })
 
 
@@ -582,9 +606,7 @@ def lista_sucursales(request):
 @revisar_permiso('configuraciones_maestras.exportar_sucursales_csv')
 def exportar_sucursales_csv(request):
     contexto = _contexto_sucursales(request)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="sucursales.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('sucursales.csv', 'Sucursales')
     writer.writerow(['ID', 'Nombre', 'Dirección', 'Teléfono', 'Email', 'Estado'])
     for sucursal in contexto['sucursales']:
         writer.writerow([
@@ -784,9 +806,7 @@ def lista_puntos_expedicion(request):
 @revisar_permiso('configuraciones_maestras.exportar_puntos_expedicion_csv')
 def exportar_puntos_expedicion_csv(request):
     contexto = _contexto_puntos_expedicion(request)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="puntos_expedicion.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('puntos_expedicion.csv', 'Puntos de expedición')
     writer.writerow([
         'ID', 'Nombre', 'Sucursal', 'Timbrado', 'Establecimiento', 'Punto',
         'Prefijo', 'Próximo número', 'Último emitido', 'Estado', 'Inicio vigencia',
@@ -979,6 +999,32 @@ def cerrar_caja_operativa(request, sucursal_pk, pk):
     })
 
 
+def _tiene_permiso_maestras(request, codename):
+    """Indica si el usuario tiene un permiso por autenticación directa o por perfil/rol."""
+    usuario = request.user
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser:
+        return True
+    if usuario.has_perm(codename):
+        return True
+    perfil = getattr(usuario, 'perfil', None)
+    return bool(perfil and codename in perfil.permisos_asignados())
+
+
+def _tiene_algun_permiso_maestras(request, *codenames):
+    """Equivale a `revisar_permisos_roles`, pero para usar desde las vistas."""
+    return any(_tiene_permiso_maestras(request, codename) for codename in codenames)
+
+
+# El resumen de caja no tiene un permiso propio: sus vistas exigen uno de estos.
+PERMISOS_REPORTE_CAJA = (
+    'cobranzas.panel_caja',
+    'cobranzas.cobrar_pedido',
+    'cobranzas.cerrar_caja',
+)
+
+
 def _contexto_cajas(request, sucursal_pk=None):
     sucursal = get_object_or_404(Sucursal, pk=sucursal_pk) if sucursal_pk else None
     cajas = (
@@ -1006,6 +1052,7 @@ def _contexto_cajas(request, sucursal_pk=None):
         'total_cerradas': total_cajas - total_abiertas,
         'q': q,
         'estado': estado,
+        'puede_analizar_cajas': _tiene_permiso_maestras(request, 'configuraciones_maestras.analisis_cajas'),
     }
 
 
@@ -1037,14 +1084,100 @@ def lista_cajas(request, sucursal_pk):
     return render(request, 'configuraciones_maestras/lista_cajas.html', _contexto_cajas(request, sucursal_pk))
 
 
+@revisar_permiso('configuraciones_maestras.analisis_cajas')
+def analisis_cajas(request):
+    """Centro de análisis de cajas: resúmenes, comparativos y cajas por sucursal.
+
+    Como en los hubs de vehículos y repuestos, entrar aquí no escala privilegios:
+    cada tarjeta exige su propio permiso para ser visible.
+    """
+    resumenes = [
+        {
+            'nombre': 'Resumen de caja',
+            'descripcion': 'Cobros por día, sucursal y empleado en el rango de fechas elegido.',
+            'icono': 'bi-cash-coin',
+            'url_name': 'reporte_caja',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+        {
+            'nombre': 'Resumen de caja (PDF)',
+            'descripcion': 'Descarga el resumen por rango de fechas en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_caja_pdf',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+        {
+            'nombre': 'Resumen de caja (CSV)',
+            'descripcion': 'Descarga el detalle de cobros por rango de fechas en CSV.',
+            'icono': 'bi-file-earmark-spreadsheet',
+            'url_name': 'exportar_reporte_caja_csv',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+        {
+            'nombre': 'Flujo de caja mensual',
+            'descripcion': 'Monto cobrado y cantidad de pagos por año y mes.',
+            'icono': 'bi-graph-up',
+            'url_name': 'reporte_flujo_caja_mensual',
+            'permisos': ('cobranzas.panel_caja',),
+        },
+        {
+            'nombre': 'Flujo de caja mensual (PDF)',
+            'descripcion': 'Descarga el flujo mensual en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_flujo_caja_mensual_pdf',
+            'permisos': ('cobranzas.panel_caja',),
+        },
+        {
+            'nombre': 'Reporte comparativo',
+            'descripcion': 'Compara el periodo actual contra el anterior por sucursal y empleado.',
+            'icono': 'bi-bar-chart-line',
+            'url_name': 'reporte_comparativo',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+        {
+            'nombre': 'Comparativo (PDF)',
+            'descripcion': 'Descarga el reporte comparativo en formato PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'reporte_comparativo_pdf',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+        {
+            'nombre': 'Comparativo (Excel)',
+            'descripcion': 'Descarga el reporte comparativo en formato Excel.',
+            'icono': 'bi-file-earmark-excel',
+            'url_name': 'reporte_comparativo_excel',
+            'permisos': PERMISOS_REPORTE_CAJA,
+        },
+    ]
+    accesos = [
+        {
+            'nombre': 'Cajas por sucursal',
+            'descripcion': 'Lista las cajas de una sucursal y permite abrir su detalle.',
+            'icono': 'bi-diagram-3',
+            'url_name': 'selector_cajas',
+            'permisos': ('configuraciones_maestras.lista_cajas',),
+        },
+    ]
+
+    for seccion in resumenes + accesos:
+        seccion['visible'] = _tiene_algun_permiso_maestras(request, *seccion['permisos'])
+
+    return render(request, 'configuraciones_maestras/analisis_cajas.html', {
+        'resumenes': [seccion for seccion in resumenes if seccion['visible']],
+        'accesos': [seccion for seccion in accesos if seccion['visible']],
+        'total_cajas': CajaOperativa.objects.count(),
+        'total_abiertas': CajaOperativa.objects.filter(estado='abierta').count(),
+        'total_sucursales': Sucursal.objects.filter(cajas_operativas__isnull=False).distinct().count(),
+    })
+
+
 @revisar_permiso('configuraciones_maestras.exportar_cajas_csv')
 def exportar_cajas_csv(request, sucursal_pk=None):
     """Exporta las cajas de una sucursal (o todas) con los filtros actuales."""
     contexto = _contexto_cajas(request, sucursal_pk)
-    response = HttpResponse(content_type='text/csv')
     nombre = 'cajas.csv' if sucursal_pk else 'todas_las_cajas.csv'
-    response['Content-Disposition'] = f'attachment; filename="{nombre}"'
-    writer = csv.writer(response)
+    titulo = 'Cajas' if sucursal_pk else 'Todas las cajas'
+    response, writer = preparar_csv(nombre, titulo)
     writer.writerow([
         'Sucursal', 'Nombre', 'Tipo', 'Estado', 'Saldo inicial', 'Saldo actual',
         'Empleado actual', 'Apertura', 'Cierre',
@@ -1121,6 +1254,8 @@ def detalle_caja(request, sucursal_pk, pk):
         'sucursal': sucursal,
         'caja': caja,
         'tiene_movimientos': _caja_tiene_movimientos(caja),
+        'puede_ver_resumen_caja': _tiene_algun_permiso_maestras(request, *PERMISOS_REPORTE_CAJA),
+        'puede_ver_analisis_movimientos': _tiene_algun_permiso_maestras(request, *PERMISOS_REPORTE_CAJA),
     })
 
 
@@ -1435,9 +1570,7 @@ def exportar_proveedores_csv(request):
     """Exporta el resumen de proveedores (con los filtros actuales) a CSV."""
     proveedores, _ = _obtener_proveedores_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="proveedores.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('proveedores.csv', 'Proveedores')
     writer.writerow([
         'ID', 'Nombre/Razón Social', 'Tipo', 'RUC', 'Tax ID', 'País', 'Contacto',
         'Teléfono', 'Email', 'Dirección', 'Banco', 'Estado',
@@ -1555,9 +1688,7 @@ def exportar_agentes_transporte_csv(request):
     """Exporta el resumen de agentes de transporte (con los filtros actuales) a CSV."""
     agentes, _ = _obtener_agentes_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="agentes_transporte.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('agentes_transporte.csv', 'Agentes de transporte')
     writer.writerow([
         'ID', 'Nombre/Razón Social', 'RUC', 'País', 'Tipo Servicio', 'Especialidad Carga',
         'Registro Autoridad', 'Lugar Operación', 'Contacto', 'Email', 'Teléfono', 'Estado',
@@ -1764,9 +1895,7 @@ def exportar_despachantes_csv(request):
     """Exporta el resumen de despachantes (con los filtros actuales) a CSV."""
     despachantes, _ = _obtener_despachantes_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="despachantes.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('despachantes.csv', 'Despachantes')
     writer.writerow([
         'ID', 'Nombre/Razón Social', 'País', 'RUC/BRN', 'Tipo Representación',
         'Sistema', 'Vencimiento Mandato', 'Email', 'Estado',
@@ -1938,9 +2067,7 @@ def exportar_departamentos_csv(request):
     """Exporta el resumen de dependencias (con los filtros actuales) a CSV."""
     departamentos, _ = _obtener_departamentos_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="departamentos.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('departamentos.csv', 'Departamentos')
     writer.writerow(['ID', 'Nombre', 'Descripción', 'Empresa', 'Estado', '# Cargos'])
     for departamento in departamentos:
         writer.writerow([
@@ -2099,9 +2226,7 @@ def exportar_cargos_csv(request):
     """Exporta el resumen de cargos (con los filtros actuales) a CSV."""
     cargos, _ = _obtener_cargos_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="cargos.csv"'
-    writer = csv.writer(response)
+    response, writer = preparar_csv('cargos.csv', 'Cargos')
     writer.writerow(['ID', 'Nombre', 'Departamento', 'Vacantes', 'Salario', 'Estado', '# Empleados', 'Roles'])
     for cargo in cargos:
         writer.writerow([
@@ -2665,3 +2790,63 @@ def exportar_reporte_empresa_pdf(request):
         _contexto_reporte_empresa(request),
         'reporte_empresa.pdf',
     )
+
+
+@revisar_permiso('configuraciones_maestras.reporte_empresa')
+def exportar_reporte_empresa_csv(request):
+    """Exporta el informe de estado de la empresa a CSV."""
+    contexto = _contexto_reporte_empresa(request)
+    response, writer = preparar_csv('reporte_empresa.csv', 'Estado de la empresa')
+
+    fecha_inicio = contexto['fecha_inicio']
+    fecha_hasta = contexto['fecha_hasta']
+    writer.writerow([
+        'Periodo',
+        f'{fecha_inicio.isoformat() if fecha_inicio else "-"} a '
+        f'{fecha_hasta.isoformat() if fecha_hasta else "-"}',
+    ])
+    writer.writerow([])
+    writer.writerow(['Indicador', 'Valor'])
+    writer.writerow(['Clientes', contexto['total_clientes']])
+    writer.writerow(['Sucursales', contexto['total_sucursales']])
+    writer.writerow(['Empleados activos', contexto['empleados_activos']])
+    writer.writerow(['Empleados totales', contexto['total_empleados']])
+    writer.writerow(['Vehículos', contexto['total_vehiculos']])
+    writer.writerow(['Pedidos', contexto['total_pedidos']])
+    writer.writerow(['Facturas', contexto['total_facturas']])
+    writer.writerow(['Total facturado', str(contexto['total_facturado'])])
+    writer.writerow(['Cobros', contexto['total_cobros']])
+    writer.writerow(['Monto cobrado', str(contexto['monto_cobrado'])])
+
+    writer.writerow([])
+    writer.writerow(['Pedidos recientes'])
+    writer.writerow(['ID', 'Cliente', 'Fecha', 'Estado', 'Total'])
+    for pedido in contexto['pedidos_recientes']:
+        writer.writerow([
+            pedido.pk,
+            str(pedido.cliente) if pedido.cliente else '-',
+            pedido.fecha_pedido.strftime('%d/%m/%Y') if pedido.fecha_pedido else '-',
+            pedido.get_estado_display(),
+            str(pedido.monto_total or 0),
+        ])
+
+    writer.writerow([])
+    writer.writerow(['Facturas recientes'])
+    writer.writerow([
+        'Número', 'Cliente', 'Fecha de emisión', 'Estado', 'Total',
+        'Saldo pendiente',
+    ])
+    for factura in contexto['facturas_recientes']:
+        writer.writerow([
+            factura.numero_factura or '-',
+            str(factura.cliente) if factura.cliente else '-',
+            (
+                factura.fecha_emision.strftime('%d/%m/%Y %H:%M')
+                if factura.fecha_emision else '-'
+            ),
+            factura.get_estado_display(),
+            str(factura.total or 0),
+            str(factura.saldo_pendiente or 0),
+        ])
+
+    return response

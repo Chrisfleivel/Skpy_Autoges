@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import Despachante
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 
 User = get_user_model()
 
@@ -70,10 +71,9 @@ class ListaDespachantesTests(TestCase):
     def test_exportar_despachantes_csv(self):
         response = self.client.get(reverse('exportar_despachantes_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="despachantes.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('Despachante Paraguay S.A.', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'despachantes.csv', 'Despachante Paraguay S.A.',
+            documento='Despachantes')
         self.assertIn('RUC/BRN', contenido)
 
     def test_exportar_despachantes_pdf(self):

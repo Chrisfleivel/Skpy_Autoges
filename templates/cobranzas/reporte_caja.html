@@ -8,10 +8,13 @@
     <div>
       <h2 class="mb-1">Reporte por rango</h2>
       <p class="text-muted mb-0">Análisis de caja en el periodo seleccionado</p>
+      {% if caja_seleccionada %}
+      <span class="badge bg-info text-dark mt-2">Caja: {{ caja_seleccionada }}</span>
+      {% endif %}
     </div>
     <div class="d-flex gap-2">
       <a href="{% url 'dashboard_caja' %}" class="btn btn-outline-secondary">Volver al dashboard</a>
-      <a href="{% url 'exportar_reporte_caja_csv' %}?fecha_inicio={{ fecha_inicio|date:'Y-m-d' }}&fecha_fin={{ fecha_fin|date:'Y-m-d' }}" class="btn btn-success">Exportar CSV</a>
+      <a href="{% url 'exportar_reporte_caja_csv' %}?{{ request.GET.urlencode }}" class="btn btn-success">Exportar CSV</a>
       <a href="{% url 'exportar_reporte_caja_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-outline-danger">
         <i class="bi bi-file-earmark-pdf me-2"></i>Exportar PDF
       </a>
@@ -21,15 +24,26 @@
   <form method="get" class="card shadow-sm border-0 mb-4">
     <div class="card-body">
       <div class="row g-3 align-items-end">
-        <div class="col-md-4">
+        <div class="col-md-3">
           <label for="fecha_inicio" class="form-label">Fecha inicio</label>
           <input type="date" id="fecha_inicio" name="fecha_inicio" class="form-control" value="{{ fecha_inicio|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-4">
+        <div class="col-md-3">
           <label for="fecha_fin" class="form-label">Fecha fin</label>
           <input type="date" id="fecha_fin" name="fecha_fin" class="form-control" value="{{ fecha_fin|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-4 text-md-end">
+        <div class="col-md-4">
+          <label for="caja" class="form-label">Caja (opcional)</label>
+          <select id="caja" name="caja" class="form-select">
+            <option value="">Todas las cajas</option>
+            {% for caja_opcion in cajas_disponibles %}
+            <option value="{{ caja_opcion.pk }}" {% if caja_seleccionada and caja_opcion.pk == caja_seleccionada.pk %}selected{% endif %}>
+              {{ caja_opcion.sucursal.nombre }} · {{ caja_opcion.nombre }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 text-md-end">
           <button type="submit" class="btn btn-primary">Aplicar filtro</button>
         </div>
       </div>

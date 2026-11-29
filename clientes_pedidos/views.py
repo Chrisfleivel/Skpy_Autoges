@@ -1,4 +1,3 @@
-import csv
 from decimal import Decimal
 
 from django.shortcuts import render, redirect, get_object_or_404
@@ -16,6 +15,7 @@ from .models import (
     SeleccionProductoBuscado, obtener_cliente_sin_nombre, CLIENTE_SIN_NOMBRE,
 )
 from configuraciones_maestras.models import Empresa, Moneda, Sucursal
+from configuraciones_maestras.csv import preparar_csv
 from inventario.models import MarcaVehiculo, TipoTransmision, Vehiculo, Repuesto
 from .forms import (
     CandidatoVehiculoBuscadoForm, ClienteForm, ContactoClienteFormSet, PedidoForm,
@@ -974,10 +974,7 @@ def lista_clientes(request):
 def exportar_clientes_csv(request):
     clientes, _ = _obtener_clientes_filtrados(request)
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="clientes.csv"'
-
-    writer = csv.writer(response)
+    response, writer = preparar_csv('clientes.csv', 'Clientes')
     writer.writerow(['ID', 'Tipo', 'Nombre', 'RUC', 'Documento', 'Email', 'Teléfono', 'Dirección', 'Estado'])
 
     for cliente in clientes:

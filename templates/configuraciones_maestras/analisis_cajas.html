@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Análisis de Cajas{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-bar-chart-line text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Análisis de Cajas</h1>
+          <p class="text-muted mb-0">Resúmenes, comparativos y acceso a las cajas por sucursal.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <a href="{% url 'todas_las_cajas' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-arrow-left me-2"></i>Volver a cajas
+      </a>
+    </div>
+  </div>
+
+  <div class="row gy-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-primary mb-3"><i class="bi bi-cash-coin fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ total_cajas }}</h4>
+          <small class="text-muted">Cajas registradas</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-success mb-3"><i class="bi bi-unlock fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ total_abiertas }}</h4>
+          <small class="text-muted">Cajas abiertas</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body text-center p-4">
+          <div class="text-info mb-3"><i class="bi bi-building fs-1"></i></div>
+          <h4 class="fw-bold mb-1">{{ total_sucursales }}</h4>
+          <small class="text-muted">Sucursales con cajas</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if resumenes %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-file-earmark-bar-graph me-2"></i>Resúmenes de cajas</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for seccion in resumenes %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{% url seccion.url_name %}" class="text-decoration-none h-100 d-block">
+            <div class="card border-0 bg-light h-100 hover-shadow">
+              <div class="card-body p-4">
+                <div class="bg-success bg-opacity-10 rounded-circle p-3 mb-3">
+                  <i class="bi {{ seccion.icono }} text-success fs-4"></i>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ seccion.nombre }}</h3>
+                <p class="text-muted small mb-0">{{ seccion.descripcion }}</p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if accesos %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-collection me-2"></i>Cajas por sucursal</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for seccion in accesos %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{% url seccion.url_name %}" class="text-decoration-none h-100 d-block">
+            <div class="card border-0 bg-light h-100 hover-shadow">
+              <div class="card-body p-4">
+                <div class="bg-primary bg-opacity-10 rounded-circle p-3 mb-3">
+                  <i class="bi {{ seccion.icono }} text-primary fs-4"></i>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ seccion.nombre }}</h3>
+                <p class="text-muted small mb-0">{{ seccion.descripcion }}</p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not resumenes and not accesos %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="text-muted mb-3"><i class="bi bi-shield-lock fs-1"></i></div>
+      <h2 class="h5 fw-bold mb-1">Sin secciones disponibles</h2>
+      <p class="text-muted mb-0">Tu usuario tiene acceso a esta página, pero no tiene permisos sobre los resúmenes ni las cajas. Solicitalos a un administrador.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

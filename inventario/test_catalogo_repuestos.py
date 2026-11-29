@@ -333,8 +333,9 @@ class CatalogoRepuestosTestCase(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertIn('Filtros', respuesta.content.decode())
 
-    def test_el_navbar_tiene_la_entrada_de_categorias(self):
-        respuesta = self.client.get(reverse('lista_categorias_repuestos'))
+    def test_el_hub_de_repuestos_permite_acceder_a_categorias(self):
+        """Las categorías se acceden desde la configuración de repuestos, no del menú."""
+        respuesta = self.client.get(reverse('configuracion_repuestos'))
 
         self.assertEqual(respuesta.status_code, 200)
         contenido = respuesta.content.decode()

@@ -10,6 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from configuraciones_maestras.models import ContactoProveedor, Proveedor
+from configuraciones_maestras.test_utils_csv import afirmar_csv_excel
 from importaciones.models import Importacion
 from inventario.models import Repuesto, Vehiculo
 
@@ -99,10 +100,9 @@ class ListaProveedoresTests(TestCase):
     def test_exportar_proveedores_csv(self):
         response = self.client.get(reverse('exportar_proveedores_csv'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response['Content-Type'].startswith('text/csv'))
-        self.assertIn('filename="proveedores.csv"', response['Content-Disposition'])
-        contenido = response.content.decode('utf-8-sig')
-        self.assertIn('Importadora Corea S.A.', contenido)
+        contenido = afirmar_csv_excel(
+            self, response, 'proveedores.csv', 'Importadora Corea S.A.',
+            documento='Proveedores')
         self.assertIn('Tax ID', contenido)
 
     def test_exportar_proveedores_pdf(self):
