@@ -13,6 +13,11 @@
             <p class="text-muted mb-0">Información completa del pedido</p>
           </div>
           <div class="d-flex gap-2">
+            {% if puede_ver_dte and dtes_pedido %}
+            <a href="{% url 'documentos_fiscales:detalle_dte' dtes_pedido.0.pk %}" class="btn btn-outline-dark btn-sm">
+              <i class="bi bi-file-earmark-code me-2"></i>DTE
+            </a>
+            {% endif %}
             <a href="{% url 'editar_pedido' pedido.id %}" class="btn btn-outline-primary btn-sm">
               <i class="bi bi-pencil me-2"></i>Editar
             </a>
@@ -382,9 +387,6 @@
                   <a href="{% url 'detalle_factura' factura.id %}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-info-circle me-1"></i>Detalle de factura
                   </a>
-                  <a href="{% url 'previsualizar_factura_cobranzas' pedido.id %}" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-file-earmark-text me-1"></i>Ver factura
-                  </a>
                   <a href="{% url 'descargar_factura_cobranzas' pedido.id %}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-download me-1"></i>Descargar factura
                   </a>
@@ -417,9 +419,6 @@
                   <i class="bi bi-printer me-1"></i>Imprimir comprobante de cobro
                 </a>
               {% endif %}
-              <a href="{% url 'previsualizar_factura_cobranzas' pedido.id %}" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-file-earmark-text me-1"></i>Ver factura
-              </a>
               <a href="{% url 'descargar_factura_cobranzas' pedido.id %}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-download me-1"></i>Descargar factura
               </a>
@@ -449,9 +448,6 @@
                 </button>
               </form>
             {% endif %}
-            <a href="{% url 'exportar_pedido_pdf' pedido.id %}" class="btn btn-outline-primary btn-sm">
-              <i class="bi bi-filetype-pdf me-1"></i>Exportar PDF
-            </a>
           </div>
         </div>
         <div class="card-body p-0">

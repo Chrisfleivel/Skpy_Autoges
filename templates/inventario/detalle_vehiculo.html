@@ -13,6 +13,11 @@
             <p class="text-muted mb-0">Información completa del vehículo</p>
           </div>
           <div class="d-flex gap-2">
+            {% if 'ver_dte' in user.perfil.permisos_simplificados %}
+            <a href="{% url 'documentos_fiscales:expediente_vehiculo' vehiculo.id %}" class="btn btn-outline-dark btn-sm">
+              <i class="bi bi-folder2-open me-2"></i>Expediente fiscal
+            </a>
+            {% endif %}
             <a href="{% url 'editar_vehiculo' vehiculo.id %}" class="btn btn-outline-primary btn-sm">
               <i class="bi bi-pencil me-2"></i>Editar
             </a>

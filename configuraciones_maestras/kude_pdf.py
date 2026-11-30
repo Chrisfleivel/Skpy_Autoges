@@ -143,6 +143,8 @@ class DocumentoKude:
     #: respeta el importe registrado aunque la suma de los ítems difiera en
     #: centavos por redondeos.
     totales_override: Totales | None = None
+    #: Marca de ambiente de pruebas/simulación en la representación gráfica.
+    simulado: bool = False
 
     def __post_init__(self) -> None:
         if self.decimales is None:
@@ -190,12 +192,21 @@ class KudePDF:
     TOTALES = (632, 52)
     PIE = (688, 126)
 
-    def __init__(self, documento: DocumentoKude, *, modo_borrador: bool = False) -> None:
+    def __init__(
+        self,
+        documento: DocumentoKude,
+        *,
+        modo_borrador: bool = False,
+        simulado: bool = False,
+    ) -> None:
         self.doc = documento
         # Modo borrador: sin CDC ni QR. Se usa para pedidos que ya se
         # facturaron antes de la numeración fiscal: no hay registro en el
         # libro, así que el documento no es un comprobante válido.
         self.modo_borrador = modo_borrador
+        # Cuando el backend SIFEN es simulado/pruebas, el KuDE debe advertir
+        # claramente que no tiene validez fiscal.
+        self.simulado = simulado or bool(getattr(documento, "simulado", False))
         self.W = sum(self.COL_W)
         self.M = (PAGE_W - self.W) / 2
         self.col_x = [self.M]
@@ -217,6 +228,8 @@ class KudePDF:
             if n == len(paginas):
                 self._totales(c)
             self._pie(c)
+            if self.simulado:
+                self._marca_agua(c)
             c.setFont(REG, 8)
             c.drawRightString(self.M + self.W, 16, f"{n}/{len(paginas)}")
             c.showPage()
@@ -461,13 +474,40 @@ class KudePDF:
         # Las leyendas se dividen en varias líneas: el recuadro es fijo y
         # la descarga debe leerse bien aunque lleve texto largo.
         ancho_max = self.W - 16
-        leyendas = []
-        for ley in d.leyendas:
-            leyendas += simpleSplit(ley, REG, 6, ancho_max) or [ley]
-        yy = self._y(top) - alto + 8 + 8 * (len(leyendas) - 1)
-        for ln in leyendas:
+        leyendas = list(d.leyendas)
+        if self.simulado:
+            leyendas.insert(0, "AMBIENTE DE PRUEBAS - DOCUMENTO SIN VALIDEZ FISCAL.")
+        partes = []
+        for ley in leyendas:
+            partes += simpleSplit(ley, REG, 6, ancho_max) or [ley]
+        yy = self._y(top) - alto + 8 + 8 * (len(partes) - 1)
+        for ln in partes:
             c.drawString(self.M + 8, yy, ln)
             yy -= 8
+
+    def _marca_agua(self, c: Canvas) -> None:
+        """Marca de agua diagonal para documentos de prueba/simulación."""
+        c.saveState()
+        try:
+            c.setFillColorRGB(0.85, 0.1, 0.1, alpha=0.18)
+        except TypeError:
+            # Compatibilidad con reportlab sin alpha en setFillColorRGB.
+            c.setFillGray(0.75)
+        c.translate(PAGE_W / 2, PAGE_H / 2)
+        c.rotate(45)
+        c.setFont(BOLD, 46)
+        c.drawCentredString(0, 20, "SIN VALIDEZ FISCAL")
+        c.setFont(BOLD, 24)
+        c.drawCentredString(0, -20, "AMBIENTE DE PRUEBAS")
+        c.restoreState()
+        # Banner superior visible
+        c.saveState()
+        c.setFillColorRGB(0.85, 0.1, 0.1)
+        c.rect(0, PAGE_H - 18, PAGE_W, 18, fill=1, stroke=0)
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont(BOLD, 9)
+        c.drawCentredString(PAGE_W / 2, PAGE_H - 13, "AMBIENTE DE PRUEBAS - SIN VALIDEZ FISCAL")
+        c.restoreState()
 
 
 # --------------------------------------------------------------------------

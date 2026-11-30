@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Emitir autofactura{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-info bg-opacity-10 rounded-circle p-3"><i class="bi bi-file-earmark-plus text-info fs-3"></i></div>
+    <div>
+      <h1 class="h3 fw-bold mb-0">Emitir autofactura electrónica (AFE)</h1>
+      <p class="text-muted mb-0">La empresa emite la autofactura al vendedor no contribuyente/extranjero.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Nombre del vendedor</label>
+            <input type="text" name="vendedor_nombre" class="form-control" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Tipo documento</label>
+            <select name="vendedor_tipo_documento" class="form-select">
+              {% for val, label in tipos_documento %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Nro. documento</label>
+            <input type="text" name="vendedor_numero_documento" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Naturaleza vendedor</label>
+            <select name="vendedor_naturaleza" class="form-select">
+              {% for val, label in naturalezas %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label fw-semibold">Dirección vendedor</label>
+            <input type="text" name="vendedor_direccion" class="form-control">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label fw-semibold">Descripción / concepto</label>
+            <input type="text" name="descripcion" class="form-control" placeholder="Ej.: Compra de repuesto a no contribuyente" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Monto total</label>
+            <input type="number" name="monto" class="form-control" min="0" step="1" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">IVA</label>
+            <select name="afectacion_iva" class="form-select">
+              <option value="10" selected>10%</option>
+              <option value="5">5%</option>
+              <option value="0">Exento</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Moneda</label>
+            <input type="text" name="moneda" class="form-control" value="PYG" maxlength="3">
+          </div>
+        </div>
+        <div class="form-text mt-3">Se crea en borrador con un ítem. Luego podés generar XML, firmar y enviar desde el detalle del DTE.</div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-info text-white"><i class="bi bi-file-earmark-plus me-1"></i>Crear AFE en borrador</button>
+          <a href="{% url 'documentos_fiscales:lista_dte' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Respuesta manual SIFEN{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Registrar respuesta manual - {{ doc }}</h1>
+  <div class="alert alert-warning">Solo superusuario. Este registro es el único camino a APROBADO/APROBADO_OBS/RECHAZADO.</div>
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <form method="post">{% csrf_token %}
+      <div class="mb-3"><label class="form-label">Estado</label>
+        <select name="estado" class="form-select" required>
+          <option value="APROBADO">APROBADO</option>
+          <option value="APROBADO_OBS">APROBADO_OBS</option>
+          <option value="RECHAZADO">RECHAZADO</option>
+        </select>
+      </div>
+      <div class="mb-3"><label class="form-label">Código</label><input name="codigo" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Mensaje</label><textarea name="mensaje" class="form-control"></textarea></div>
+      <div class="mb-3"><label class="form-label">Protocolo</label><input name="protocolo" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Origen</label>
+        <select name="origen" class="form-select"><option value="SIMULADO">SIMULADO</option><option value="SIFEN">SIFEN</option></select>
+      </div>
+      <button class="btn btn-primary">Registrar respuesta</button>
+      <a class="btn btn-outline-secondary" href="{% url 'documentos_fiscales:detalle_dte' doc.pk %}">Cancelar</a>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

@@ -64,6 +64,11 @@ class UnidadMedida(models.Model):
     """
     nombre = models.CharField(max_length=50, unique=True, verbose_name="Nombre de la Unidad")
     abreviatura = models.CharField(max_length=10, unique=True, verbose_name="Abreviatura")
+    codigo_sifen = models.CharField(
+        max_length=10, blank=True, default='77',
+        verbose_name='Código SIFEN',
+        help_text='Código de unidad de medida según catálogo SIFEN (77 = unidad).',
+    )
 
     class Meta:
         verbose_name = "Unidad de Medida"

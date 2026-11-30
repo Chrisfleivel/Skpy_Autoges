@@ -836,12 +836,17 @@ def detalle_pedido(request, pedido_id):
 
     # Import local para no acoplar la carga del módulo de pedidos con cobranzas.
     from cobranzas.services import obtener_ultimo_cobro
+    from documentos_fiscales.models import DocumentoElectronico
+    dtes_pedido = DocumentoElectronico.objects.filter(factura__pedido=pedido).select_related('factura').order_by('-fecha_emision', '-id')
+    puede_ver_dte = _puede('documentos_fiscales.ver_dte')
     return render(request, 'clientes_pedidos/detalle_pedido.html', {
         'pedido': pedido,
         'items': items,
         'cobro': obtener_ultimo_cobro(pedido),
         'puede_aprobar': _puede('clientes_pedidos.editar_pedido.aprobar'),
         'puede_rechazar': _puede('clientes_pedidos.editar_pedido.rechazar'),
+        'dtes_pedido': dtes_pedido,
+        'puede_ver_dte': puede_ver_dte,
     })
 
 

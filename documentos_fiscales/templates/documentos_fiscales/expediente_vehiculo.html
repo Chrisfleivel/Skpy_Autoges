@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Expediente fiscal - {{ vehiculo }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Expediente fiscal del vehículo</h1>
+      <p class="text-muted mb-0">{{ vehiculo }} — Chasis: <span class="font-monospace">{{ vehiculo.codigo_chasis }}</span></p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'detallar_vehiculo' vehiculo.pk %}">Volver al vehículo</a>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+    <h5 class="fw-bold">Documentos aduaneros / adjuntos</h5>
+    <ul class="mb-0">
+      {% for a in adjuntos_aduaneros %}
+        <li>{{ a.get_tipo_display }} - {{ a.descripcion|default:a.archivo.name }} ({{ a.creado|date:"d/m/Y" }})</li>
+      {% empty %}
+        <li class="text-muted">Sin adjuntos aduaneros vinculados al embarque.</li>
+      {% endfor %}
+    </ul>
+  </div></div>
+
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <h5 class="fw-bold">Documentos electrónicos (DTE)</h5>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Número</th><th>Estado</th><th>Total</th><th></th></tr></thead>
+        <tbody>
+          {% for d in documentos %}
+          <tr>
+            <td>{{ d.fecha_emision|date:"d/m/Y H:i" }}</td>
+            <td>{{ d.get_tipo_documento_display }}</td>
+            <td class="font-monospace">{{ d.numero_formateado|default:d.cdc }}</td>
+            <td><span class="badge bg-secondary">{{ d.get_estado_display }}</span></td>
+            <td>{{ d.total_general }}</td>
+            <td><a class="btn btn-sm btn-outline-primary" href="{% url 'documentos_fiscales:detalle_dte' d.pk %}">Ver</a></td>
+          </tr>
+          {% empty %}<tr><td colspan="6" class="text-muted">No hay DTE vinculados a este vehículo.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+</div>
+{% endblock %}

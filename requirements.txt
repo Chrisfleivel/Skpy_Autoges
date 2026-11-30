@@ -10,3 +10,7 @@ django-fsm==3.0.0
 # KuDE / factura fiscal en PDF (configuraciones_maestras/kude_pdf.py)
 reportlab==4.5.1
 qrcode==8.2
+# Validación de XML SIFEN contra XSD v150 (documentos_fiscales)
+lxml==5.4.0
+# Servidor de prueba con PostgreSQL (instalado en venv64)
+psycopg[binary]>=3.1.8,<4

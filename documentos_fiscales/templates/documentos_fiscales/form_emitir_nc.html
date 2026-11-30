@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Emitir nota de crédito{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-warning bg-opacity-10 rounded-circle p-3"><i class="bi bi-receipt-cutoff text-warning fs-3"></i></div>
+    <div>
+      <h1 class="h3 fw-bold mb-0">Emitir nota de crédito</h1>
+      <p class="text-muted mb-0">DTE asociado: {{ doc.get_tipo_documento_display }} {{ doc.numero_formateado }} - {{ doc.receptor_nombre }}</p>
+    </div>
+  </div>
+
+  {% if bloqueo %}
+  <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>{{ bloqueo }}</div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="motivo_nc">Motivo de la nota de crédito</label>
+          <select name="motivo_nc" id="motivo_nc" class="form-select" required>
+            <option value="">Seleccionar motivo...</option>
+            {% for val, label in motivos_nc %}
+            <option value="{{ val }}" {% if val == 1 %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="descripcion">Descripción / observación</label>
+          <textarea name="descripcion" id="descripcion" class="form-control" rows="3" placeholder="Describí el motivo o referencia interna"></textarea>
+          <div class="form-text">La NC se crea en borrador con los ítems y totales del DTE asociado. Revisala antes de generar el XML.</div>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-warning"><i class="bi bi-file-earmark-plus me-1"></i>Crear NC en borrador</button>
+          <a href="{% url 'documentos_fiscales:detalle_dte' doc.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

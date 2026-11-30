@@ -146,7 +146,7 @@ class CobroMixtoTests(TestCase):
 
         detalle = self.client.get(reverse('detalle_pedido', args=[self.pedido.pk]))
         self.assertContains(detalle, factura.numero_factura)
-        self.assertContains(detalle, 'Ver factura')
+        self.assertNotContains(detalle, 'Ver factura')
         self.assertContains(detalle, 'Descargar factura')
         self.assertContains(detalle, 'Resumen del cobro')
         self.assertNotContains(detalle, 'Registrar cobro / Confirmar pago')
@@ -157,7 +157,7 @@ class CobroMixtoTests(TestCase):
         Pedido.objects.filter(pk=self.pedido.pk).update(estado='pagado')
         detalle = self.client.get(reverse('detalle_pedido', args=[self.pedido.pk]))
         self.assertContains(detalle, factura.numero_factura)
-        self.assertContains(detalle, 'Ver factura')
+        self.assertNotContains(detalle, 'Ver factura')
         self.assertContains(detalle, 'Descargar factura')
         self.assertNotContains(detalle, 'Emitir factura')
 

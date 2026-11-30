@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Inutilizaciones de numeración{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 fw-bold mb-0">Inutilizaciones de numeración</h1>
+    <a class="btn btn-primary" href="{% url 'documentos_fiscales:crear_inutilizacion' %}">Nueva inutilización</a>
+  </div>
+  <div class="card border-0 shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Punto</th><th>Tipo</th><th>Rango</th><th>Fecha consumo</th><th>Fecha límite</th><th>Estado</th><th>Motivo</th><th></th></tr></thead>
+      <tbody>
+        {% for i in inutilizaciones %}
+        <tr>
+          <td>{{ i.punto_expedicion }}</td>
+          <td>{{ i.get_tipo_documento_display }}</td>
+          <td class="font-monospace">{{ i.numero_desde }} - {{ i.numero_hasta }}</td>
+          <td>{{ i.fecha_consumo|date:"d/m/Y" }}</td>
+          <td>{{ i.fecha_limite|date:"d/m/Y"|default:"-" }}</td>
+          <td><span class="badge bg-secondary">{{ i.get_estado_display }}</span></td>
+          <td>{{ i.motivo }}</td>
+          <td>{% if user.is_superuser and i.estado == 'PENDIENTE' %}<a class="btn btn-sm btn-outline-dark" href="{% url 'documentos_fiscales:registrar_respuesta_inutilizacion_manual' i.pk %}">Responder</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No hay inutilizaciones.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+{% endblock %}

@@ -1198,7 +1198,17 @@ def detalle_factura(request, factura_id):
         ),
         pk=factura_id,
     )
-    return render(request, 'cobranzas/detalle_factura.html', {'factura': factura})
+    from documentos_fiscales.models import DocumentoElectronico
+    dte = DocumentoElectronico.objects.filter(factura=factura).first()
+    puede_ver_dte = bool(
+        request.user.is_superuser
+        or (getattr(request.user, 'perfil', None) and request.user.perfil.tiene_permiso('documentos_fiscales.ver_dte'))
+    )
+    return render(request, 'cobranzas/detalle_factura.html', {
+        'factura': factura,
+        'dte': dte,
+        'puede_ver_dte': puede_ver_dte,
+    })
 
 
 @revisar_permiso('cobranzas.anular_factura')

@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}DTE {{ doc.numero_formateado|default:doc.pk }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">{{ doc.get_tipo_documento_display }} {{ doc.numero_formateado|default:"(sin número)" }}</h1>
+      <div class="text-muted">CDC: <span class="font-monospace">{{ doc.cdc|default:"-" }}</span></div>
+      <div class="mt-2">
+        <span class="badge bg-secondary">{{ doc.get_estado_display }}</span>
+        <span class="badge {% if doc.ambiente == 'PROD' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ doc.get_ambiente_display }}</span>
+      </div>
+      {% if bloqueo_cancelacion %}
+      <div class="alert alert-warning mt-3 mb-0">
+        <i class="bi bi-exclamation-triangle me-1"></i>{{ bloqueo_cancelacion }}
+        {% if puede_emitir %}
+          <div class="mt-2 d-flex gap-2 flex-wrap">
+            {% if 'emitir_nota_credito' in acciones_dte %}
+            <a class="btn btn-sm btn-warning" href="{% url 'documentos_fiscales:emitir_nota_credito' doc.pk %}">
+              <i class="bi bi-receipt-cutoff me-1"></i>Emitir nota de crédito
+            </a>
+            {% endif %}
+            {% if 'emitir_nota_debito' in acciones_dte %}
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'documentos_fiscales:emitir_nota_debito' doc.pk %}">
+              <i class="bi bi-receipt-cutoff me-1"></i>Emitir nota de débito
+            </a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'documentos_fiscales:lista_dte' %}">Volver</a>
+      {% if doc.xml_generado or doc.xml_firmado %}
+      <a class="btn btn-outline-primary" href="{% url 'documentos_fiscales:descargar_xml_dte' doc.pk %}">Descargar XML</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm"><div class="card-body">
+        <h5 class="fw-bold">Datos generales</h5>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Punto</dt><dd class="col-sm-8">{{ doc.punto_expedicion }}</dd>
+          <dt class="col-sm-4">Emisión</dt><dd class="col-sm-8">{{ doc.fecha_emision|date:"d/m/Y H:i" }}</dd>
+          <dt class="col-sm-4">Receptor</dt><dd class="col-sm-8">{{ doc.receptor_nombre }} {{ doc.receptor_ruc }}</dd>
+          <dt class="col-sm-4">Total</dt><dd class="col-sm-8">{{ doc.total_general }} {{ doc.moneda }}</dd>
+          <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">{% if doc.factura_id %}<a href="{% url 'detalle_factura' doc.factura_id %}">{{ doc.factura.numero_factura }}</a>{% else %}-{% endif %}</dd>
+        </dl>
+      </div></div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm"><div class="card-body">
+        <h5 class="fw-bold">Respuesta SIFEN</h5>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Protocolo</dt><dd class="col-sm-8">{{ doc.protocolo|default:"-" }}</dd>
+          <dt class="col-sm-4">Código</dt><dd class="col-sm-8">{{ doc.codigo_respuesta|default:"-" }}</dd>
+          <dt class="col-sm-4">Mensaje</dt><dd class="col-sm-8">{{ doc.mensaje_respuesta|default:"-" }}</dd>
+          <dt class="col-sm-4">Origen</dt><dd class="col-sm-8">{{ doc.origen_respuesta|default:"-" }}</dd>
+          <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8">{{ doc.fecha_respuesta|date:"d/m/Y H:i"|default:"-" }}</dd>
+        </dl>
+      </div></div>
+    </div>
+  </div>
+
+  {% if doc.qr_url %}
+  <div class="card border-0 shadow-sm mt-3"><div class="card-body">
+    <h5 class="fw-bold">QR</h5>
+    <div class="d-flex gap-4 align-items-start flex-wrap">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ doc.qr_url|urlencode }}" alt="QR DTE" width="160" height="160" class="border rounded">
+      <div>
+        <div class="small text-muted mb-1">URL de consulta</div>
+        <div class="font-monospace small text-break" style="max-width:720px"><a href="{{ doc.qr_url }}" target="_blank" rel="noopener">{{ doc.qr_url }}</a></div>
+        {% if doc.ambiente != 'PROD' %}
+        <div class="text-warning small mt-2"><i class="bi bi-exclamation-triangle me-1"></i>QR generado en modo simulado/prueba; no es válido para consulta SIFEN real.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div></div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm mt-3"><div class="card-body">
+    <h5 class="fw-bold">Acciones</h5>
+    <div class="d-flex flex-wrap gap-2">
+      {% if puede_emitir %}
+        {% if doc.estado == 'BORRADOR' or doc.estado == 'RECHAZADO' or doc.estado == 'GENERADO' %}
+        <form method="post" action="{% url 'documentos_fiscales:generar_xml_dte' doc.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Generar XML</button></form>
+        {% endif %}
+        {% if doc.estado == 'GENERADO' %}
+        <form method="post" action="{% url 'documentos_fiscales:firmar_dte' doc.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Firmar</button></form>
+        {% endif %}
+        {% if doc.estado == 'FIRMADO' %}
+        <form method="post" action="{% url 'documentos_fiscales:enviar_dte' doc.pk %}">{% csrf_token %}<button class="btn btn-primary">Enviar a SIFEN</button></form>
+        {% endif %}
+        {% if doc.estado == 'ENVIADO' %}
+        <form method="post" action="{% url 'documentos_fiscales:consultar_dte' doc.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Consultar estado</button></form>
+        {% endif %}
+      {% endif %}
+
+      {% if puede_cancelar and doc.esta_aprobado %}
+      <form method="post" action="{% url 'documentos_fiscales:solicitar_cancelacion_dte' doc.pk %}" class="d-flex gap-2">
+        {% csrf_token %}
+        <input type="text" name="motivo" class="form-control" placeholder="Motivo de cancelación" required>
+        <button class="btn btn-outline-danger">Solicitar cancelación</button>
+      </form>
+      {% endif %}
+      {% if puede_cancelar %}
+        {% if doc.es_no_enviado_con_numero or doc.estado == 'RECHAZADO' %}
+        <form method="post" action="{% url 'documentos_fiscales:inutilizar_dte' doc.pk %}" class="d-flex gap-2">
+          {% csrf_token %}
+          <input type="text" name="motivo" class="form-control" placeholder="Motivo de inutilización" required>
+          <button class="btn btn-outline-warning">Inutilizar número</button>
+        </form>
+        {% endif %}
+      {% endif %}
+      {% if puede_emitir and 'emitir_nota_credito' in acciones_dte %}
+      <a class="btn btn-warning" href="{% url 'documentos_fiscales:emitir_nota_credito' doc.pk %}">
+        <i class="bi bi-receipt-cutoff me-1"></i>Emitir nota de crédito
+      </a>
+      {% endif %}
+      {% if puede_emitir and 'emitir_nota_debito' in acciones_dte %}
+      <a class="btn btn-outline-danger" href="{% url 'documentos_fiscales:emitir_nota_debito' doc.pk %}">
+        <i class="bi bi-receipt-cutoff me-1"></i>Emitir nota de débito
+      </a>
+      {% endif %}
+      {% if user.is_superuser %}
+      <a class="btn btn-outline-dark" href="{% url 'documentos_fiscales:registrar_respuesta_manual' doc.pk %}">Registrar respuesta manual</a>
+      {% endif %}
+    </div>
+  </div></div>
+
+  <div class="card border-0 shadow-sm mt-3"><div class="card-body">
+    <h5 class="fw-bold">Ítems</h5>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>Código</th><th>Descripción</th><th>Cant.</th><th>Unidad</th><th class="text-end">P. unit.</th><th class="text-end">Desc.</th><th class="text-end">IVA</th><th class="text-end">Subtotal</th></tr></thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td>{{ item.orden }}</td>
+            <td class="font-monospace">{{ item.codigo|default:"-" }}</td>
+            <td>{{ item.descripcion }}</td>
+            <td>{{ item.cantidad }}</td>
+            <td>{{ item.unidad_medida|default:"-" }}</td>
+            <td class="text-end">{{ item.precio_unitario }}</td>
+            <td class="text-end">{{ item.descuento }}</td>
+            <td class="text-end">{{ item.afectacion_iva }}%</td>
+            <td class="text-end">{{ item.subtotal }}</td>
+          </tr>
+          {% empty %}<tr><td colspan="9" class="text-muted">Sin ítems.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+
+  <div class="card border-0 shadow-sm mt-3"><div class="card-body">
+    <h5 class="fw-bold">Eventos</h5>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Estado</th><th>Motivo</th><th>Protocolo</th><th></th></tr></thead>
+        <tbody>
+          {% for ev in eventos %}
+          <tr>
+            <td>{{ ev.creado|date:"d/m/Y H:i" }}</td>
+            <td>{{ ev.get_tipo_display }}</td>
+            <td>{{ ev.get_estado_display }}</td>
+            <td>{{ ev.motivo|default:"-" }}</td>
+            <td>{{ ev.protocolo|default:"-" }}</td>
+            <td>{% if user.is_superuser and ev.estado == 'PENDIENTE' %}<a class="btn btn-sm btn-outline-dark" href="{% url 'documentos_fiscales:registrar_respuesta_evento_manual' ev.pk %}">Responder</a>{% endif %}</td>
+          </tr>
+          {% empty %}<tr><td colspan="6" class="text-muted">Sin eventos.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+</div>
+{% endblock %}

@@ -304,6 +304,29 @@
         </div>
       </div>
 
+      {% if puede_ver_dte %}
+      <div class="card mb-4">
+        <div class="card-header">Documentos fiscales (DTE)</div>
+        <div class="card-body">
+          {% if dtes_embarque %}
+            <ul class="list-group list-group-flush">
+              {% for d in dtes_embarque %}
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold font-monospace">{{ d.numero_formateado|default:d.cdc|default:d.pk }}</div>
+                    <div class="small text-muted">{{ d.get_tipo_documento_display }} · {{ d.get_estado_display }}</div>
+                  </div>
+                  <a href="{% url 'documentos_fiscales:detalle_dte' d.pk %}" class="btn btn-sm btn-outline-dark">Ver DTE</a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted small mb-0">No hay DTE vinculados a este embarque.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
       <div class="card mb-4">
         <div class="card-header">Despacho aduanero</div>
         <div class="card-body">

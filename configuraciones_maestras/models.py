@@ -1888,6 +1888,8 @@ class Factura(models.Model):
            identificador estable para imprimir y auditar, no un CDC aprobado
            por la DNIT.
         """
+        from documentos_fiscales.services.cdc import generar_cdc as generar_cdc_sifen
+
         if not self.cod_seguridad:
             self.generar_cod_seguridad()
 
@@ -1899,23 +1901,18 @@ class Factura(models.Model):
         if timezone.is_aware(fecha_emision):
             fecha_emision = timezone.localtime(fecha_emision)
 
-        base = ''.join((
-            tipo_doc,
-            ruc,
-            dv_ruc,
-            str(self.establecimiento or '').zfill(3)[-3:],
-            str(self.punto or '').zfill(3)[-3:],
-            str(self.secuencia or 0).zfill(7)[-7:],
-            self.TIPO_CONTRIBUYENTE,
-            fecha_emision.strftime('%Y%m%d'),
-            self.TIPO_EMISION,
-            str(self.cod_seguridad).zfill(9)[-9:],
-        ))
-        if len(base) != 43:
-            raise ValidationError(
-                f'No se pudo componer el CDC: se esperaban 43 dígitos y hay {len(base)}.'
-            )
-        self.cdc = base + str(self._digito_verificador(base))
+        self.cdc = generar_cdc_sifen(
+            tipo_documento=tipo_doc,
+            ruc=ruc,
+            dv_ruc=dv_ruc,
+            establecimiento=self.establecimiento or '000',
+            punto=self.punto or '000',
+            numero=self.secuencia or 0,
+            tipo_contribuyente=int(getattr(self, 'TIPO_CONTRIBUYENTE', '2') or '2'),
+            fecha=fecha_emision,
+            tipo_emision=int(getattr(self, 'TIPO_EMISION', '1') or '1'),
+            codigo_seguridad=self.cod_seguridad,
+        )
         return self.cdc
 
     def generar_cod_seguridad(self):
@@ -2169,6 +2166,16 @@ class PuntoExpedicion(models.Model):
         verbose_name="Inicio de vigencia del timbrado",
         help_text="Fecha desde la que rige el timbrado. Se imprime en el KuDE.",
     )
+    fin_vigencia = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name="Fin de vigencia del timbrado",
+        help_text="Fecha hasta la que rige el timbrado. Vacío = sin fin.",
+    )
+    direccion = models.CharField(max_length=255, blank=True, default='', verbose_name="Dirección de emisión")
+    ciudad = models.CharField(max_length=120, blank=True, default='', verbose_name="Ciudad")
+    departamento_geo = models.CharField(max_length=120, blank=True, default='', verbose_name="Departamento/Estado")
+    distrito = models.CharField(max_length=120, blank=True, default='', verbose_name="Distrito")
 
 
 

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Confirmar inutilización{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Inutilizar número</h1>
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <p>Documento: <strong>{{ doc }}</strong></p>
+    <p class="text-muted">Un documento nunca enviado/aprobado no se cancela en SIFEN: se inutiliza su número.</p>
+    <form method="post">{% csrf_token %}
+      <div class="mb-3"><label class="form-label">Motivo</label><textarea name="motivo" class="form-control" required></textarea></div>
+      <button class="btn btn-warning">Registrar inutilización pendiente</button>
+      <a class="btn btn-outline-secondary" href="{% url 'documentos_fiscales:detalle_dte' doc.pk %}">Volver</a>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

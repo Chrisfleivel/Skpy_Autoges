@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}Emitir nota de remisión{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="bg-primary bg-opacity-10 rounded-circle p-3"><i class="bi bi-truck text-primary fs-3"></i></div>
+    <div>
+      <h1 class="h3 fw-bold mb-0">Emitir nota de remisión electrónica (NRE)</h1>
+      <p class="text-muted mb-0">Documento de traslado de mercaderías.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Motivo</label>
+            <select name="motivo" class="form-select" required>
+              {% for val, label in motivos %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Responsable</label>
+            <select name="responsable" class="form-select" required>
+              {% for val, label in responsables %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Fecha inicio traslado</label>
+            <input type="datetime-local" name="fecha_inicio_traslado" class="form-control">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Receptor / destinatario</label>
+            <input type="text" name="receptor_nombre" class="form-control" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">RUC receptor</label>
+            <input type="text" name="receptor_ruc" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Doc. receptor</label>
+            <input type="text" name="receptor_documento" class="form-control">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label fw-semibold">Dirección entrega</label>
+            <input type="text" name="direccion_entrega" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Ciudad entrega</label>
+            <input type="text" name="ciudad_entrega" class="form-control">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Kilómetros</label>
+            <input type="number" name="kilometros" class="form-control" value="1" min="1">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Chapa vehículo</label>
+            <input type="text" name="vehiculo_chapa" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Marca vehículo</label>
+            <input type="text" name="vehiculo_marca" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Chofer documento</label>
+            <input type="text" name="chofer_documento" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Chofer nombre</label>
+            <input type="text" name="chofer_nombre" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Transportista</label>
+            <input type="text" name="transportista_nombre" class="form-control">
+          </div>
+
+          <div class="col-md-9">
+            <label class="form-label fw-semibold">Descripción del ítem</label>
+            <input type="text" name="descripcion_item" class="form-control" value="Mercadería trasladada" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Cantidad</label>
+            <input type="number" name="cantidad" class="form-control" value="1" min="0.0001" step="0.0001">
+          </div>
+        </div>
+        <div class="form-text mt-3">Se crea en borrador con un ítem. Luego podés generar XML, firmar y enviar desde el detalle del DTE.</div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-truck me-1"></i>Crear NRE en borrador</button>
+          <a href="{% url 'documentos_fiscales:lista_dte' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

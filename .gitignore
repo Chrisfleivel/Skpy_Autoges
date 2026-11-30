@@ -154,6 +154,9 @@ activemq-data/
 # SageMath parsed files
 *.sage.py
 
+# Script local de variables de entorno del servidor de prueba (puede pedir contraseña)
+configurar_prueba_psql.ps1
+
 # Environments
 .env
 .envrc

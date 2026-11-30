@@ -15,6 +15,11 @@
       </div>
     </div>
     <div class="d-flex gap-2">
+      {% if dte and puede_ver_dte %}
+        <a href="{% url 'documentos_fiscales:detalle_dte' dte.pk %}" class="btn btn-outline-dark">
+          <i class="bi bi-file-earmark-code me-1"></i>Ver DTE
+        </a>
+      {% endif %}
       {% if factura.pedido_id %}
         <a href="{% url 'previsualizar_factura_cobranzas' factura.pedido_id %}"
            class="btn btn-outline-primary" target="_blank">
@@ -70,6 +75,14 @@
 
             <dt class="col-sm-4">Estado</dt>
             <dd class="col-sm-8">{{ factura.get_estado_display }}</dd>
+
+            {% if dte and puede_ver_dte %}
+            <dt class="col-sm-4">DTE</dt>
+            <dd class="col-sm-8">
+              <a href="{% url 'documentos_fiscales:detalle_dte' dte.pk %}" class="font-monospace">{{ dte.numero_formateado|default:dte.cdc|default:dte.pk }}</a>
+              <span class="badge bg-secondary ms-1">{{ dte.get_estado_display }}</span>
+            </dd>
+            {% endif %}
           </dl>
         </div>
       </div>

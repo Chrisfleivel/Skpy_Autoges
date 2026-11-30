@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Nueva inutilización{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Nueva inutilización de numeración</h1>
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <form method="post">{% csrf_token %}
+      {{ form.as_p }}
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary">Registrar</button>
+        <a class="btn btn-outline-secondary" href="{% url 'documentos_fiscales:lista_inutilizaciones' %}">Cancelar</a>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

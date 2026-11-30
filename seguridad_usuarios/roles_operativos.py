@@ -24,6 +24,7 @@ ROLES_OPERATIVOS = [
             'cobranzas.reporte_flujo_caja_mensual',
             'configuraciones_maestras.lista_cajas',
             'clientes_pedidos.listar_pedidos',
+            'documentos_fiscales.ver_dte',
         ],
     },
     {
@@ -66,6 +67,7 @@ ROLES_OPERATIVOS = [
             'importaciones.avanzar_estado_embarque',
             'importaciones.guardar_despacho_embarque',
             'clientes_pedidos.realizar_pedido_abastecimiento',
+            'documentos_fiscales.ver_dte',
         ],
     },
     {
@@ -90,6 +92,9 @@ ROLES_OPERATIVOS = [
             'cobranzas.ver_factura',
             'cobranzas.reporte_flujo_caja_mensual',
             'configuraciones_maestras.reporte_empresa',
+            'documentos_fiscales.ver_dte',
+            'documentos_fiscales.emitir_dte',
+            'documentos_fiscales.cancelar_inutilizar',
         ],
     },
     {

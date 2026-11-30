@@ -88,6 +88,9 @@ def _reintentar_bloqueo(operacion, intentos=INTENTOS_BLOQUEO, espera=ESPERA_BLOQ
     return None  # pragma: no cover - inalcanzable
 
 
+LIMITE_SECUENCIAL_CDC = 9_999_999
+
+
 @transaction.atomic
 def _reservar_secuencia(punto_id):
     """Incrementa el correlativo y devuelve el número reservado."""
@@ -101,6 +104,11 @@ def _reservar_secuencia(punto_id):
     punto.save(update_fields=['secuencia_actual'])
     # Dentro de la misma transacción se lee el valor propio.
     punto.refresh_from_db(fields=['secuencia_actual'])
+    if punto.secuencia_actual > LIMITE_SECUENCIAL_CDC:
+        raise ValidationError(
+            f'El secuencial {punto.secuencia_actual} supera {LIMITE_SECUENCIAL_CDC:,} '
+            'y el CDC/XML truncaría a 7 dígitos. Configurá un nuevo punto o rango.'
+        )
     return punto.secuencia_actual
 
 

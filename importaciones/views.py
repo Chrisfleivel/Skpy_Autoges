@@ -433,6 +433,15 @@ def detalle_embarque(request, pk):
             Embarque.Estado.CERRADO.value,
         }
     ]
+    from documentos_fiscales.models import DocumentoElectronico, VinculoAduanero, DatosRemision
+    dte_ids = set(VinculoAduanero.objects.filter(despacho__embarque=embarque).values_list('documento_id', flat=True))
+    dte_ids.update(DatosRemision.objects.filter(despacho__embarque=embarque).values_list('documento_id', flat=True))
+    dtes_embarque = DocumentoElectronico.objects.filter(id__in=dte_ids).order_by('-fecha_emision', '-id')
+    puede_ver_dte = bool(
+        request.user.is_superuser
+        or (perfil and perfil.tiene_permiso('documentos_fiscales.ver_dte'))
+    )
+
     return render(request, 'importaciones/detalle_embarque.html', {
         'embarque': embarque,
         'estados_siguientes': estados_siguientes,
@@ -451,6 +460,8 @@ def detalle_embarque(request, pk):
         'cierre': cierre,
         'puede_guardar_despacho': puede_guardar_despacho,
         'depositos': Deposito.objects.filter(activo=True).order_by('nombre'),
+        'dtes_embarque': dtes_embarque,
+        'puede_ver_dte': puede_ver_dte,
     })
 
 

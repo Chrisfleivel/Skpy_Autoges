@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Respuesta de inutilización{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Respuesta manual de inutilización</h1>
+  <p class="text-muted">{{ inutilizacion }} — {{ inutilizacion.get_estado_display }}</p>
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <form method="post">{% csrf_token %}
+      <div class="mb-3"><label class="form-label">Estado</label>
+        <select name="estado" class="form-select"><option value="ACEPTADO">ACEPTADO</option><option value="RECHAZADO">RECHAZADO</option></select>
+      </div>
+      <div class="mb-3"><label class="form-label">Código</label><input name="codigo" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Mensaje</label><textarea name="mensaje" class="form-control"></textarea></div>
+      <div class="mb-3"><label class="form-label">Protocolo</label><input name="protocolo" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Origen</label>
+        <select name="origen" class="form-select"><option value="SIMULADO">SIMULADO</option><option value="SIFEN">SIFEN</option></select>
+      </div>
+      <button class="btn btn-primary">Registrar</button>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

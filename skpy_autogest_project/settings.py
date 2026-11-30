@@ -28,6 +28,14 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
 
+# Overrides por entorno para el servidor de prueba. Sin variables se mantiene
+# el comportamiento original (desarrollo local con SQLite).
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', SECRET_KEY)
+DEBUG = os.getenv('DJANGO_DEBUG', '1') == '1'
+ALLOWED_HOSTS = os.getenv(
+    'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver'
+).split(',')
+
 
 # Application definition
 
@@ -53,6 +61,7 @@ INSTALLED_APPS = [
     #'reportes',
     'reposicion_stock',
     'colorfield',
+    'documentos_fiscales.apps.DocumentosFiscalesConfig',
 ]
 
 MIDDLEWARE = [
@@ -89,18 +98,34 @@ WSGI_APPLICATION = 'skpy_autogest_project.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-        # Timeout de espera al bloqueo de escritura (SQLite serializa a los
-        # escritores). Evita que dos cajeros que facturan al mismo tiempo
-        # fallen con "database is locked".
-        'OPTIONS': {
-            'timeout': 20,
-        },
+# Base de datos. Por defecto se usa SQLite (flujo de desarrollo habitual).
+# Para el servidor de prueba con PostgreSQL se activa con DB_ENGINE=postgresql;
+# la BD debe existir previamente (se crea en pgAdmin, no se copia db.sqlite3).
+if os.getenv('DB_ENGINE') == 'postgresql':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('POSTGRES_DB', 'skpy_autogest_test'),
+            'USER': os.getenv('POSTGRES_USER', 'postgres'),
+            'PASSWORD': os.getenv('POSTGRES_PASSWORD', ''),
+            'HOST': os.getenv('POSTGRES_HOST', '127.0.0.1'),
+            'PORT': os.getenv('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': 60,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+            # Timeout de espera al bloqueo de escritura (SQLite serializa a los
+            # escritores). Evita que dos cajeros que facturan al mismo tiempo
+            # fallen con "database is locked".
+            'OPTIONS': {
+                'timeout': 20,
+            },
+        }
+    }
 
 
 # Password validation
@@ -155,11 +180,21 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MONEDA_BASE = 'USD'
 
-# Configuración del sistema de correo electrónico
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com' # Servidor SMTP de Gmail
-EMAIL_PORT = 587 # Puerto SMTP de Gmail
-EMAIL_USE_TLS = True # Usar TLS para seguridad
-EMAIL_HOST_USER = 'christianfleitas97@gmail.com' # Tu correo electrónico de Gmail
-EMAIL_HOST_PASSWORD = 'qvou sdes ptrs xxcw' # Tu contraseña de aplicacion Gmail
-DEFAULT_FROM_EMAIL = 'christianfleitas97@gmail.com' # Correo electrónico por defecto para el remitente
+# Configuración del sistema de correo electrónico.
+# En el servidor de prueba se usa EMAIL_BACKEND=console.EmailBackend para no
+# enviar correos reales ni utilizar la contraseña SMTP.
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', '1') == '1'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'christianfleitas97@gmail.com')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', 'qvou sdes ptrs xxcw')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
+
+# Configuración SIFEN (sin secretos hardcodeados; todo por entorno).
+SIFEN_AMBIENTE = os.getenv('SIFEN_AMBIENTE', 'TEST')    # TEST / PROD
+SIFEN_BACKEND = os.getenv('SIFEN_BACKEND', 'SIMULADO')  # SIMULADO / WS
+SIFEN_CSC = os.getenv('SIFEN_CSC', '')
+SIFEN_ID_CSC = os.getenv('SIFEN_ID_CSC', '')
+SIFEN_CERTIFICADO = os.getenv('SIFEN_CERTIFICADO', '')
+SIFEN_CERTIFICADO_CLAVE = os.getenv('SIFEN_CERTIFICADO_CLAVE', '')

@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <div class="bg-primary bg-opacity-10 rounded-circle p-3"><i class="bi bi-file-earmark-text text-primary fs-3"></i></div>
+    <div class="me-auto">
+      <h1 class="h3 fw-bold mb-0">{{ titulo }}</h1>
+      <p class="text-muted mb-0">Documentos tributarios electrónicos (DTE).</p>
+    </div>
+    {% if puede_emitir %}
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-outline-info" href="{% url 'documentos_fiscales:emitir_autofactura' %}"><i class="bi bi-file-earmark-plus me-1"></i>Nueva autofactura</a>
+      <a class="btn btn-outline-primary" href="{% url 'documentos_fiscales:emitir_nota_remision' %}"><i class="bi bi-truck me-1"></i>Nueva nota de remisión</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Total</div><div class="fs-4 fw-bold">{{ kpis.total }}</div></div></div></div>
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Aprobados</div><div class="fs-4 fw-bold text-success">{{ kpis.aprobados }}</div></div></div></div>
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Pendientes/proceso</div><div class="fs-4 fw-bold text-warning">{{ kpis.pendientes }}</div></div></div></div>
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Rechazados</div><div class="fs-4 fw-bold text-danger">{{ kpis.rechazados }}</div></div></div></div>
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Cancelados</div><div class="fs-4 fw-bold">{{ kpis.cancelados }}</div></div></div></div>
+    <div class="col-md-2"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Inutilizados</div><div class="fs-4 fw-bold">{{ kpis.inutilizados }}</div></div></div></div>
+  </div>
+
+  {% if kpis.totales_moneda %}
+  <div class="mb-3">
+    {% for t in kpis.totales_moneda %}
+      <span class="badge bg-light text-dark border me-1">{{ t.moneda|default:'-' }}: {{ t.cantidad }} doc(s) · {{ t.total }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Tipo</label>
+          <select name="tipo" class="form-select">
+            <option value="">Todos</option>
+            {% for k,v in tipos %}<option value="{{ k }}" {% if filtros.tipo == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Estado</label>
+          <select name="estado" class="form-select" {% if filtro_estado_fijo %}disabled{% endif %}>
+            <option value="">Todos</option>
+            {% for k,v in estados %}<option value="{{ k }}" {% if filtros.estado == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          {% if filtro_estado_fijo %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Desde</label>
+          <input type="date" name="fecha_desde" class="form-control" value="{{ filtros.fecha_desde }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Hasta</label>
+          <input type="date" name="fecha_hasta" class="form-control" value="{{ filtros.fecha_hasta }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold">Buscar</label>
+          <input type="text" name="q" class="form-control" value="{{ filtros.q }}" placeholder="Número, CDC, receptor">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button class="btn btn-primary w-100">Filtrar</button>
+          <a class="btn btn-outline-secondary" href="?">Limpiar</a>
+        </div>
+      </form>
+      <div class="mt-3 d-flex gap-2">
+        <a class="btn btn-sm btn-outline-success" href="{% url 'documentos_fiscales:exportar_dte_csv' %}?{{ query_sin_page }}"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+        <a class="btn btn-sm btn-outline-danger" href="{% url 'documentos_fiscales:exportar_dte_pdf' %}?{{ query_sin_page }}"><i class="bi bi-filetype-pdf me-1"></i>PDF</a>
+      </div>
+    </div>
+  </div>
+
+  {% if puede_emitir %}<form method="post" action="{% url 'documentos_fiscales:accion_lote_dte' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">{% endif %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex gap-2 align-items-center">
+        {% if puede_emitir %}
+        <select name="accion" class="form-select form-select-sm" style="max-width:220px">
+          <option value="">Acción en bloque...</option>
+          <option value="generar">Generar XML</option>
+          <option value="firmar">Firmar</option>
+          <option value="enviar">Enviar a SIFEN</option>
+          <option value="consultar">Consultar</option>
+        </select>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Aplicar</button>
+        {% endif %}
+        <span class="text-muted small {% if puede_emitir %}ms-auto{% endif %}">{{ page_obj.paginator.count }} resultado(s)</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              {% if puede_emitir %}<th><input type="checkbox" onclick="document.querySelectorAll('.dte-check').forEach(c=>c.checked=this.checked)"></th>{% endif %}
+              <th>Tipo</th><th>Número</th><th>Fecha</th><th>Receptor</th><th>Moneda</th><th>Total</th><th>Estado</th><th>Ambiente</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for doc in documentos %}
+            <tr>
+              {% if puede_emitir %}<td><input type="checkbox" class="dte-check" name="ids" value="{{ doc.pk }}"></td>{% endif %}
+              <td>{{ doc.get_tipo_documento_display }}</td>
+              <td class="font-monospace">{{ doc.numero_formateado|default:"-" }}</td>
+              <td>{{ doc.fecha_emision|date:"d/m/Y H:i"|default:"-" }}</td>
+              <td>{{ doc.receptor_nombre|default:"-" }}</td>
+              <td>{{ doc.moneda|default:"-" }}</td>
+              <td>{{ doc.total_general }}</td>
+              <td>
+                {% if doc.estado == 'APROBADO' or doc.estado == 'APROBADO_OBS' %}
+                  <span class="badge bg-success">{{ doc.get_estado_display }}</span>
+                {% elif doc.estado == 'RECHAZADO' %}
+                  <span class="badge bg-danger">{{ doc.get_estado_display }}</span>
+                {% elif doc.estado == 'ENVIADO' or doc.estado == 'FIRMADO' or doc.estado == 'GENERADO' %}
+                  <span class="badge bg-warning text-dark">{{ doc.get_estado_display }}</span>
+                {% elif doc.estado == 'CANCELADO' or doc.estado == 'INUTILIZADO' %}
+                  <span class="badge bg-dark">{{ doc.get_estado_display }}</span>
+                {% else %}
+                  <span class="badge bg-secondary">{{ doc.get_estado_display }}</span>
+                {% endif %}
+              </td>
+              <td><span class="badge {% if doc.ambiente == 'PROD' %}bg-danger{% else %}bg-info text-dark{% endif %}">{{ doc.get_ambiente_display }}</span></td>
+              <td><a href="{% url 'documentos_fiscales:detalle_dte' doc.pk %}" class="btn btn-sm btn-outline-primary">Ver</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="{% if puede_emitir %}10{% else %}9{% endif %}" class="text-center text-muted py-4">No hay documentos para los filtros seleccionados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if page_obj.paginator.num_pages > 1 %}
+      <div class="card-footer bg-white">
+        <nav>
+          <ul class="pagination mb-0 justify-content-center">
+            {% if page_obj.has_previous %}
+              <li class="page-item"><a class="page-link" href="?{{ query_sin_page }}&page={{ page_obj.previous_page_number }}">Anterior</a></li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}
+              <li class="page-item"><a class="page-link" href="?{{ query_sin_page }}&page={{ page_obj.next_page_number }}">Siguiente</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
+      {% endif %}
+    </div>
+  {% if puede_emitir %}</form>{% endif %}
+</div>
+{% endblock %}

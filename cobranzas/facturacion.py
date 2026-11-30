@@ -188,6 +188,17 @@ def _registrar_factura(pedido, *, usuario=None, sucursal=None, tipo='CONTADO'):
         nota=f'Emisión de la factura {factura.numero_factura} para el pedido #{pedido.pk}.',
     )
 
+    # DTE enlazado (fase SIFEN). Se crea en la misma transacción.
+    try:
+        from documentos_fiscales.services.emision import crear_dte_desde_factura
+        crear_dte_desde_factura(factura, usuario=usuario)
+    except Exception:
+        # No bloquear la emisión de factura si el módulo fiscal falla por datos
+        # incompletos en desarrollo; la factura registrada sigue siendo la fuente
+        # de verdad. Se puede crear el DTE luego.
+        import logging
+        logging.getLogger(__name__).exception('No se pudo crear DTE para factura %s', factura.pk)
+
     return factura
 
 
@@ -283,6 +294,7 @@ def anular_factura(factura, *, motivo, usuario=None):
     """Anula una factura emitida.
 
     El número queda consumido: el correlativo nunca retrocede.
+    Si la factura tiene DTE, se aplican las reglas del flujo fiscal.
     """
     if factura.esta_anulada:
         raise ValidationError(
@@ -292,6 +304,24 @@ def anular_factura(factura, *, motivo, usuario=None):
     motivo = (motivo or '').strip()
     if not motivo:
         raise ValidationError('Indicá el motivo de la anulación.')
+
+    dte = getattr(factura, 'documento_electronico', None)
+    if dte is not None:
+        from documentos_fiscales import choices as c
+        from documentos_fiscales.services.estados import bloqueo_cancelacion
+        from documentos_fiscales.services.eventos import solicitar_inutilizacion_dte
+
+        if dte.estado == c.EstadoDocumento.ENVIADO:
+            raise ValidationError('El DTE está enviado sin respuesta. Esperá la respuesta de SIFEN antes de anular.')
+        if dte.esta_aprobado:
+            bloqueo = bloqueo_cancelacion(dte)
+            if bloqueo:
+                raise ValidationError(bloqueo)
+            raise ValidationError(
+                'El DTE está aprobado. Usá la cancelación del documento fiscal (evento pendiente) desde Documentos fiscales.'
+            )
+        if dte.es_no_enviado_con_numero or dte.estado == c.EstadoDocumento.RECHAZADO:
+            solicitar_inutilizacion_dte(dte, motivo, usuario)
 
     estado_anterior = factura.estado
     factura.estado = 'ANULADA'

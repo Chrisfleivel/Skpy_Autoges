@@ -75,6 +75,21 @@
                     </ul>
                 </li>
 
+                {% if 'ver_dte' in user.perfil.permisos_simplificados  or user.is_staff %}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownDocumentosFiscales" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Documentos fiscales
+                    </a>
+                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownDocumentosFiscales">
+                        <li><a class="dropdown-item" href="{% url 'documentos_fiscales:lista_dte' %}">DTE emitidos</a></li>
+                        <li><a class="dropdown-item" href="{% url 'documentos_fiscales:lista_dte_pendientes' %}">Pendientes y en proceso</a></li>
+                        <li><a class="dropdown-item" href="{% url 'documentos_fiscales:lista_dte_rechazados' %}">Rechazados</a></li>
+                        <li><a class="dropdown-item" href="{% url 'documentos_fiscales:lista_eventos' %}">Eventos</a></li>
+                        <li><a class="dropdown-item" href="{% url 'documentos_fiscales:lista_inutilizaciones' %}">Inutilizaciones</a></li>
+                    </ul>
+                </li>
+                {% endif %}
+
                 {% if 'listar_vehiculos' in user.perfil.permisos_simplificados or 'listar_repuestos' in user.perfil.permisos_simplificados or 'listar_depositos' in user.perfil.permisos_simplificados or 'listar_mantenimientos' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownInventario" role="button" data-bs-toggle="dropdown" aria-expanded="false">

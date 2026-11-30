@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Eventos de documentos fiscales{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Eventos de documentos fiscales</h1>
+  <div class="card border-0 shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Fecha</th><th>Documento</th><th>Tipo</th><th>Estado</th><th>Motivo</th><th>Respuesta</th><th></th></tr></thead>
+      <tbody>
+        {% for ev in eventos %}
+        <tr>
+          <td>{{ ev.creado|date:"d/m/Y H:i" }}</td>
+          <td>{% if ev.documento_id %}<a href="{% url 'documentos_fiscales:detalle_dte' ev.documento_id %}">{{ ev.documento }}</a>{% else %}-{% endif %}</td>
+          <td>{{ ev.get_tipo_display }}</td>
+          <td><span class="badge bg-secondary">{{ ev.get_estado_display }}</span></td>
+          <td>{{ ev.motivo|default:"-" }}</td>
+          <td>{{ ev.codigo_respuesta }} {{ ev.mensaje_respuesta }}</td>
+          <td>{% if user.is_superuser and ev.estado == 'PENDIENTE' %}<a class="btn btn-sm btn-outline-dark" href="{% url 'documentos_fiscales:registrar_respuesta_evento_manual' ev.pk %}">Responder</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No hay eventos.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+{% endblock %}

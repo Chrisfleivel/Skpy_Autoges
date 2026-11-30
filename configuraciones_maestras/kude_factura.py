@@ -252,6 +252,10 @@ def _empresa_del_punto(punto):
     return empresa or Empresa.get_empresa_activa()
 
 
+def _es_simulado() -> bool:
+    return str(getattr(settings, 'SIFEN_BACKEND', 'SIMULADO')).upper() == 'SIMULADO'
+
+
 # --------------------------------------------------------------------------
 # API
 # --------------------------------------------------------------------------
@@ -268,6 +272,11 @@ def documento_desde_factura(factura) -> DocumentoKude:
     empresa = _empresa_del_punto(punto)
     items = _items(pedido)
     moneda, tipo_cambio = _moneda(factura)
+
+    simulado = _es_simulado()
+    leyendas = [LEYENDA_PLAZO, LEYENDA_CDC_LOCAL]
+    if simulado:
+        leyendas.append('Documento generado en ambiente de pruebas/simulado. SIN VALIDEZ FISCAL.')
 
     return DocumentoKude(
         tipo=TIPOS_DOCUMENTO.get(factura.tipo_factura, TIPOS_DOCUMENTO['CONTADO']),
@@ -286,8 +295,9 @@ def documento_desde_factura(factura) -> DocumentoKude:
         moneda=moneda,
         tipo_cambio=tipo_cambio,
         tipo_operacion=TIPO_OPERACION,
-        leyendas=(LEYENDA_PLAZO, LEYENDA_CDC_LOCAL),
+        leyendas=tuple(leyendas),
         totales_override=_totales_desde_factura(factura, items),
+        simulado=simulado,
     )
 
 
@@ -326,4 +336,5 @@ def documento_borrador_desde_pedido(pedido, *, numero: str | None = None) -> Doc
         moneda=moneda,
         tipo_operacion=TIPO_OPERACION,
         leyendas=(LEYENDA_BORRADOR,),
+        simulado=_es_simulado(),
     )

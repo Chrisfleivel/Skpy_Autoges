@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Confirmar cancelación{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <h1 class="h3 fw-bold mb-4">Solicitar cancelación</h1>
+  <div class="card border-0 shadow-sm"><div class="card-body">
+    <p>Documento: <strong>{{ doc }}</strong></p>
+    <form method="post">{% csrf_token %}
+      <div class="mb-3"><label class="form-label">Motivo</label><textarea name="motivo" class="form-control" required></textarea></div>
+      <button class="btn btn-danger">Registrar cancelación pendiente</button>
+      <a class="btn btn-outline-secondary" href="{% url 'documentos_fiscales:detalle_dte' doc.pk %}">Volver</a>
+    </form>
+  </div></div>
+</div>
+{% endblock %}
