@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}Resumen de Stock{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- Encabezado -->
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-3">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-3">
+          <i class="bi bi-clipboard2-pulse text-primary fs-3"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Resumen de Stock</h1>
+          <p class="text-muted mb-0">Filtra repuestos por stock y crea pedidos de abastecimiento para los que están bajo el mínimo.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex gap-2 justify-content-md-end flex-wrap">
+      <a href="{% url 'configuracion_repuestos' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-arrow-left me-2"></i>Volver
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Repuestos listados</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_listados }}</div>
+            </div>
+            <i class="bi bi-wrench fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div>
+              <div class="text-muted small">Bajo mínimo</div>
+              <div class="fs-4 fw-bold mb-1">{{ total_bajo_minimo }}</div>
+            </div>
+            <i class="bi bi-exclamation-triangle fs-2 text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-3">
+        <div class="col-md-4">
+          <label for="q" class="form-label fw-semibold">Buscar repuesto</label>
+          <input type="text" class="form-control" id="q" name="q" value="{{ q }}" placeholder="Nombre, código interno u OEM">
+        </div>
+        <div class="col-md-3">
+          <label for="categoria" class="form-label fw-semibold">Categoría</label>
+          <select class="form-select" id="categoria" name="categoria">
+            <option value="">Todas</option>
+            {% for cat in categorias %}
+            <option value="{{ cat.id }}" {% if categoria == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.ruta_completa|default:cat.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="estado_stock" class="form-label fw-semibold">Estado de stock</label>
+          <select class="form-select" id="estado_stock" name="estado_stock">
+            <option value="bajo_minimo" {% if estado_stock == 'bajo_minimo' %}selected{% endif %}>Bajo mínimo</option>
+            <option value="ok" {% if estado_stock == 'ok' %}selected{% endif %}>OK / sin mínimo</option>
+            <option value="todos" {% if estado_stock == 'todos' %}selected{% endif %}>Todos</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end gap-2">
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel-fill me-1"></i>Filtrar</button>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <a href="{% url 'resumen_stock_repuestos' %}" class="btn btn-outline-secondary btn-sm">Limpiar filtros</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Stock por repuesto</h5>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="border-0 fw-semibold">Código</th>
+              <th class="border-0 fw-semibold">Nombre</th>
+              <th class="border-0 fw-semibold">Categoría</th>
+              <th class="border-0 fw-semibold text-end">Stock físico</th>
+              <th class="border-0 fw-semibold text-end">Stock mínimo</th>
+              <th class="border-0 fw-semibold text-end">Faltante</th>
+              <th class="border-0 fw-semibold">Estado</th>
+              <th class="border-0 fw-semibold text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for repuesto in repuestos %}
+            <tr>
+              <td>{{ repuesto.codigo_repuesto }}</td>
+              <td>{{ repuesto.nombre }}</td>
+              <td>{{ repuesto.categoria|default:'-' }}</td>
+              <td class="text-end">{{ repuesto.stock_fisico }}</td>
+              <td class="text-end">{{ repuesto.stock_minimo }}</td>
+              <td class="text-end">
+                {% if repuesto.faltante > 0 %}{{ repuesto.faltante }}{% else %}—{% endif %}
+              </td>
+              <td>
+                {% if repuesto.stock_minimo == 0 %}
+                  <span class="badge bg-secondary bg-opacity-10 text-secondary">Sin mínimo definido</span>
+                {% elif repuesto.bajo_minimo %}
+                  <span class="badge bg-warning bg-opacity-10 text-warning">Bajo mínimo</span>
+                {% else %}
+                  <span class="badge bg-success bg-opacity-10 text-success">OK</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if repuesto.bajo_minimo and puede_abastecer %}
+                <a href="{% url 'crear_pedido_abastecimiento' repuesto.id %}" class="btn btn-sm btn-outline-warning" title="Crear pedido de abastecimiento">
+                  <i class="bi bi-box-seam me-1"></i>Crear pedido de abastecimiento
+                </a>
+                {% else %}
+                <a href="{% url 'detalle_repuesto' repuesto.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalles">
+                  <i class="bi bi-eye"></i>
+                </a>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="8" class="text-center py-4 text-muted">
+                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                No hay repuestos que coincidan con los filtros seleccionados.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

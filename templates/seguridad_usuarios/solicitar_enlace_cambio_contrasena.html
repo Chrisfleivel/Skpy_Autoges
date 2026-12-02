@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Cambiar contraseña por correo</h2>
+  <p>Te enviaremos un enlace seguro a {{ request.user.email }}. No se envía tu contraseña por correo.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">Enviar enlace a mi correo</button>
+  </form>
+  <p class="mt-3"><a href="{% url 'cambiar_contrasena' %}">Cambiar contraseña dentro de la app</a></p>
+{% endblock %}

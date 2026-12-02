@@ -1,15 +1,33 @@
 # seguridad_usuarios/views.py
 
+from django.conf import settings
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.views import (
+    PasswordChangeView,
+    PasswordResetCompleteView,
+    PasswordResetConfirmView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
 from django.db.models import Count, Q
+from django.http import HttpResponse, HttpResponseRedirect
+from django.urls import reverse_lazy
 from .models import Rol, Permiso, Auditoria, Empleado, UsuarioPerfil
-from django.http import HttpResponse
 import itertools
 from datetime import datetime
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
-from .forms import UserRegisterForm, PermisoForm, RolForm, PasswordChangeForm, EmpleadoForm, PerfilUsuarioForm, ContactoEmpleadoFormSet
+from .forms import (
+    UserRegisterForm,
+    PermisoForm,
+    RolForm,
+    EmpleadoForm,
+    PerfilUsuarioForm,
+    ContactoEmpleadoFormSet,
+    SKPYPasswordResetForm,
+)
 from configuraciones_maestras.models import Empresa
 from configuraciones_maestras.csv import preparar_csv
 from configuraciones_maestras.pdf import exportar_reporte_a_pdf
@@ -31,7 +49,6 @@ from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.core.mail import send_mail
-email= 'christianfleitas97@gmail.com' # Correo electrónico del remitente
 
 
 
@@ -127,6 +144,47 @@ def eliminar_usuario(request, pk):
 # Vista de Login
 # --------------------------------------------------------------------------
 
+def _perfil_requiere_cambio_contrasena(user):
+    """True si un usuario no superusuario debe actualizar su contraseña."""
+    if not user:
+        return False
+    if getattr(user, 'is_superuser', False):
+        return False
+    perfil = getattr(user, 'perfil', None)
+    if perfil is None:
+        return False
+    return bool(perfil.debe_cambiar_contrasena or perfil.contrasena_vencida())
+
+
+def _enviar_enlace_cambio_contrasena(request, user):
+    """Envía un enlace seguro de restablecimiento. Nunca envía la contraseña."""
+    email = (user.email or '').strip()
+    if not email:
+        return False
+
+    form = SKPYPasswordResetForm(data={'email': email})
+    if not form.is_valid():
+        return False
+    if not list(form.get_users(email)):
+        return False
+
+    try:
+        form.save(
+            request=request,
+            use_https=request.is_secure(),
+            token_generator=default_token_generator,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+            email_template_name='seguridad_usuarios/password_reset_email.html',
+            subject_template_name='seguridad_usuarios/password_reset_subject.txt',
+            html_email_template_name=None,
+            extra_email_context={'reason': 'cambio_contrasena'},
+        )
+    except Exception:
+        logger.exception("No se pudo enviar el enlace de cambio de contraseña a %s", email)
+        return False
+    return True
+
+
 def login_view(request):
     """
     Vista que maneja la autenticación de usuarios.
@@ -142,11 +200,18 @@ def login_view(request):
             user = authenticate(request, username=username, password=password)
             
             if user is not None:
-                perfil_usuario = getattr(user, 'perfil', None)
-                if perfil_usuario and perfil_usuario.debe_cambiar_contrasena:
-                    login(request, user)
-                    messages.warning(request, "Debes cambiar tu contraseña antes de continuar.")
-                    return redirect('cambiar_contrasena')
+                if _perfil_requiere_cambio_contrasena(user):
+                    enviado = _enviar_enlace_cambio_contrasena(request, user)
+                    messages.info(
+                        request,
+                        "Tu contraseña venció o debe actualizarse. "
+                        + ("Te enviamos un enlace seguro a tu correo." if enviado else "Solicitá un nuevo enlace por correo.")
+                    )
+                    return render(
+                        request,
+                        'seguridad_usuarios/password_reset_sent.html',
+                        {'user': user, 'enviado': enviado, 'from_login': True},
+                    )
                 # Si las credenciales son válidas, inicia sesión y redirecciona al inicio
                 login(request, user)
                 return redirect('home') # 'home' sería la página principal de la aplicación
@@ -161,28 +226,89 @@ def login_view(request):
         messages.error(request, "Ocurrió un error en el inicio de sesión.")
         return render(request, 'seguridad_usuarios/login.html')
 
-# En la vista de cambio de contraseña, después de cambiarla:
+
+# --------------------------------------------------------------------------
+# Restablecer / establecer contraseña por enlace seguro (sin enviar contraseña)
+# --------------------------------------------------------------------------
+
+class SKPYPasswordResetView(PasswordResetView):
+    template_name = 'seguridad_usuarios/password_reset_form.html'
+    email_template_name = 'seguridad_usuarios/password_reset_email.html'
+    subject_template_name = 'seguridad_usuarios/password_reset_subject.txt'
+    success_url = reverse_lazy('password_reset_done')
+    form_class = SKPYPasswordResetForm
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except Exception:
+            logger.exception("No se pudo enviar el correo de restablecimiento de contraseña.")
+            # No se revela si el correo existe; se registra internamente.
+            return HttpResponseRedirect(self.get_success_url())
+
+
+class SKPYPasswordResetDoneView(PasswordResetDoneView):
+    template_name = 'seguridad_usuarios/password_reset_done.html'
+
+
+class SKPYPasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'seguridad_usuarios/password_reset_confirm.html'
+    success_url = reverse_lazy('password_reset_complete')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        perfil = getattr(self.user, 'perfil', None)
+        if perfil:
+            perfil.marcar_contrasena_actualizada()
+        return response
+
+
+class SKPYPasswordResetCompleteView(PasswordResetCompleteView):
+    template_name = 'seguridad_usuarios/password_reset_complete.html'
+
+
+password_reset = SKPYPasswordResetView.as_view()
+password_reset_done = SKPYPasswordResetDoneView.as_view()
+password_reset_confirm = SKPYPasswordResetConfirmView.as_view()
+password_reset_complete = SKPYPasswordResetCompleteView.as_view()
+
+
 @login_required
-def cambiar_contrasena(request):
-    """
-    Vista para cambiar la contraseña del usuario.
-    """
+def solicitar_enlace_cambio_contrasena(request):
+    """Permite a un usuario pedir por correo un enlace para cambiar su contraseña."""
+    enviado = None
     if request.method == 'POST':
-        form = PasswordChangeForm(request.POST)
-        if form.is_valid():
-            new_password = form.cleaned_data['new_password']
-            request.user.set_password(new_password)
-            request.user.save()
-            # Si el usuario es empleado, marca que ya no debe cambiar la contraseña
-            perfil_usuario = getattr(request.user, 'perfil', None)
-            if perfil_usuario:
-                perfil_usuario.debe_cambiar_contrasena = False
-                perfil_usuario.save()
-            messages.success(request, 'Contraseña cambiada exitosamente.')
-            return redirect('login')
-    else:
-        form = PasswordChangeForm()
-    return render(request, 'seguridad_usuarios/cambiar_contrasena.html', {'form': form})
+        enviado = _enviar_enlace_cambio_contrasena(request, request.user)
+        if enviado:
+            messages.success(request, "Te enviamos un enlace seguro a tu correo.")
+        else:
+            messages.error(request, "No se pudo enviar el enlace. Verificá que tu usuario tenga un correo válido.")
+    return render(
+        request,
+        'seguridad_usuarios/solicitar_enlace_cambio_contrasena.html',
+        {'enviado': enviado},
+    )
+
+
+class SKPYPasswordChangeView(PasswordChangeView):
+    template_name = 'seguridad_usuarios/cambiar_contrasena.html'
+    success_url = reverse_lazy('cambiar_contrasena_done')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        perfil = getattr(self.request.user, 'perfil', None)
+        if perfil:
+            perfil.marcar_contrasena_actualizada()
+        messages.success(self.request, 'Contraseña cambiada exitosamente.')
+        return response
+
+
+cambiar_contrasena = SKPYPasswordChangeView.as_view()
+
+
+@login_required
+def cambiar_contrasena_done(request):
+    return render(request, 'seguridad_usuarios/cambiar_contrasena_done.html')
 
 # --------------------------------------------------------------------------
 # Vista de Logout
@@ -237,7 +363,7 @@ def enviar_correo_confirmacion(usuario):
     """
     subject = 'Confirmación de registro'
     message = f'Hola {usuario.username}, gracias por registrarte.'
-    from_email = 'noreply@tuapp.com'
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None)
     recipient_list = [usuario.email]
     send_mail(subject, message, from_email, recipient_list)
     logger.info(f"Correo de confirmación enviado a {usuario.email}")
@@ -1034,8 +1160,9 @@ def crear_usuario_para_empleado(request, empleado_id):
                 username = empleado.email
                 nombre = empleado.nombre
                 apellidos = empleado.apellidos
-                # get_random_string reemplaza a make_random_password, eliminado en Django >= 5.1
-                password = get_random_string(length=12)  # Genera una contraseña aleatoria
+                # Contraseña aleatoria no revelada ni enviada por correo. El usuario
+                # establecerá la suya mediante el enlace seguro que se le envía.
+                password = get_random_string(length=64)
                 with transaction.atomic():
                     # El email se usa como username: si ya existe un usuario con ese email
                     # (por ejemplo, de un intento anterior interrumpido), se reutiliza en
@@ -1050,7 +1177,6 @@ def crear_usuario_para_empleado(request, empleado_id):
                             last_name=apellidos
                         )
                     else:
-                        # Se actualiza la contraseña con la nueva temporal y los datos personales
                         usuario.set_password(password)
                         usuario.first_name = nombre
                         usuario.last_name = apellidos
@@ -1064,7 +1190,8 @@ def crear_usuario_para_empleado(request, empleado_id):
                         messages.error(request, 'Ya existe un usuario con ese email asociado a otro empleado.')
                         return redirect('detalle_empleado', pk=empleado.id)
                     perfil_usuario.empleado = empleado
-                    perfil_usuario.Contrasena_temporal = password
+                    perfil_usuario.debe_cambiar_contrasena = True
+                    perfil_usuario.ultimo_cambio_contrasena = None
                     tema = form.cleaned_data.get('tema')
                     if tema:
                         perfil_usuario.tema = tema
@@ -1075,7 +1202,13 @@ def crear_usuario_para_empleado(request, empleado_id):
                     # Marcar que el empleado tiene un usuario asociado
                     empleado.tiene_usuario = True
                     empleado.save()
+
+                enviado = _enviar_enlace_cambio_contrasena(request, usuario)
                 messages.success(request, 'Usuario y perfil creados correctamente para el empleado.')
+                if enviado:
+                    messages.success(request, 'Se envió un enlace seguro a su correo para establecer la contraseña.')
+                else:
+                    messages.warning(request, 'No se pudo enviar el enlace seguro. Puede reenviarlo desde la app.')
                 return redirect('detalle_empleado', pk=empleado.id)
         else:
             form = PerfilUsuarioForm()

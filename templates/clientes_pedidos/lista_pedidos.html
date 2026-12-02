@@ -24,12 +24,17 @@
       <a href="{% url 'realizar_pedido_busqueda_general' %}" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
         <i class="bi bi-plus-circle-fill"></i>Búsqueda
       </a>
-      <a href="{% url 'realizar_pedido_abastecimiento' %}" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
-        <i class="bi bi-plus-circle-fill"></i>Abastecimiento
+      {% if puede_administrar_pedidos %}
+      <button type="button" class="btn btn-outline-dark shadow-sm d-flex align-items-center gap-2"
+              data-bs-toggle="modal" data-bs-target="#modalAdministrarPedidos">
+        <i class="bi bi-sliders"></i>Administrar Pedidos
+      </button>
+      {% endif %}
+      {% if puede_ver_administrar_pedidos %}
+      <a href="{% url 'administrar_pedidos' %}" class="btn btn-outline-dark shadow-sm d-flex align-items-center gap-2">
+        <i class="bi bi-sliders"></i>Ver Administrar pedidos
       </a>
-      <a href="{% url 'lista_pedidos_abastecimiento' %}" class="btn btn-outline-secondary shadow-sm d-flex align-items-center gap-2">
-        <i class="bi bi-list-ul"></i>Ver abastecimiento
-      </a>
+      {% endif %}
     </div>
   </div>
 
@@ -284,4 +289,107 @@
   </nav>
   {% endif %}
 </div>
+
+{% if puede_administrar_pedidos %}
+<div class="modal fade" id="modalAdministrarPedidos" tabindex="-1" aria-labelledby="modalAdministrarPedidosLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="modalAdministrarPedidosLabel"><i class="bi bi-sliders me-2"></i>Administrar Pedidos</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <h6 class="fw-bold mb-3">Resumen de pedidos y estados</h6>
+            <p class="text-muted small mb-3">
+              {% if search_query or estado or tipo or sucursal_id or vendedor_id or fecha_desde or fecha_hasta %}
+                Filtros activos en la lista
+              {% else %}
+                Sin filtros aplicados
+              {% endif %}
+            </p>
+            <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+              <span class="text-muted">Total pedidos</span>
+              <strong>{{ resultados_encontrados }}</strong>
+            </div>
+            {% if resumen_estados %}
+            <div class="list-group list-group-flush">
+              {% for item in resumen_estados %}
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span>
+                  <span class="badge bg-secondary bg-opacity-10 text-secondary me-2">{{ item.codigo }}</span>
+                  {{ item.label }}
+                </span>
+                <span class="badge bg-primary rounded-pill">{{ item.total }}</span>
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-muted">No hay pedidos que coincidan.</div>
+            {% endif %}
+          </div>
+          <div class="col-lg-7">
+            <h6 class="fw-bold mb-3">Accesos</h6>
+            <div class="row g-2">
+              {% if puede_reporte_pedidos_pendientes %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'reporte_pedidos_pendientes' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-clock-history"></i>Pedidos pendientes
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_pedidos_venta %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'lista_pedidos_venta' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-cash-coin"></i>Pedidos Venta (Cobranza)
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_despacho %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'lista_pedidos_despacho' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-truck"></i>Despacho
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_transferencia %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'lista_pedidos_transferencia' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-arrow-left-right"></i>Transferencia
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_seleccion %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'listar_pedidos_seleccion' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-check2-square"></i>Selección
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_busqueda %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'lista_pedidos_busqueda' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-search"></i>Búsqueda de pedidos
+                </a>
+              </div>
+              {% endif %}
+              {% if puede_abastecimiento %}
+              <div class="col-12 col-md-6">
+                <a href="{% url 'lista_pedidos_abastecimiento' %}" class="btn btn-outline-primary w-100 text-start d-flex align-items-center gap-2">
+                  <i class="bi bi-box-seam"></i>Abastecimiento
+                </a>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

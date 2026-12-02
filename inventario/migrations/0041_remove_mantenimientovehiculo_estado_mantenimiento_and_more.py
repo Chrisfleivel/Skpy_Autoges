@@ -17,15 +17,18 @@ def copiar_repuestos_utilizados(apps, schema_editor):
 
     El M2M viejo solo guardaba "qué repuestos se usaron"; la cantidad y el
     costo salen del propio repuesto.
-    """
-    from django.db import connection
 
-    tabla = 'inventario_mantenimientovehiculo_repuestos_utilizados'
-    with connection.cursor() as cursor:
-        if tabla not in connection.introspection.table_names(cursor):
-            return
-        cursor.execute(f'SELECT "mantenimiento_id", "repuesto_id" FROM "{tabla}"')
-        lineas = cursor.fetchall()
+    La tabla y las columnas se derivan del estado histórico del modelo: estaban
+    hardcodeadas como `mantenimiento_id`, pero Django crea
+    `mantenimientovehiculo_id`, lo que rompía `migrate` en una base nueva.
+    """
+    MantenimientoVehiculo = apps.get_model('inventario', 'MantenimientoVehiculo')
+    campo_m2m = MantenimientoVehiculo._meta.get_field('repuestos_utilizados')
+    through = campo_m2m.remote_field.through
+
+    columna_mantenimiento = f'{campo_m2m.m2m_field_name()}_id'
+    columna_repuesto = f'{campo_m2m.m2m_reverse_field_name()}_id'
+    lineas = list(through.objects.values_list(columna_mantenimiento, columna_repuesto))
 
     MantenimientoRepuesto = apps.get_model('inventario', 'MantenimientoRepuesto')
     Repuesto = apps.get_model('inventario', 'Repuesto')

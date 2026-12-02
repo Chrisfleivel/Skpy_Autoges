@@ -28,6 +28,20 @@ class MonedaCatalogTests(TestCase):
         self.assertIn('BOV', [codigo for codigo, _ in MonedaCore.get_choices()])
         self.assertIn('USD', MonedaCore.USD)
 
+    def test_get_choices_usa_valores_base_si_la_tabla_no_existe(self):
+        """Los checks corren antes de migrate: en una BD nueva la tabla no existe."""
+        from unittest.mock import Mock, patch
+
+        from django.db import DatabaseError
+
+        from core.models import Moneda as MonedaCore
+
+        manager = Mock()
+        manager.order_by.side_effect = DatabaseError('tabla inexistente')
+        with patch.object(Moneda, 'objects', manager):
+            self.assertEqual(Moneda.get_choices(), list(Moneda.DEFAULTS))
+            self.assertEqual(MonedaCore.get_choices(), list(Moneda.DEFAULTS))
+
     def test_core_tasa_cambio_usa_el_modelo_persistido_y_soporta_runtime(self):
         from decimal import Decimal
         from core.models import TasaCambio as TasaCambioCore

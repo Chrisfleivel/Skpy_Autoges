@@ -1,8 +1,11 @@
 # seguridad_usuarios/forms.py
 
 from django import forms
+from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.models import User
+from django.core.mail import EmailMultiAlternatives
 from django.forms import inlineformset_factory
+from django.template import loader
 from configuraciones_maestras.models import Empresa, Sucursal, Departamento, Cargo
 from .models import Rol, Permiso, Empleado, UsuarioPerfil, ContactoEmpleado
 
@@ -39,6 +42,28 @@ class UserUpdateForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ('username', 'first_name', 'last_name', 'email')
+
+class SKPYPasswordResetForm(PasswordResetForm):
+    """PasswordResetForm que no silencia errores de envío de correo."""
+
+    def send_mail(
+        self,
+        subject_template_name,
+        email_template_name,
+        context,
+        from_email,
+        to_email,
+        html_email_template_name=None,
+    ):
+        subject = loader.render_to_string(subject_template_name, context)
+        subject = "".join(subject.splitlines())
+        body = loader.render_to_string(email_template_name, context)
+        email_message = EmailMultiAlternatives(subject, body, from_email, [to_email])
+        if html_email_template_name is not None:
+            html_email = loader.render_to_string(html_email_template_name, context)
+            email_message.attach_alternative(html_email, "text/html")
+        email_message.send()
+
 
 class PasswordChangeForm(forms.Form):
     """

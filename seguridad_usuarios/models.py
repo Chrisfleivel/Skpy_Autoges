@@ -1,14 +1,12 @@
 # seguridad_usuarios/models.py
 
+from django.conf import settings
 from django.utils import timezone
 from django.db import models
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from abc import ABC
-from django.core.mail import send_mail
-email = 'christianfleitas97@gmail.com' # Correo electrónico del remitente
-Contrasena_temporal = "12345678"
 
 
 class Auditoria(models.Model):
@@ -359,6 +357,7 @@ class UsuarioPerfil(models.Model):
     empleado = models.OneToOneField(Empleado, on_delete=models.CASCADE, related_name='usuario_perfil', null=True, blank=True)
     roles = models.ManyToManyField(Rol, blank=True, related_name='usuarios')
     debe_cambiar_contrasena = models.BooleanField(default=True) # Indica si el usuario debe cambiar su contraseña en el próximo inicio de sesión
+    ultimo_cambio_contrasena = models.DateTimeField(null=True, blank=True, verbose_name="Último cambio de contraseña")
     rol_name = models.CharField(max_length=100, blank=True, null=True, verbose_name="Rol")
     tema = models.CharField(
         max_length=50,
@@ -375,7 +374,6 @@ class UsuarioPerfil(models.Model):
         help_text="Preferencia de tema del usuario"
     )
     foto_perfil = models.ImageField(upload_to='fotos_perfil/', blank=True, null=True, verbose_name="Foto de Perfil")
-    Contrasena_temporal = models.CharField(max_length=255, blank=True, null=True, verbose_name="Contraseña Temporal")
 
     def roles_asignados(self):
         if self.empleado and getattr(self.empleado, 'cargo_id', None):
@@ -395,9 +393,25 @@ class UsuarioPerfil(models.Model):
                 permisos.add(permiso.obtener_permisos_simplificados())
         return permisos
     
-    def enviar_contrasena_temporal(self):
-        if self.empleado and self.empleado.email:
-            enviar_contrasena_temporal(self.empleado.email)
+    def contrasena_vencida(self, dias_maximo=None):
+        """True si la contraseña no fue actualizada o tiene más de `dias_maximo` días.
+
+        Los superusuarios no tienen límite de tiempo para permanecer con una contraseña.
+        """
+        usuario = getattr(self, 'user', None)
+        if usuario is not None and getattr(usuario, 'is_superuser', False):
+            return False
+        if dias_maximo is None:
+            dias_maximo = getattr(settings, 'PASSWORD_MAX_AGE_DAYS', 365)
+        if self.ultimo_cambio_contrasena is None:
+            return True
+        referencia = timezone.now() - self.ultimo_cambio_contrasena
+        return referencia.days >= dias_maximo
+
+    def marcar_contrasena_actualizada(self):
+        self.ultimo_cambio_contrasena = timezone.now()
+        self.debe_cambiar_contrasena = False
+        self.save(update_fields=['ultimo_cambio_contrasena', 'debe_cambiar_contrasena'])
 
     def tiene_permiso(self, codename):
         return codename in self.permisos_asignados()
@@ -424,13 +438,12 @@ def asegurar_usuario_perfil(sender, instance, **kwargs):
         UsuarioPerfil.objects.create(user=instance)
 
 
-def enviar_contrasena_temporal(email_destino):
-    asunto = "Contraseña Temporal para tu Cuenta en SKPY"
-    mensaje = f"Hola,\n\nSe ha generado una contraseña temporal para tu cuenta en SKPY. Por favor, utiliza la siguiente contraseña para iniciar sesión y recuerda cambiarla después de ingresar:\n\nContraseña Temporal: {Contrasena_temporal}\n\nSi no solicitaste esta contraseña, por favor ignora este correo.\n\nSaludos,\nEquipo de SKPY"
-    send_mail(asunto, mensaje, email, [email_destino], fail_silently=False)
-
 def enviar_email_notificacion(email_destino, asunto, mensaje):
-    send_mail(asunto, mensaje, email, [email_destino], fail_silently=False)
+    """Envía una notificación simple. El remitente sale de `DEFAULT_FROM_EMAIL`."""
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    send_mail(asunto, mensaje, getattr(settings, 'DEFAULT_FROM_EMAIL', None), [email_destino], fail_silently=False)
 
 
 

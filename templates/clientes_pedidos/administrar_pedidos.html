@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+
+{% block title %}Administrar pedidos{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- Encabezado -->
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <div class="d-flex align-items-center gap-4">
+        <div class="bg-primary bg-opacity-10 rounded-circle p-4">
+          <i class="bi bi-sliders text-primary" style="font-size: 2rem;"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1">Administrar pedidos</h1>
+          <p class="text-muted mb-0">Accesos operativos y análisis gerencial de pedidos.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+      <a href="{% url 'lista_pedidos' %}" class="btn btn-outline-secondary shadow-sm">
+        <i class="bi bi-arrow-left me-2"></i>Volver a pedidos
+      </a>
+    </div>
+  </div>
+
+  <!-- Filtros periodo/sucursal -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label for="fecha_inicio" class="form-label fw-semibold">Desde</label>
+          <input type="date" class="form-control" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|date:'Y-m-d' }}">
+        </div>
+        <div class="col-md-3">
+          <label for="fecha_hasta" class="form-label fw-semibold">Hasta</label>
+          <input type="date" class="form-control" id="fecha_hasta" name="fecha_hasta" value="{{ fecha_hasta|date:'Y-m-d' }}">
+        </div>
+        <div class="col-md-3">
+          <label for="sucursal_id" class="form-label fw-semibold">Sucursal</label>
+          <select class="form-select" id="sucursal_id" name="sucursal_id">
+            <option value="">Todas</option>
+            {% for s in sucursales %}
+            <option value="{{ s.id }}" {% if sucursal_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel-fill me-1"></i>Filtrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- KPIs gerenciales -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-muted small">Total pedidos</div><div class="fs-4 fw-bold mb-1">{{ total_pedidos }}</div></div>
+            <i class="bi bi-receipt fs-2 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-muted small">Pendientes</div><div class="fs-4 fw-bold mb-1">{{ total_pendientes }}</div></div>
+            <i class="bi bi-clock-history fs-2 text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-muted small">En proceso</div><div class="fs-4 fw-bold mb-1">{{ pedidos_en_proceso }}</div></div>
+            <i class="bi bi-arrow-repeat fs-2 text-info"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-muted small">Completados</div><div class="fs-4 fw-bold mb-1">{{ pedidos_completados }}</div></div>
+            <i class="bi bi-check2-circle fs-2 text-success"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-muted small">Cancelados</div><div class="fs-4 fw-bold mb-1">{{ pedidos_cancelados }}</div></div>
+            <i class="bi bi-x-circle fs-2 text-secondary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monto por moneda -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Monto por moneda</h5></div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="border-0 fw-semibold">Moneda</th><th class="border-0 fw-semibold text-end">Cantidad</th><th class="border-0 fw-semibold text-end">Monto total</th></tr></thead>
+          <tbody>
+            {% for row in monto_por_moneda %}
+            <tr><td>{{ row.moneda__codigo|default:'-' }}</td><td class="text-end">{{ row.cantidad }}</td><td class="text-end">{{ row.monto|default:'0' }}</td></tr>
+            {% empty %}<tr><td colspan="3" class="text-center py-4 text-muted">Sin pedidos en el periodo.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- Resumen por estado -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Resumen por estado</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0 fw-semibold">Estado</th><th class="border-0 fw-semibold text-end">Cantidad</th><th class="border-0 fw-semibold text-end">Monto</th></tr></thead>
+              <tbody>
+                {% for row in pedidos_por_estado %}
+                <tr><td><span class="badge bg-secondary bg-opacity-10 text-secondary me-1">{{ row.codigo }}</span>{{ row.label }}</td><td class="text-end">{{ row.cantidad }}</td><td class="text-end">{{ row.monto|default:'0' }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="text-center py-4 text-muted">Sin pedidos.</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Resumen por tipo -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Resumen por tipo</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0 fw-semibold">Tipo</th><th class="border-0 fw-semibold text-end">Cantidad</th><th class="border-0 fw-semibold text-end">Monto</th></tr></thead>
+              <tbody>
+                {% for row in pedidos_por_tipo %}
+                <tr><td>{{ row.label }}</td><td class="text-end">{{ row.cantidad }}</td><td class="text-end">{{ row.monto|default:'0' }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="text-center py-4 text-muted">Sin pedidos.</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- Por sucursal -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Pedidos por sucursal</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0 fw-semibold">Sucursal</th><th class="border-0 fw-semibold text-end">Cantidad</th><th class="border-0 fw-semibold text-end">Monto</th></tr></thead>
+              <tbody>
+                {% for row in pedidos_por_sucursal %}
+                <tr><td>{{ row.sucursal__nombre|default:'Sin sucursal' }}</td><td class="text-end">{{ row.cantidad }}</td><td class="text-end">{{ row.monto|default:'0' }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="text-center py-4 text-muted">Sin pedidos.</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Por vendedor -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 py-3"><h5 class="mb-0 fw-bold">Pedidos por vendedor</h5></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th class="border-0 fw-semibold">Vendedor</th><th class="border-0 fw-semibold text-end">Cantidad</th><th class="border-0 fw-semibold text-end">Monto</th></tr></thead>
+              <tbody>
+                {% for row in pedidos_por_vendedor %}
+                <tr><td>{{ row.vendedor__nombre|default:'Sin vendedor' }}</td><td class="text-end">{{ row.cantidad }}</td><td class="text-end">{{ row.monto|default:'0' }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="text-center py-4 text-muted">Sin pedidos.</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accesos operativos (todos los del modal Administrar Pedidos) -->
+  {% if accesos_operativos %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3"><h2 class="h5 fw-bold mb-0"><i class="bi bi-collection me-2"></i>Accesos operativos</h2></div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for seccion in accesos_operativos %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{% url seccion.url_name %}" class="text-decoration-none h-100 d-block">
+            <div class="card border-0 bg-light h-100 hover-shadow">
+              <div class="card-body p-4">
+                <div class="d-flex align-items-start justify-content-between">
+                  <div class="bg-primary bg-opacity-10 rounded-circle p-3 mb-3"><i class="bi {{ seccion.icono }} text-primary fs-4"></i></div>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ seccion.nombre }}</h3>
+                <p class="text-muted small mb-0">{{ seccion.descripcion }}</p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Análisis gerencial / ventas -->
+  {% if analisis_gerencial %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-light border-0 py-3"><h2 class="h5 fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Análisis gerencial</h2></div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for seccion in analisis_gerencial %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{% url seccion.url_name %}" class="text-decoration-none h-100 d-block">
+            <div class="card border-0 bg-light h-100 hover-shadow">
+              <div class="card-body p-4">
+                <div class="d-flex align-items-start justify-content-between">
+                  <div class="bg-success bg-opacity-10 rounded-circle p-3 mb-3"><i class="bi {{ seccion.icono }} text-success fs-4"></i></div>
+                </div>
+                <h3 class="h6 fw-bold mb-1">{{ seccion.nombre }}</h3>
+                <p class="text-muted small mb-0">{{ seccion.descripcion }}</p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not accesos_operativos and not analisis_gerencial %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="text-muted mb-3"><i class="bi bi-shield-lock fs-1"></i></div>
+      <h2 class="h5 fw-bold mb-1">Sin secciones disponibles</h2>
+      <p class="text-muted mb-0">Tu usuario tiene acceso a esta página, pero no tiene permisos sobre los accesos ni reportes. Solicitalos a un administrador.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

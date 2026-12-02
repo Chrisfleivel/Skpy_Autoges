@@ -3,7 +3,11 @@
         
         <a class="navbar-brand" href="{% url 'home' %}">
             {% load static %}
+            {% if logo_empresa_url %}
+            <img src="{{ logo_empresa_url }}" alt="Logo {{ empresa_activa.nombre }}" width="40" height="40" class="d-inline-block align-text-top me-2" style="object-fit: contain;">
+            {% else %}
             <img src="{% static 'img/skpy_logo.png' %}" alt="" width="40" height="40" class="d-inline-block align-text-top me-2">
+            {% endif %}
             SKPY AutoGest
         </a>
 
@@ -14,7 +18,7 @@
         <div class="collapse navbar-collapse" id="navbarNavDropdown">
             {% if user.is_authenticated and user.perfil %}
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                {% if 'listar_pedidos' in user.perfil.permisos_simplificados or 'listar_clientes' in user.perfil.permisos_simplificados or 'reporte_pedidos_pendientes' in user.perfil.permisos_simplificados or 'analisis_ventas' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'listar_pedidos' in user.perfil.permisos_simplificados or 'listar_clientes' in user.perfil.permisos_simplificados or 'analisis_ventas' in user.perfil.permisos_simplificados or 'listar_facturas' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownVentas" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Ventas
@@ -23,57 +27,18 @@
                         {% if 'listar_pedidos' in user.perfil.permisos_simplificados or 'listar_clientes' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_pedidos' %}">Pedidos</a></li>
                         {% endif %}
-                        {% if 'reporte_pedidos_pendientes' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'reporte_pedidos_pendientes' %}">Pedidos Pendientes</a></li>
-                        {% endif %}
                         {% if 'listar_clientes' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_clientes' %}">Clientes</a></li>
                         {% endif %}
                         {% if 'analisis_ventas' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'analisis_ventas' %}">Análisis de ventas</a></li>
                         {% endif %}
+                        {% if 'listar_facturas' in user.perfil.permisos_simplificados or user.is_staff %}
+                        <li><a class="dropdown-item" href="{% url 'lista_facturas' %}">Facturas Emitidas</a></li>
+                        {% endif %}
                     </ul>
                 </li>
                 {% endif %}
-
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownCobranza" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Cobranza
-                    </a>
-                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownCobranza">
-                        {% if 'lista_pedidos_venta' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_venta' %}">Pedidos Venta</a></li>
-                        {% endif %}
-                    </ul>
-                </li>
-
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownDespachos" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Despachos
-                    </a>
-                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownDespachos">
-                        {% if 'lista_pedidos_despacho' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_despacho' %}">Despacho Productos</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                    </ul>
-                </li>
-
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownLegalizaciones" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Legalizaciones
-                    </a>
-                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownLegalizaciones">
-                        {% if 'lista_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_transferencia' %}">Transferencia Vehículos</a></li>
-                        {% endif %}
-                        {% if 'listar_facturas' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{% url 'lista_facturas' %}">Facturas Emitidas</a></li>
-                        {% endif %}
-
-                    </ul>
-                </li>
 
                 {% if 'ver_dte' in user.perfil.permisos_simplificados  or user.is_staff %}
                 <li class="nav-item dropdown">
@@ -112,7 +77,7 @@
                 </li>
                 {% endif %}
 
-                {% if 'listar_proveedores' in user.perfil.permisos_simplificados or 'listar_agentes_transporte' in user.perfil.permisos_simplificados or 'listar_despachantes' in user.perfil.permisos_simplificados or 'listar_tasas_cambio' in user.perfil.permisos_simplificados or 'listar_pedidos_seleccion' in user.perfil.permisos_simplificados or 'listar_importaciones' in user.perfil.permisos_simplificados or 'lista_pedidos_busqueda' in user.perfil.permisos_simplificados or 'lista_pedidos_abastecimiento' in user.perfil.permisos_simplificados or 'lista_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
+                {% if 'listar_proveedores' in user.perfil.permisos_simplificados or 'listar_agentes_transporte' in user.perfil.permisos_simplificados or 'listar_despachantes' in user.perfil.permisos_simplificados or 'listar_tasas_cambio' in user.perfil.permisos_simplificados or 'listar_importaciones' in user.perfil.permisos_simplificados or user.is_staff %}
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdownImportaciones" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Importaciones
@@ -136,31 +101,13 @@
                         {% endif %}
                         {% if 'listar_tasas_cambio' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_tasas_cambio' %}">Tasas de Cambio</a></li>
-                        <li><hr class="dropdown-divider"></li>
                         {% endif %}
-                        {% if 'listar_pedidos_seleccion' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'listar_pedidos_seleccion' %}">Pedidos de Selección</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        
                         {% if 'listar_importaciones' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_embarques' %}">Embarques</a></li>
                         <li><hr class="dropdown-divider"></li>
                         {% endif %}
                         {% if 'listar_conciliacion' in user.perfil.permisos_simplificados or user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'lista_conciliacion' %}">Conciliación de documentos</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        {% if 'lista_pedidos_busqueda' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_busqueda' %}">Pedidos de Búsqueda</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        {% if 'lista_pedidos_abastecimiento' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_abastecimiento' %}">Pedidos de Abastecimiento</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        {% if 'lista_pedidos_transferencia' in user.perfil.permisos_simplificados or user.is_staff %}
-                        <li><a class="dropdown-item" href="{% url 'lista_pedidos_transferencia' %}">Pedidos de Transferencia</a></li>
                         {% endif %}
                     </ul>
                 </li>

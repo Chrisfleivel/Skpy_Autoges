@@ -9,6 +9,14 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     path('registro/', views.registro_view, name='registro'),
     path('cambiar_contrasena/', views.cambiar_contrasena, name='cambiar_contrasena'),
+    path('cambiar_contrasena/done/', views.cambiar_contrasena_done, name='cambiar_contrasena_done'),
+
+    # Contraseña por enlace seguro (sin enviar contraseña por correo)
+    path('solicitar_enlace_cambio_contrasena/', views.solicitar_enlace_cambio_contrasena, name='solicitar_enlace_cambio_contrasena'),
+    path('password_reset/', views.password_reset, name='password_reset'),
+    path('password_reset/done/', views.password_reset_done, name='password_reset_done'),
+    path('reset/<uidb64>/<token>/', views.password_reset_confirm, name='password_reset_confirm'),
+    path('reset/done/', views.password_reset_complete, name='password_reset_complete'),
 
     # Usuarios
     # path('usuarios/', views.lista_usuarios, name='lista_usuarios'),

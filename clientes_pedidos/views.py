@@ -43,6 +43,21 @@ except ImportError:
     pisa = None
 
 
+def _tiene_permiso(usuario, nombre_permiso):
+    """Indica si el usuario tiene un permiso por auth o por perfil/rol.
+
+    `nombre_permiso` debe ser el codename completo, p. ej. `clientes_pedidos.listar_pedidos`.
+    """
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser:
+        return True
+    if usuario.has_perm(nombre_permiso):
+        return True
+    perfil = getattr(usuario, 'perfil', None)
+    return bool(perfil and nombre_permiso in perfil.permisos_asignados())
+
+
 # --------------------------------------------------------------------------
 # Vistas para la gestión de Pedidos
 # --------------------------------------------------------------------------
@@ -747,6 +762,50 @@ def lista_pedidos(request):
     pedidos_en_proceso = pedidos.filter(estado='en_proceso').count()
     pedidos_cancelados = pedidos.filter(estado='cancelado').count()
 
+    # Resumen de pedidos por estado (sobre el queryset ya filtrado, sin paginar).
+    etiquetas_estado = dict(Pedido.ESTADO_PEDIDO)
+    resumen_estados_qs = pedidos.values('estado').annotate(total=Count('id', distinct=True)).order_by('-total', 'estado')
+    resumen_estados = [
+        {
+            'codigo': row['estado'],
+            'label': etiquetas_estado.get(row['estado'], row['estado']),
+            'total': row['total'],
+        }
+        for row in resumen_estados_qs
+    ]
+
+    # Permisos para el hub "Administrar Pedidos". Espeja la lógica de
+    # `seguridad_usuarios.decorators.revisar_permiso`; la vista destino valida igual.
+    usuario = request.user
+
+    def _puede(codename):
+        if not usuario.is_authenticated:
+            return False
+        if usuario.is_superuser:
+            return True
+        if usuario.has_perm(codename):
+            return True
+        perfil = getattr(usuario, 'perfil', None)
+        return bool(perfil and codename in perfil.permisos_asignados())
+
+    puede_reporte_pedidos_pendientes = _puede('clientes_pedidos.reporte_pedidos_pendientes')
+    puede_pedidos_venta = _puede('cobranzas.lista_pedidos_venta')
+    puede_despacho = _puede('cobranzas.lista_pedidos_despacho')
+    puede_transferencia = _puede('cobranzas.lista_pedidos_transferencia')
+    puede_seleccion = _puede('clientes_pedidos.editar_pedido.listar_pedidos_seleccion')
+    puede_busqueda = _puede('clientes_pedidos.listar_pedidos')
+    puede_abastecimiento = _puede('clientes_pedidos.lista_pedidos_abastecimiento')
+    puede_administrar_pedidos = any([
+        puede_reporte_pedidos_pendientes,
+        puede_pedidos_venta,
+        puede_despacho,
+        puede_transferencia,
+        puede_seleccion,
+        puede_busqueda,
+        puede_abastecimiento,
+    ])
+    puede_ver_administrar_pedidos = _tiene_permiso(usuario, 'clientes_pedidos.administrar_pedidos')
+
     filtros = request.GET.copy()
     filtros.pop('page', None)
     filtros_query = filtros.urlencode()
@@ -771,6 +830,16 @@ def lista_pedidos(request):
         'sucursales': Sucursal.objects.order_by('nombre'),
         'vendedores': Empleado.objects.order_by('nombre'),
         'filtros_query': filtros_query,
+        'resumen_estados': resumen_estados,
+        'puede_administrar_pedidos': puede_administrar_pedidos,
+        'puede_ver_administrar_pedidos': puede_ver_administrar_pedidos,
+        'puede_reporte_pedidos_pendientes': puede_reporte_pedidos_pendientes,
+        'puede_pedidos_venta': puede_pedidos_venta,
+        'puede_despacho': puede_despacho,
+        'puede_transferencia': puede_transferencia,
+        'puede_seleccion': puede_seleccion,
+        'puede_busqueda': puede_busqueda,
+        'puede_abastecimiento': puede_abastecimiento,
     })
 
 
@@ -1895,6 +1964,193 @@ def _contexto_informe_pedidos_pendientes(request):
         'total_pedidos': pedidos.count(),
         'total_pendientes': pedidos_pendientes.count(),
     }
+
+
+@revisar_permiso('clientes_pedidos.administrar_pedidos')
+def administrar_pedidos(request):
+    """
+    Hub de administración de pedidos: accesos operativos + análisis gerenciales.
+
+    Patrón tipo `inventario.configuracion_vehiculos`. La entrada requiere
+    `clientes_pedidos.administrar_pedidos`; cada tarjeta/enlace valida su propio
+    permiso y no escala privilegios. Los resúmenes se calculan sobre `Pedido`
+    con filtros opcionales de periodo/sucursal y montos agrupados por moneda.
+    """
+    fecha_inicio = _fecha_informe(request.GET.get('fecha_inicio'), timezone.localdate() - timedelta(days=29))
+    fecha_hasta = _fecha_informe(request.GET.get('fecha_hasta'), timezone.localdate())
+    sucursal_id = (request.GET.get('sucursal_id') or '').strip()
+
+    pedidos = (
+        Pedido.objects
+        .select_related('cliente', 'sucursal', 'vendedor', 'moneda')
+        .filter(fecha_pedido__date__gte=fecha_inicio, fecha_pedido__date__lte=fecha_hasta)
+    )
+    if sucursal_id:
+        pedidos = pedidos.filter(sucursal_id=sucursal_id)
+
+    etiquetas_estado = dict(Pedido.ESTADO_PEDIDO)
+    etiquetas_tipo = dict(Pedido.TIPO_PEDIDO)
+
+    pedidos_por_estado = [
+        {
+            'codigo': row['estado'],
+            'label': etiquetas_estado.get(row['estado'], row['estado']),
+            'cantidad': row['cantidad'],
+            'monto': row['monto'] or 0,
+        }
+        for row in pedidos.values('estado').annotate(
+            cantidad=Count('id', distinct=True), monto=Sum('monto_total'),
+        ).order_by('-cantidad', 'estado')
+    ]
+    pedidos_por_tipo = [
+        {
+            'codigo': row['tipo'],
+            'label': etiquetas_tipo.get(row['tipo'], row['tipo']),
+            'cantidad': row['cantidad'],
+            'monto': row['monto'] or 0,
+        }
+        for row in pedidos.values('tipo').annotate(
+            cantidad=Count('id', distinct=True), monto=Sum('monto_total'),
+        ).order_by('-cantidad', 'tipo')
+    ]
+    monto_por_moneda = list(
+        pedidos.values('moneda__codigo').annotate(
+            cantidad=Count('id', distinct=True), monto=Sum('monto_total'),
+        ).order_by('moneda__codigo')
+    )
+    pedidos_por_sucursal = list(
+        pedidos.values('sucursal_id', 'sucursal__nombre').annotate(
+            cantidad=Count('id', distinct=True), monto=Sum('monto_total'),
+        ).order_by('-cantidad', 'sucursal__nombre')[:10]
+    )
+    pedidos_por_vendedor = list(
+        pedidos.values('vendedor_id', 'vendedor__nombre').annotate(
+            cantidad=Count('id', distinct=True), monto=Sum('monto_total'),
+        ).order_by('-cantidad', 'vendedor__nombre')[:10]
+    )
+
+    estados_pendientes = (
+        'pendiente', 'pendiente_aprovacion', 'espera_de_busqueda',
+        'buscando', 'seleccion_pendiente',
+    )
+
+    usuario = request.user
+    accesos_operativos = [
+        {
+            'nombre': 'Pedidos pendientes',
+            'descripcion': 'Informe de pedidos pendientes por estado y periodo.',
+            'icono': 'bi-clock-history',
+            'url_name': 'reporte_pedidos_pendientes',
+            'permiso': 'clientes_pedidos.reporte_pedidos_pendientes',
+        },
+        {
+            'nombre': 'Pedidos Venta (Cobranza)',
+            'descripcion': 'Listado de pedidos de venta en cobranza.',
+            'icono': 'bi-cash-coin',
+            'url_name': 'lista_pedidos_venta',
+            'permiso': 'cobranzas.lista_pedidos_venta',
+        },
+        {
+            'nombre': 'Despacho',
+            'descripcion': 'Pedidos en proceso de despacho.',
+            'icono': 'bi-truck',
+            'url_name': 'lista_pedidos_despacho',
+            'permiso': 'cobranzas.lista_pedidos_despacho',
+        },
+        {
+            'nombre': 'Transferencia',
+            'descripcion': 'Pedidos de transferencia.',
+            'icono': 'bi-arrow-left-right',
+            'url_name': 'lista_pedidos_transferencia',
+            'permiso': 'cobranzas.lista_pedidos_transferencia',
+        },
+        {
+            'nombre': 'Selección',
+            'descripcion': 'Pedidos pendientes de selección de producto.',
+            'icono': 'bi-check2-square',
+            'url_name': 'listar_pedidos_seleccion',
+            'permiso': 'clientes_pedidos.editar_pedido.listar_pedidos_seleccion',
+        },
+        {
+            'nombre': 'Búsqueda de pedidos',
+            'descripcion': 'Pedidos de tipo búsqueda con filtros.',
+            'icono': 'bi-search',
+            'url_name': 'lista_pedidos_busqueda',
+            'permiso': 'clientes_pedidos.listar_pedidos',
+        },
+        {
+            'nombre': 'Abastecimiento',
+            'descripcion': 'Listado de pedidos de abastecimiento.',
+            'icono': 'bi-box-seam',
+            'url_name': 'lista_pedidos_abastecimiento',
+            'permiso': 'clientes_pedidos.lista_pedidos_abastecimiento',
+        },
+    ]
+    analisis_gerencial = [
+        {
+            'nombre': 'Análisis de ventas',
+            'descripcion': 'KPIs, serie diaria y reportes de ventas/facturas.',
+            'icono': 'bi-graph-up-arrow',
+            'url_name': 'analisis_ventas',
+            'permiso': 'ventas.analisis_ventas',
+        },
+        {
+            'nombre': 'Ventas por vendedor',
+            'descripcion': 'Monto total, cantidad y monto pagado por vendedor.',
+            'icono': 'bi-person-violet',
+            'url_name': 'reporte_ventas_por_vendedor',
+            'permiso': 'ventas.reporte_ventas_por_vendedor',
+        },
+        {
+            'nombre': 'Ventas por sucursal',
+            'descripcion': 'Monto total, cantidad y monto pagado por sucursal.',
+            'icono': 'bi-building',
+            'url_name': 'reporte_ventas_por_sucursal',
+            'permiso': 'ventas.reporte_ventas_por_sucursal',
+        },
+        {
+            'nombre': 'Margen por vendedor',
+            'descripcion': 'Margen de ganancia por vendedor.',
+            'icono': 'bi-graph-up',
+            'url_name': 'reporte_margen_por_vendedor',
+            'permiso': 'ventas.reporte_margen_por_vendedor',
+        },
+        {
+            'nombre': 'Margen por sucursal',
+            'descripcion': 'Margen de ganancia por sucursal.',
+            'icono': 'bi-bar-chart-line',
+            'url_name': 'reporte_margen_por_sucursal',
+            'permiso': 'ventas.reporte_margen_por_sucursal',
+        },
+        {
+            'nombre': 'Pedidos pendientes (PDF)',
+            'descripcion': 'Descarga el informe de pedidos pendientes en PDF.',
+            'icono': 'bi-file-earmark-pdf',
+            'url_name': 'exportar_reporte_pedidos_pendientes_pdf',
+            'permiso': 'clientes_pedidos.reporte_pedidos_pendientes',
+        },
+    ]
+    for seccion in accesos_operativos + analisis_gerencial:
+        seccion['visible'] = _tiene_permiso(usuario, seccion['permiso'])
+
+    return render(request, 'clientes_pedidos/administrar_pedidos.html', {
+        'fecha_inicio': fecha_inicio,
+        'fecha_hasta': fecha_hasta,
+        'sucursal_id': sucursal_id,
+        'sucursales': Sucursal.objects.order_by('nombre'),
+        'total_pedidos': pedidos.count(),
+        'total_pendientes': pedidos.filter(estado__in=estados_pendientes).count(),
+        'pedidos_completados': pedidos.filter(estado='completado').count(),
+        'pedidos_en_proceso': pedidos.filter(estado='en_proceso').count(),
+        'pedidos_cancelados': pedidos.filter(estado='cancelado').count(),
+        'pedidos_por_estado': pedidos_por_estado,
+        'pedidos_por_tipo': pedidos_por_tipo,
+        'monto_por_moneda': monto_por_moneda,
+        'pedidos_por_sucursal': pedidos_por_sucursal,
+        'pedidos_por_vendedor': pedidos_por_vendedor,
+        'accesos_operativos': [s for s in accesos_operativos if s['visible']],
+        'analisis_gerencial': [s for s in analisis_gerencial if s['visible']],
+    })
 
 
 @revisar_permiso('clientes_pedidos.reporte_pedidos_pendientes')

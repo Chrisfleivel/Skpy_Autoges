@@ -423,6 +423,12 @@ def generar_permisos_iniciales_inventario():
         'sector': 'Inventario'
     },
     {
+        'codename': 'inventario.resumen_stock_repuestos',
+        'nombre': 'Resumen de stock de repuestos',
+        'descripcion': 'Permite consultar el resumen de stock, filtrar repuestos bajo mínimo y crear pedidos de abastecimiento.',
+        'sector': 'Inventario'
+    },
+    {
         'codename': 'inventario.reporte_vehiculos',
         'nombre': 'Reporte de Vehículos',
         'descripcion': 'Permite ver el reporte de vehículos del inventario con filtros de estado y fechas.',

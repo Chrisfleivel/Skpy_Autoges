@@ -125,9 +125,23 @@ class PuntoExpedicionForm(forms.ModelForm):
 
 
 class EmpresaForm(forms.ModelForm):
+    """Datos de empresa + correo saliente. La contraseña SMTP se cifra al guardar."""
+
+    email_smtp_password = forms.CharField(
+        label='Contraseña de aplicación / contraseña SMTP',
+        required=False,
+        strip=True,
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'autocomplete': 'new-password'}, render_value=False),
+        help_text='Déjalo vacío para conservar la contraseña guardada. No se muestra ni se guarda en claro.',
+    )
+
     class Meta:
         model = Empresa
-        fields = ['nombre', 'direccion', 'telefono', 'email', 'ruc', 'logo', 'sucursales', 'actividades_economicas']
+        fields = [
+            'nombre', 'direccion', 'telefono', 'email', 'ruc', 'logo', 'sucursales', 'actividades_economicas',
+            'email_smtp_activo', 'email_smtp_host', 'email_smtp_port', 'email_smtp_use_tls', 'email_smtp_use_ssl',
+            'email_smtp_user', 'email_redirect_to',
+        ]
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la empresa'}),
             'direccion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Dirección fiscal o principal'}),
@@ -141,7 +155,43 @@ class EmpresaForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Una actividad económica por línea, como figura en el RUC.',
             }),
+            'email_smtp_host': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'smtp.gmail.com'}),
+            'email_smtp_port': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 65535}),
+            'email_smtp_user': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Usuario SMTP; si vacío usa EMAIL_HOST_USER'}),
+            'email_redirect_to': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Opcional para pruebas'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Correo saliente opcional: no romper formularios de empresa existentes.
+        self.fields['email_smtp_port'].required = False
+        self.fields['email_smtp_port'].empty_value = None
+        self.fields['email_smtp_host'].required = False
+        self.fields['email_smtp_user'].required = False
+        self.fields['email_redirect_to'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        use_tls = cleaned.get('email_smtp_use_tls')
+        use_ssl = cleaned.get('email_smtp_use_ssl')
+        if use_tls and use_ssl:
+            raise forms.ValidationError('TLS y SSL son mutuamente excluyentes; elegí solo uno.')
+        return cleaned
+
+    def save(self, commit=True):
+        empresa = super().save(commit=False)
+
+        if empresa.email_smtp_port in (None, ''):
+            empresa.email_smtp_port = 587
+
+        app_password = (self.cleaned_data.get('email_smtp_password') or '').strip()
+        if app_password:
+            empresa.set_email_smtp_password(app_password)
+
+        if commit:
+            empresa.save()
+            self.save_m2m()
+        return empresa
 
 
 class ProveedorForm(forms.ModelForm):

@@ -1,4 +1,4 @@
-from configuraciones_maestras.models import ConfiguracionApariencia
+from configuraciones_maestras.models import ConfiguracionApariencia, Empresa
 
 
 def apariencia_settings(request):
@@ -33,9 +33,14 @@ def apariencia_settings(request):
     }
     navbar_style = navbar_styles.get(theme_class, 'dark')
 
+    empresa_activa = Empresa.get_empresa_activa()
+    logo_empresa_url = empresa_activa.logo.url if empresa_activa and empresa_activa.logo else None
+
     return {
         'theme_class': theme_class,
         'font_family': config.tipografia,
         'base_size': f"{config.tamanio}px",
         'navbar_style': navbar_style,
+        'empresa_activa': empresa_activa,
+        'logo_empresa_url': logo_empresa_url,
     }

@@ -181,15 +181,30 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MONEDA_BASE = 'USD'
 
 # Configuración del sistema de correo electrónico.
-# En el servidor de prueba se usa EMAIL_BACKEND=console.EmailBackend para no
-# enviar correos reales ni utilizar la contraseña SMTP.
-EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+# - Desarrollo/prueba sin salida real: EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+# - Gmail SMTP: EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend,
+#   EMAIL_HOST=smtp.gmail.com, EMAIL_PORT=587, EMAIL_USE_TLS=1,
+#   EMAIL_HOST_USER=..., EMAIL_HOST_PASSWORD=CONTRASENA_DE_APLICACION.
+# - Prueba a una sola cuenta: EMAIL_BACKEND=core.email_backends.RedirectEmailBackend,
+#   EMAIL_REDIRECT_TO=christianfleitas97@gmail.com.
+# La contraseña SMTP no se guarda en código: por env o cifrada en Empresa.
+# `EmpresaEmailBackend` toma host/usuario/contraseña de Empresa cuando
+# `Empresa.email_smtp_activo=True`, con fallback a estas variables.
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'core.email_backends.EmpresaEmailBackend')
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
 EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', '1') == '1'
+EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', '0') == '1'
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'christianfleitas97@gmail.com')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', 'qvou sdes ptrs xxcw')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
+EMAIL_REDIRECT_TO = os.getenv('EMAIL_REDIRECT_TO', '')
+# Clave opcional Fernet; si vacía se deriva una estable de SECRET_KEY.
+EMAIL_ENCRYPTION_KEY = os.getenv('EMAIL_ENCRYPTION_KEY', '')
+
+# Contraseñas
+PASSWORD_MAX_AGE_DAYS = int(os.getenv('PASSWORD_MAX_AGE_DAYS', '365'))
+PASSWORD_RESET_TIMEOUT = int(os.getenv('PASSWORD_RESET_TIMEOUT', '259200'))
 
 # Configuración SIFEN (sin secretos hardcodeados; todo por entorno).
 SIFEN_AMBIENTE = os.getenv('SIFEN_AMBIENTE', 'TEST')    # TEST / PROD

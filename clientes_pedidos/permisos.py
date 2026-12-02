@@ -47,6 +47,12 @@ def generar_permisos_iniciales_clientes_pedidos():
             'sector': 'Clientes y Pedidos'
         },
         {
+            'codename': 'clientes_pedidos.administrar_pedidos',
+            'nombre': 'Administrar pedidos',
+            'descripcion': 'Permite acceder al hub de administración de pedidos con accesos y análisis gerenciales.',
+            'sector': 'Clientes y Pedidos'
+        },
+        {
             'codename': 'clientes_pedidos.lista_pedidos_abastecimiento',
             'nombre': 'Listar Pedidos de Abastecimiento',
             'descripcion': 'Permite ver la lista de todos los Pedidos de Abastecimiento.',

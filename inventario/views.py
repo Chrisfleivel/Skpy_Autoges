@@ -35,6 +35,7 @@ from datetime import datetime
 from seguridad_usuarios.decorators import revisar_permiso
 from django.db import models
 from django.db.models import Avg, ProtectedError
+from django.db.models.functions import Coalesce
 from django.core.exceptions import ValidationError
 from core.models import TransicionInvalida
 from .services import (
@@ -377,6 +378,13 @@ def configuracion_repuestos(request):
             'icono': 'bi-file-earmark-pdf',
             'url_name': 'exportar_reporte_repuestos_pdf',
             'permiso': 'reporte_repuestos',
+        },
+        {
+            'nombre': 'Resumen de Stock',
+            'descripcion': 'Filtra repuestos por stock y crea pedidos de abastecimiento para los que están bajo el mínimo.',
+            'icono': 'bi-clipboard2-pulse',
+            'url_name': 'resumen_stock_repuestos',
+            'permiso': 'resumen_stock_repuestos',
         },
         {
             'nombre': 'Inventario general',
@@ -1925,6 +1933,73 @@ def _contexto_reporte_repuestos():
         .order_by('codigo_repuesto')
     )
     return {'repuestos': repuestos}
+
+
+@revisar_permiso('inventario.resumen_stock_repuestos')
+def resumen_stock_repuestos(request):
+    """
+    Resumen de stock de repuestos con filtros.
+
+    Muestra stock físico (suma de `StockRepuesto`, fuente de verdad) y mínimo,
+    y permite crear pedidos de abastecimiento para los repuestos con stock
+    inferior al mínimo reutilizando `clientes_pedidos.crear_pedido_abastecimiento`.
+    """
+    q = (request.GET.get('q') or '').strip()
+    categoria = (request.GET.get('categoria') or '').strip()
+    estado_stock = (request.GET.get('estado_stock') or 'bajo_minimo').strip()
+
+    repuestos_qs = (
+        Repuesto.objects
+        .select_related('categoria', 'unidad_medida', 'proveedor')
+        .annotate(stock_fisico=Coalesce(models.Sum('stocks__cantidad'), models.Value(0)))
+        .order_by('codigo_repuesto')
+    )
+
+    if q:
+        repuestos_qs = repuestos_qs.filter(
+            models.Q(nombre__icontains=q)
+            | models.Q(codigo_repuesto__icontains=q)
+            | models.Q(codigo_oem__icontains=q)
+        )
+    if categoria:
+        repuestos_qs = repuestos_qs.filter(categoria_id=categoria)
+
+    bajo_minimo_q = models.Q(stock_minimo__gt=0) & models.Q(stock_fisico__lt=models.F('stock_minimo'))
+    if estado_stock == 'bajo_minimo':
+        repuestos_qs = repuestos_qs.filter(bajo_minimo_q)
+    elif estado_stock == 'ok':
+        repuestos_qs = repuestos_qs.exclude(bajo_minimo_q)
+    # 'todos': sin filtro de estado de stock.
+
+    usuario = request.user
+    perfil = getattr(usuario, 'perfil', None)
+    puede_abastecer = bool(
+        usuario.is_authenticated
+        and (
+            usuario.is_superuser
+            or usuario.has_perm('clientes_pedidos.realizar_pedido_abastecimiento')
+            or (perfil and 'clientes_pedidos.realizar_pedido_abastecimiento' in perfil.permisos_asignados())
+        )
+    )
+
+    repuestos = list(repuestos_qs)
+    for repuesto in repuestos:
+        stock_fisico = int(repuesto.stock_fisico or 0)
+        stock_minimo = int(repuesto.stock_minimo or 0)
+        repuesto.stock_fisico = stock_fisico
+        repuesto.bajo_minimo = stock_minimo > 0 and stock_fisico < stock_minimo
+        repuesto.faltante = max(stock_minimo - stock_fisico, 0)
+
+    return render(request, 'inventario/resumen_stock_repuestos.html', {
+        'repuestos': repuestos,
+        'categorias': CategoriaRepuesto.objects.filter(estado=True).order_by('nombre'),
+        'q': q,
+        'categoria': categoria,
+        'estado_stock': estado_stock,
+        'total_listados': len(repuestos),
+        'total_bajo_minimo': sum(1 for r in repuestos if r.bajo_minimo),
+        'puede_abastecer': puede_abastecer,
+    })
 
 
 @revisar_permiso('inventario.reporte_repuestos')

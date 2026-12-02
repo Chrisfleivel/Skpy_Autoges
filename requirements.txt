@@ -14,3 +14,5 @@ qrcode==8.2
 lxml==5.4.0
 # Servidor de prueba con PostgreSQL (instalado en venv64)
 psycopg[binary]>=3.1.8,<4
+# Cifrado reversible de credenciales SMTP (contraseña de aplicación)
+cryptography==49.0.0

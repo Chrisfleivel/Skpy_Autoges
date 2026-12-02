@@ -108,7 +108,8 @@ class ConfiguracionRepuestosTests(TestCase):
 
         self.assertEqual(hub.status_code, 200)
         self.assertEqual(len(hub.context['catalogos']), 1)
-        self.assertEqual(len(hub.context['reportes']), 6)
+        self.assertEqual(len(hub.context['reportes']), 7)
         url_names = {seccion['url_name'] for seccion in hub.context['reportes']}
+        self.assertIn('resumen_stock_repuestos', url_names)
         self.assertNotIn('reporte_vehiculos', url_names)
         self.assertNotIn('exportar_reporte_vehiculos_pdf', url_names)

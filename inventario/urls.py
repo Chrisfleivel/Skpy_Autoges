@@ -20,6 +20,7 @@ urlpatterns = [
     # Vistas para la gestión de Repuestos
     path('repuestos/', views.lista_repuestos, name='lista_repuestos'),
     path('repuestos/configuracion/', views.configuracion_repuestos, name='configuracion_repuestos'),
+    path('repuestos/resumen-stock/', views.resumen_stock_repuestos, name='resumen_stock_repuestos'),
     path('repuestos/agregar/', views.agregar_repuesto, name='agregar_repuesto'),
     path('repuestos/proveedor/agregar/', views.agregar_repuesto_proveedor, name='agregar_repuesto_proveedor'),
     path('repuestos/<int:repuesto_id>/', views.detalle_repuesto, name='detalle_repuesto'),

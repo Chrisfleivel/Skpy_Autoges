@@ -6,7 +6,7 @@ from django.conf import settings
 
 import django
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import DatabaseError, models, transaction
 
 import django
 
@@ -478,9 +478,25 @@ class Moneda(models.Model):
 
         `0023_seed_monedas_iniciales` y, en runtime, con `ensure_defaults()`.
 
+        Si la tabla todavía no existe (system checks previos a `migrate` en una
+
+        base nueva), se devuelven los valores base como fallback, sin escribir.
+
         """
 
-        return [(moneda.codigo, moneda.nombre) for moneda in cls.objects.order_by('codigo')]
+        try:
+
+            # El savepoint evita dejar la conexión en estado de error si la
+
+            # consulta falla dentro de un bloque atómico más grande.
+
+            with transaction.atomic():
+
+                return [(moneda.codigo, moneda.nombre) for moneda in cls.objects.order_by('codigo')]
+
+        except DatabaseError:
+
+            return list(cls.DEFAULTS)
 
 
 
@@ -1407,6 +1423,17 @@ class Empresa(models.Model):
 
 
 
+    # Correo saliente. El remitente es `email`; la contraseña SMTP se guarda
+    # cifrada (Fernet) y se descifra solo en memoria al enviar.
+    email_smtp_activo = models.BooleanField(default=False, verbose_name="Usar configuración SMTP de la empresa")
+    email_smtp_host = models.CharField(max_length=255, blank=True, default='smtp.gmail.com', verbose_name="Servidor SMTP")
+    email_smtp_port = models.PositiveIntegerField(default=587, verbose_name="Puerto SMTP")
+    email_smtp_use_tls = models.BooleanField(default=True, verbose_name="Usar TLS/STARTTLS")
+    email_smtp_use_ssl = models.BooleanField(default=False, verbose_name="Usar SSL")
+    email_smtp_user = models.CharField(max_length=255, blank=True, null=True, verbose_name="Usuario SMTP", help_text="Cuenta para login SMTP; si vacío se usa EMAIL_HOST_USER. El remitente es el correo de la empresa.")
+    email_smtp_password_encrypted = models.TextField(blank=True, default='', editable=False, verbose_name="Contraseña SMTP cifrada")
+    email_redirect_to = models.EmailField(blank=True, null=True, verbose_name="Redirigir todos los correos a", help_text="Opcional para pruebas; se suma a EMAIL_REDIRECT_TO.")
+
     @classmethod
 
     def get_empresa_activa(cls):
@@ -1435,6 +1462,27 @@ class Empresa(models.Model):
 
 
 
+
+
+    def set_email_smtp_password(self, plain_text, save=False):
+        """Cifra y guarda la contraseña/aplicación SMTP. Nunca se guarda en claro."""
+        from core.email_crypto import encrypt_text
+
+        self.email_smtp_password_encrypted = encrypt_text(plain_text)
+        if save:
+            self.save(update_fields=['email_smtp_password_encrypted'])
+
+    def get_email_smtp_password(self):
+        """Devuelve la contraseña SMTP en claro solo en memoria; '' si no hay/no descifra."""
+        from core.email_crypto import decrypt_text
+
+        return decrypt_text(self.email_smtp_password_encrypted)
+
+    def tiene_email_smtp_password(self):
+        return bool(self.email_smtp_password_encrypted and self.get_email_smtp_password())
+
+    def email_remitente(self):
+        return self.email or self.email_smtp_user or ''
 
 
 class Sucursal(models.Model):
